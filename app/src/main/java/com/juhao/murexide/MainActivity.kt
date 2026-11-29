@@ -5,6 +5,7 @@ import com.juhao.murexide.ui.icons.AppFilledIcons
 import com.juhao.murexide.ui.icons.AnimatedNavigationSymbol
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -17,18 +18,25 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -42,6 +50,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.alpha
@@ -73,8 +82,8 @@ import com.juhao.murexide.data.local.LocalCache
 import com.juhao.murexide.ui.chat.ChatScreen
 import com.juhao.murexide.ui.chat.ChatViewModel
 import com.juhao.murexide.ui.components.UnreadCountBadge
+import com.juhao.murexide.ui.components.Avatar
 import com.juhao.murexide.ui.components.AccountQuickSwitchMenu
-import com.juhao.murexide.ui.components.AccountQuickSwitchGlassMenu
 import com.juhao.murexide.ui.community.CommunityScreen
 import com.juhao.murexide.ui.discover.DiscoverScreen
 import com.juhao.murexide.ui.settings.SettingsActivity
@@ -197,6 +206,150 @@ private fun HomeNavigationLabel(
                 MaterialTheme.colorScheme.onSurfaceVariant
             }
         )
+    }
+}
+
+@Composable
+private fun HomeAccountAvatar(
+    account: UserAccount,
+    size: Dp = 40.dp,
+) {
+    if (account.avatar.isNotBlank()) {
+        Avatar(url = account.avatar, size = size)
+    } else {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = AppIcons.Person,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeWideNavigationRail(
+    currentRoute: String?,
+    unreadCount: Int,
+    account: UserAccount,
+    accounts: List<UserAccount>,
+    showAccountMenu: Boolean,
+    onNavigate: (String) -> Unit,
+    onShowAccountMenu: () -> Unit,
+    onDismissAccountMenu: () -> Unit,
+) {
+    val state = rememberWideNavigationRailState()
+    val scope = rememberCoroutineScope()
+    val expanded = state.targetValue == WideNavigationRailValue.Expanded
+    val toggleDescription = if (expanded) "收起侧边栏" else "展开侧边栏"
+    WideNavigationRail(
+        modifier = Modifier.fillMaxHeight(),
+        state = state,
+        shape = androidx.compose.ui.graphics.RectangleShape,
+        header = {
+            Column(
+                modifier = Modifier.padding(start = 24.dp, top = 4.dp),
+                horizontalAlignment = Alignment.Start,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IconButton(
+                    onClick = {
+                        scope.launch {
+                            if (state.targetValue == WideNavigationRailValue.Expanded) {
+                                state.collapse()
+                            } else {
+                                state.expand()
+                            }
+                        }
+                    }
+                ) {
+                    Icon(
+                        imageVector = if (expanded) AppIcons.MenuOpen else AppIcons.Menu,
+                        contentDescription = toggleDescription
+                    )
+                }
+                Box {
+                    Row(
+                        modifier = Modifier
+                            .height(48.dp)
+                            .combinedClickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = onShowAccountMenu,
+                                onLongClick = onShowAccountMenu,
+                                onLongClickLabel = "打开账号菜单"
+                            ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier.size(48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            HomeAccountAvatar(account)
+                        }
+                        AnimatedVisibility(
+                            visible = expanded,
+                            enter = expandHorizontally(
+                                animationSpec = tween(TAB_TRANSITION_DURATION_MILLIS),
+                                expandFrom = Alignment.Start
+                            ) + fadeIn(tween(TAB_TRANSITION_DURATION_MILLIS)),
+                            exit = shrinkHorizontally(
+                                animationSpec = tween(TAB_TRANSITION_DURATION_MILLIS),
+                                shrinkTowards = Alignment.Start
+                            ) + fadeOut(tween(TAB_TRANSITION_DURATION_MILLIS))
+                        ) {
+                            Text(
+                                text = account.username,
+                                modifier = Modifier.padding(start = 8.dp),
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    AccountQuickSwitchMenu(
+                        expanded = showAccountMenu,
+                        accounts = accounts,
+                        currentAccountId = account.id,
+                        onDismissRequest = onDismissAccountMenu
+                    )
+                }
+            }
+        },
+        windowInsets = WindowInsets.safeDrawing.only(
+            WindowInsetsSides.Start + WindowInsetsSides.Vertical
+        ),
+        contentPadding = PaddingValues(0.dp)
+    ) {
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalAlignment = if (expanded) Alignment.Start else Alignment.CenterHorizontally
+        ) {
+            navItems.forEach { item ->
+                val selected = currentRoute == item.route
+                WideNavigationRailItem(
+                    railExpanded = expanded,
+                    icon = {
+                        HomeNavigationIcon(
+                            item = item,
+                            selected = selected,
+                            unreadCount = unreadCount
+                        )
+                    },
+                    label = { Text(item.title) },
+                    selected = selected,
+                    onClick = { onNavigate(item.route) }
+                )
+            }
+        }
     }
 }
 
@@ -369,7 +522,6 @@ private fun TelegramFloatingNavigationBar(
                                 AccountQuickSwitchMenu(
                                     expanded = showAccountMenu,
                                     accounts = accounts,
-                                    hazeState = hazeState,
                                     currentAccountId = currentAccountId,
                                     onDismissRequest = onDismissAccountMenu
                                 )
@@ -440,7 +592,9 @@ fun MainScreen(account: UserAccount) {
     val bigScreenEnabled by settingsStorage.bigScreenFlow.collectAsState(initial = true)
     val floatBottomBarEnabled by settingsStorage.isFloatBottomBarEnabledFlow.collectAsState(initial = true)
 
-    val isBigScreen = LocalConfiguration.current.screenWidthDp >= 600
+    val configuration = LocalConfiguration.current
+    val isBigScreen = configuration.screenWidthDp >= 600
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     var currentConversation by remember { mutableStateOf<ConversationItem?>(null) }
     val cachedConversations by LocalCache.observeConversations(account.id)
@@ -469,10 +623,12 @@ fun MainScreen(account: UserAccount) {
     }
 
     val useNavigationRail = bigScreenEnabled && isBigScreen
-    val navigationBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val useWideNavigationRail = useNavigationRail && isLandscape
 
     NavigationSuiteScaffold(
-        layoutType = if (useNavigationRail) {
+        layoutType = if (useWideNavigationRail) {
+            NavigationSuiteType.None
+        } else if (useNavigationRail) {
             NavigationSuiteType.NavigationRail
         } else if (floatBottomBarEnabled) {
             NavigationSuiteType.None
@@ -488,61 +644,62 @@ fun MainScreen(account: UserAccount) {
             NavigationSuiteDefaults.colors()
         },
         navigationSuiteItems = {
-            navItems.forEach { item ->
-                val selected = currentRoute == item.route
-                item(
-                    icon = {
-                        when (item.route) {
-                            "mine" -> {
-                                Box(
-                                    modifier = Modifier.combinedClickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick = { navigateTo(item.route) },
-                                        onLongClick = { showAccountMenu = true }
-                                    )
-                                ) {
+            if (!useWideNavigationRail) {
+                navItems.forEach { item ->
+                    val selected = currentRoute == item.route
+                    item(
+                        icon = {
+                            when (item.route) {
+                                "mine" -> {
+                                    Box(
+                                        modifier = Modifier.combinedClickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            onClick = { navigateTo(item.route) },
+                                            onLongClick = { showAccountMenu = true }
+                                        )
+                                    ) {
+                                        AnimatedNavigationSymbol(
+                                            outlineIcon = item.outlineIcon,
+                                            filledIcon = item.filledIcon,
+                                            selected = selected,
+                                            contentDescription = item.title
+                                        )
+                                        AccountQuickSwitchMenu(
+                                            expanded = showAccountMenu,
+                                            accounts = loggedInAccounts,
+                                            currentAccountId = account.id,
+                                            onDismissRequest = { showAccountMenu = false }
+                                        )
+                                    }
+                                }
+
+                                "conversations" -> {
+                                    BadgedBox(badge = { UnreadCountBadge(unreadCount) }) {
+                                        AnimatedNavigationSymbol(
+                                            outlineIcon = item.outlineIcon,
+                                            filledIcon = item.filledIcon,
+                                            selected = selected,
+                                            contentDescription = item.title
+                                        )
+                                    }
+                                }
+
+                                else -> {
                                     AnimatedNavigationSymbol(
                                         outlineIcon = item.outlineIcon,
                                         filledIcon = item.filledIcon,
                                         selected = selected,
                                         contentDescription = item.title
                                     )
-                                    AccountQuickSwitchMenu(
-                                        expanded = showAccountMenu && !liquidGlassEnabled,
-                                        accounts = loggedInAccounts,
-                                        hazeState = hazeState,
-                                        currentAccountId = account.id,
-                                        onDismissRequest = { showAccountMenu = false }
-                                    )
                                 }
                             }
-
-                            "conversations" -> {
-                                BadgedBox(badge = { UnreadCountBadge(unreadCount) }) {
-                                    AnimatedNavigationSymbol(
-                                        outlineIcon = item.outlineIcon,
-                                        filledIcon = item.filledIcon,
-                                        selected = selected,
-                                        contentDescription = item.title
-                                    )
-                                }
-                            }
-
-                            else -> {
-                                AnimatedNavigationSymbol(
-                                    outlineIcon = item.outlineIcon,
-                                    filledIcon = item.filledIcon,
-                                    selected = selected,
-                                    contentDescription = item.title
-                                )
-                            }
-                        }
-                    },
-                    label = { HomeNavigationLabel(item, selected) },
-                    selected = selected,
-                    onClick = { navigateTo(item.route) }
-                )
+                        },
+                        label = { HomeNavigationLabel(item, selected) },
+                        selected = selected,
+                        onClick = { navigateTo(item.route) }
+                    )
+                }
             }
         }
     ) {
@@ -591,9 +748,8 @@ fun MainScreen(account: UserAccount) {
                                     }
                                     if (!overlayPass) {
                                         AccountQuickSwitchMenu(
-                                            expanded = showAccountMenu && !liquidGlassEnabled,
+                                            expanded = showAccountMenu,
                                             accounts = loggedInAccounts,
-                                            hazeState = hazeState,
                                             currentAccountId = account.id,
                                             onDismissRequest = { showAccountMenu = false }
                                         )
@@ -630,22 +786,45 @@ fun MainScreen(account: UserAccount) {
                 }
             }
         ) { innerPadding ->
+            val pagePadding = if (useWideNavigationRail) PaddingValues(0.dp) else innerPadding
             Row(
                 Modifier
                     .fillMaxSize()
                     .consumeWindowInsets(innerPadding)
             ) {
+                if (useWideNavigationRail) {
+                    HomeWideNavigationRail(
+                        currentRoute = currentRoute,
+                        unreadCount = unreadCount,
+                        account = account,
+                        accounts = loggedInAccounts,
+                        showAccountMenu = showAccountMenu,
+                        onNavigate = navigateTo,
+                        onShowAccountMenu = { showAccountMenu = true },
+                        onDismissAccountMenu = { showAccountMenu = false }
+                    )
+                }
                 NavHost(
                     navController = navController,
                     startDestination = "conversations",
                     modifier = Modifier
                         .then(
-                            if (useNavigationRail && liquidGlassEnabled) {
+                            if (useWideNavigationRail || (useNavigationRail && liquidGlassEnabled)) {
                                 Modifier.weight(1f)
                             } else {
                                 Modifier.fillMaxSize()
                             }
                         )
+                        .then(
+                            if (useWideNavigationRail) {
+                                Modifier.consumeWindowInsets(
+                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .clipToBounds()
                         .hazeSource(hazeState)
                         .then(
                             if (liquidBackdrop != null) {
@@ -687,7 +866,7 @@ fun MainScreen(account: UserAccount) {
                                     .fillMaxHeight(),
                                 token = token,
                                 accountId = account.id,
-                                innerPadding = innerPadding,
+                                innerPadding = pagePadding,
                                 bigScreenMode = isBigScreen && bigScreenEnabled,
                                 currentConversation = if (isBigScreen && bigScreenEnabled) currentConversation else null,
                                 onConversationClick = { conversation ->
@@ -771,7 +950,7 @@ fun MainScreen(account: UserAccount) {
                     composable("contacts") {
                         ContactListScreen(
                             token = token,
-                            innerPadding = innerPadding,
+                            innerPadding = pagePadding,
                             onNewMessagesVisibilityChanged = { isVisible ->
                                 isContactNewMessagesVisible = isVisible
                             },
@@ -790,7 +969,7 @@ fun MainScreen(account: UserAccount) {
                     composable("community") {
                         CommunityScreen(
                             token = token,
-                            innerPadding = innerPadding,
+                            innerPadding = pagePadding,
                             bigScreenMode = isBigScreen && bigScreenEnabled
                         )
                     }
@@ -798,14 +977,14 @@ fun MainScreen(account: UserAccount) {
                     composable("discover") {
                         DiscoverScreen(
                             token = token,
-                            innerPadding = innerPadding
+                            innerPadding = pagePadding
                         )
                     }
 
                     composable("mine") {
                         MineScreen(
                             token = token,
-                            innerPadding = innerPadding,
+                            innerPadding = pagePadding,
                             onSettingsClick = {
                                 context.startActivity(Intent(context, SettingsActivity::class.java))
                             }
@@ -814,20 +993,6 @@ fun MainScreen(account: UserAccount) {
                 }
             }
         }
-        if (liquidGlassEnabled && liquidBackdrop != null) {
-            AccountQuickSwitchGlassMenu(
-                expanded = showAccountMenu,
-                accounts = loggedInAccounts,
-                currentAccountId = account.id,
-                backdrop = liquidBackdrop,
-                onDismissRequest = { showAccountMenu = false },
-                cardAlignment = if (useNavigationRail) Alignment.BottomStart else Alignment.BottomEnd,
-                cardPadding = if (useNavigationRail) {
-                    PaddingValues(start = 8.dp, bottom = navigationBarInset + 12.dp)
-                } else {
-                    PaddingValues(end = 20.dp, bottom = navigationBarInset + 82.dp)
-                }
-            )
-        }
+
     }
 }
