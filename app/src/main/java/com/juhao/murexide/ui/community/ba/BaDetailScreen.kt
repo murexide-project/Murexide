@@ -5,6 +5,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -40,7 +42,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun BaDetailScreen(
     onBackClick: () -> Unit,
-    viewModel: BaDetailViewModel
+    viewModel: BaDetailViewModel,
+    bigScreenMode: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -81,36 +84,38 @@ fun BaDetailScreen(
         StyledScaffold(
             modifier = Modifier.fillMaxSize(),
             title = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    if (ba != null && ba.avatar.isNotBlank()) {
-                        Avatar(
-                            url = ba.avatar,
-                            size = 28.dp,
-                            alwaysCircle = true,
+                if (!bigScreenMode) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (ba != null && ba.avatar.isNotBlank()) {
+                            Avatar(
+                                url = ba.avatar,
+                                size = 28.dp,
+                                alwaysCircle = true,
+                                modifier = Modifier
+                                    .alpha(if (bigScreenMode) 1f else 0f)
+                                    .onGloballyPositioned {
+                                        topBarAvatarBounds = it.boundsInRoot()
+                                    }
+                            )
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(
+                            text = ba?.name ?: "分区",
                             modifier = Modifier
-                                .alpha(0f)
+                                .weight(1f)
+                                .alpha(if (bigScreenMode) 1f else 0f)
                                 .onGloballyPositioned {
-                                    topBarAvatarBounds = it.boundsInRoot()
-                                }
+                                    topBarTitleBounds = it.boundsInRoot()
+                                },
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(Modifier.width(8.dp))
                     }
-                    Text(
-                        text = ba?.name ?: "分区",
-                        modifier = Modifier
-                            .weight(1f)
-                            .alpha(0f)
-                            .onGloballyPositioned {
-                                topBarTitleBounds = it.boundsInRoot()
-                            },
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
             },
             navigationIcon = {
@@ -196,16 +201,37 @@ fun BaDetailScreen(
                     }
                 }
 
-                else -> PullToRefreshBox(
+                else -> Row(Modifier.fillMaxSize()) {
+                    if (bigScreenMode) {
+                        Column(
+                            modifier = Modifier
+                                .weight(0.38f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState())
+                                .padding(padding)
+                        ) {
+                            BaHeader(
+                                ba = ba,
+                                isManageEnabled = uiState.isManageEnabled,
+                                onAvatarBoundsChanged = {},
+                                onTitleBoundsChanged = {},
+                                onFollowClick = { viewModel.toggleFollow() },
+                                onManageClick = { showManageSheet = true },
+                                bigScreenMode = true
+                            )
+                        }
+                    }
+                        PullToRefreshBox(
                     isRefreshing = uiState.isRefreshing,
                     onRefresh = { viewModel.refresh() },
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.weight(if (bigScreenMode) 0.62f else 1f).fillMaxHeight()
                 ) {
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = padding
                     ) {
+                        if (!bigScreenMode) {
                         item(key = "ba_header") {
                             BaHeader(
                                 ba = ba,
@@ -216,6 +242,7 @@ fun BaDetailScreen(
                                 onManageClick = { showManageSheet = true }
                             )
                             HorizontalDivider()
+                        }
                         }
 
                         if (uiState.posts.isEmpty() && !uiState.isLoadingPosts) {
@@ -257,13 +284,14 @@ fun BaDetailScreen(
                         }
                     }
                 }
+                }
             }
         }
 
         val t = topBarAlpha
         val tbA = topBarAvatarBounds
         val avatarRect: Rect? = when {
-            ba == null || ba.avatar.isBlank() -> null
+            bigScreenMode || ba == null || ba.avatar.isBlank() -> null
             tbA == null || tbA.isEmpty -> null
             t >= 1f -> tbA
             else -> {
@@ -287,7 +315,7 @@ fun BaDetailScreen(
 
         val tbT = topBarTitleBounds
         val titleRect: Rect? = when {
-            ba == null -> null
+            bigScreenMode || ba == null -> null
             tbT == null || tbT.isEmpty -> null
             t >= 1f -> tbT
             else -> {
@@ -349,20 +377,40 @@ private fun BaHeader(
     onAvatarBoundsChanged: (Rect) -> Unit,
     onTitleBoundsChanged: (Rect) -> Unit,
     onFollowClick: () -> Unit,
-    onManageClick: () -> Unit
+    onManageClick: () -> Unit,
+    bigScreenMode: Boolean = false
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(16.dp)
     ) {
+        if (bigScreenMode) {
+            Avatar(
+                url = ba.avatar,
+                size = 128.dp,
+                alwaysCircle = true
+            )
+            Spacer(Modifier.height(16.dp))
+            Text(
+                ba.name,
+                fontWeight = FontWeight.Bold,
+                fontSize = 24.sp
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "${ba.memberNum} 关注 · ${ba.postNum} 文章 · ${ba.groupNum} 群聊",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Avatar(
                 url = ba.avatar,
                 size = 60.dp,
                 alwaysCircle = true,
                 modifier = Modifier
-                    .alpha(0f)
+                    .alpha(if (bigScreenMode) 1f else 0f)
                     .onGloballyPositioned { onAvatarBoundsChanged(it.boundsInRoot()) }
             )
             Spacer(Modifier.width(14.dp))
@@ -374,7 +422,7 @@ private fun BaHeader(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
-                        .alpha(0f)
+                        .alpha(if (bigScreenMode) 1f else 0f)
                         .onGloballyPositioned { onTitleBoundsChanged(it.boundsInRoot()) }
                 )
                 Spacer(Modifier.height(4.dp))
@@ -384,6 +432,7 @@ private fun BaHeader(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
         }
 
         Spacer(Modifier.height(14.dp))

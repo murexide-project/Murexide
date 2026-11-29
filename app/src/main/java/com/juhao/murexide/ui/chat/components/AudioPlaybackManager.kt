@@ -38,15 +38,8 @@ object AudioPlaybackManager {
         }
     }
 
-    private fun getPlayer(context: Context, url: String): ExoPlayer {
+    private fun getPlayer(context: Context): ExoPlayer {
         return player ?: ExoPlayer.Builder(context.applicationContext)
-            .setMediaSourceFactory(
-                DefaultMediaSourceFactory(
-                    DefaultHttpDataSource.Factory()
-                        .setDefaultRequestProperties(buildHeaders(url))
-                        .setAllowCrossProtocolRedirects(true)
-                )
-            )
             .build()
             .also { created ->
                 created.addListener(object : Player.Listener {
@@ -74,31 +67,20 @@ object AudioPlaybackManager {
         val value = url.trim()
         if (value.isEmpty()) return
 
-        val targetHeaders = buildHeaders(value)
-
-        if (player != null) {
-            val urlChanged = currentUrl != value
-            if (urlChanged) {
-                player?.release()
-                player = null
-            }
-        }
-
-        currentUrl = value
-
-        val exoPlayer = getPlayer(context, value)
-
+        val exoPlayer = getPlayer(context)
         if (_state.value.messageId == messageId && currentUrl == value) {
-            if (exoPlayer.isPlaying) {
-                exoPlayer.pause()
-            } else {
-                exoPlayer.play()
-            }
+            if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
             return
         }
 
+        val mediaSource = DefaultMediaSourceFactory(
+            DefaultHttpDataSource.Factory()
+                .setDefaultRequestProperties(buildHeaders(value))
+                .setAllowCrossProtocolRedirects(true)
+        ).createMediaSource(MediaItem.fromUri(value))
+        exoPlayer.setMediaSource(mediaSource)
+        currentUrl = value
         _state.value = AudioPlaybackState(messageId = messageId, isPlaying = true)
-        exoPlayer.setMediaItem(MediaItem.fromUri(value))
         exoPlayer.prepare()
         exoPlayer.play()
     }

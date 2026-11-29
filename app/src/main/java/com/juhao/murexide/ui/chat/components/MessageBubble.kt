@@ -73,6 +73,8 @@ import com.juhao.murexide.utils.*
 
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -138,7 +140,7 @@ fun MessageBubble(
     val currentOnReply = rememberUpdatedState(onReply)
     var swipeOffsetPx by remember(message.msgId) { mutableFloatStateOf(0f) }
     var swipeReturnJob by remember(message.msgId) { mutableStateOf<Job?>(null) }
-    val swipeIconProgress = (swipeOffsetPx / swipeReplyThresholdPx).coerceIn(0f, 1f)
+    val swipeIconProgress = (-swipeOffsetPx / swipeReplyThresholdPx).coerceIn(0f, 1f)
 
     DisposableEffect(message.msgId) {
         onDispose { swipeReturnJob?.cancel() }
@@ -179,8 +181,6 @@ fun MessageBubble(
     }
 
     val context = LocalContext.current
-    val audioPlaybackState by AudioPlaybackManager.state.collectAsState()
-
     val layoutDirection = LocalConfiguration.current.layoutDirection
     val defaultLayoutDirection = remember(layoutDirection) {
         if (layoutDirection == View.LAYOUT_DIRECTION_RTL) LayoutDirection.Rtl else LayoutDirection.Ltr
@@ -241,11 +241,11 @@ fun MessageBubble(
                                 },
                                 onHorizontalDrag = { change, dragAmount ->
                                     swipeOffsetPx = (swipeOffsetPx + dragAmount)
-                                        .coerceIn(0f, swipeReplyThresholdPx * 1.35f)
+                                        .coerceIn(-swipeReplyThresholdPx * 1.35f, 0f)
                                     change.consume()
                                 },
                                 onDragEnd = {
-                                    val shouldReply = swipeOffsetPx >= swipeReplyThresholdPx
+                                    val shouldReply = swipeOffsetPx <= -swipeReplyThresholdPx
                                     returnSwipe(confirmed = shouldReply)
                                     if (shouldReply) {
                                         currentOnReply.value()
@@ -312,7 +312,6 @@ fun MessageBubble(
                         incomingAttachmentBackgroundColor = incomingAttachmentBackgroundColor,
                         defaultLayoutDirection = defaultLayoutDirection,
                         layoutDirection = layoutDirection,
-                        audioPlaybackState = audioPlaybackState,
                         timestampDisplay = timestampDisplay,
                         clipboardManager = clipboardManager,
                         scope = scope,
@@ -409,7 +408,6 @@ private fun MessageBubbleBody(
     incomingAttachmentBackgroundColor: Color,
     defaultLayoutDirection: LayoutDirection,
     layoutDirection: Int,
-    audioPlaybackState: AudioPlaybackState,
     timestampDisplay: String,
     clipboardManager: androidx.compose.ui.platform.Clipboard,
     scope: kotlinx.coroutines.CoroutineScope,
@@ -560,7 +558,6 @@ private fun MessageBubbleBody(
                                         hideImages = hideImages,
                                         timestampDisplay = timestampDisplay,
                                         incomingAttachmentBackgroundColor = incomingAttachmentBackgroundColor,
-                                        audioPlaybackState = audioPlaybackState,
                                         context = context,
                                         bubbleCornerRadius = bubbleCornerRadius,
                                         bubbleOpacity = bubbleOpacity,
@@ -832,7 +829,6 @@ private fun MessageContentRouter(
     hideImages: Boolean,
     timestampDisplay: String,
     incomingAttachmentBackgroundColor: Color,
-    audioPlaybackState: AudioPlaybackState,
     context: android.content.Context,
     bubbleCornerRadius: Float,
     bubbleOpacity: Float,
@@ -894,7 +890,6 @@ private fun MessageContentRouter(
             isMine = isMine,
             isSelectionMode = isSelectionMode,
             incomingAttachmentBackgroundColor = incomingAttachmentBackgroundColor,
-            audioPlaybackState = audioPlaybackState,
             context = context
         )
 
@@ -976,12 +971,15 @@ private fun AudioContent(
     isMine: Boolean,
     isSelectionMode: Boolean,
     incomingAttachmentBackgroundColor: Color,
-    audioPlaybackState: AudioPlaybackState,
     context: android.content.Context
 ) {
     val audioUrl = message.audioUrl
     val audioDuration = message.audioTime?.coerceAtLeast(0) ?: 0
-    val isPlaying = audioPlaybackState.messageId == message.msgId && audioPlaybackState.isPlaying
+    val isPlaying by remember(message.msgId) {
+        AudioPlaybackManager.state
+            .map { it.messageId == message.msgId && it.isPlaying }
+            .distinctUntilChanged()
+    }.collectAsState(initial = false)
     val durationText = formatAudioDuration(audioDuration)
     val audioWidth = (120 + audioDuration * 4).coerceIn(120, 240).dp
 

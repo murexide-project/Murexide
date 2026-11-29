@@ -74,8 +74,6 @@ import com.juhao.murexide.ui.theme.MurexideTheme
 import com.juhao.murexide.ui.theme.UiState
 import com.juhao.murexide.datastore.SettingsStorage
 import com.juhao.murexide.data.ConversationItem
-import com.juhao.murexide.data.ConversationKey
-import com.juhao.murexide.data.unreadTotal
 import com.juhao.murexide.datastore.AccountStorage
 import com.juhao.murexide.datastore.UserAccount
 import com.juhao.murexide.data.local.LocalCache
@@ -113,7 +111,7 @@ private data class NavItem(
 private val navItems = listOf(
     NavItem("conversations", "消息", AppIcons.ChatBubble, AppFilledIcons.ChatBubble),
     NavItem("contacts", "通讯录", AppIcons.Contacts, AppFilledIcons.Contacts),
-    NavItem("community", "社区", AppIcons.Group, AppFilledIcons.Group),
+    NavItem("community", "社区", AppIcons.Forum, AppFilledIcons.Group),
     NavItem("discover", "发现", AppIcons.Explore, AppFilledIcons.Explore),
     NavItem("mine", "我的", AppIcons.Person, AppFilledIcons.Person),
 )
@@ -252,10 +250,9 @@ private fun HomeWideNavigationRail(
     WideNavigationRail(
         modifier = Modifier.fillMaxHeight(),
         state = state,
-        shape = androidx.compose.ui.graphics.RectangleShape,
         header = {
             Column(
-                modifier = Modifier.padding(start = 24.dp, top = 4.dp),
+                modifier = Modifier.padding(start = 24.dp),
                 horizontalAlignment = Alignment.Start,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -597,12 +594,10 @@ fun MainScreen(account: UserAccount) {
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     var currentConversation by remember { mutableStateOf<ConversationItem?>(null) }
-    val cachedConversations by LocalCache.observeConversations(account.id)
-        .collectAsState(initial = emptyList())
-    val unreadCount = cachedConversations.unreadTotal(
-        currentConversation?.takeIf { isBigScreen && bigScreenEnabled }
-            ?.let { ConversationKey(it.chatId, it.chatType) }
-    )
+    val excludedConversation = currentConversation?.takeIf { isBigScreen && bigScreenEnabled }
+    val unreadCount by remember(account.id, excludedConversation?.chatId, excludedConversation?.chatType) {
+        LocalCache.observeUnreadTotal(account.id, excludedConversation?.chatId, excludedConversation?.chatType)
+    }.collectAsState(initial = 0)
 
     var isContactNewMessagesVisible by remember { mutableStateOf(false) }
 
@@ -816,10 +811,20 @@ fun MainScreen(account: UserAccount) {
                             }
                         )
                         .then(
-                            if (useWideNavigationRail) {
-                                Modifier.consumeWindowInsets(
-                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
-                                )
+                            if (useNavigationRail) {
+                                Modifier
+                                    .then(
+                                        if (useWideNavigationRail) {
+                                            Modifier.consumeWindowInsets(
+                                                WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                                    .windowInsetsPadding(
+                                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+                                    )
                             } else {
                                 Modifier
                             }

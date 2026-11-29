@@ -15,10 +15,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -48,13 +49,13 @@ object LocalCache {
     private var settingsStorage: SettingsStorage? = null
     private var settingsJob: Job? = null
 
-    fun initialize(context: Context, scope: CoroutineScope? = null) {
+    fun initialize(context: Context, scope: CoroutineScope, initialCacheEnabled: Boolean) {
         database = LocalCacheDatabase.getInstance(context)
         val storage = SettingsStorage(context)
         settingsStorage = storage
-        cacheEnabled = runBlocking { storage.getCacheEnabled() }
+        cacheEnabled = initialCacheEnabled
         settingsJob?.cancel()
-        settingsJob = scope?.launch {
+        settingsJob = scope.launch {
             storage.cacheEnabledFlow.collect { cacheEnabled = it }
         }
     }
@@ -72,8 +73,18 @@ object LocalCache {
             db().conversations()
                 .observeConversations(accountId)
                 .map { rows -> rows.map { it.toModel() } }
+                .flowOn(Dispatchers.Default)
         } else {
             flowOf(emptyList())
+        }
+
+    fun observeUnreadTotal(accountId: String, chatId: String? = null, chatType: Int? = null): Flow<Int> =
+        if (cacheEnabled) {
+            db().conversations().observeUnreadTotal(accountId, chatId, chatType)
+                .map { it.coerceAtMost(Int.MAX_VALUE.toLong()).toInt() }
+                .distinctUntilChanged()
+        } else {
+            flowOf(0)
         }
 
     fun observeSticky(accountId: String): Flow<List<StickyItem>> =
@@ -81,6 +92,7 @@ object LocalCache {
             db().conversations()
                 .observeSticky(accountId)
                 .map { rows -> rows.map { it.toModel() } }
+                .flowOn(Dispatchers.Default)
         } else {
             flowOf(emptyList())
         }
@@ -103,6 +115,7 @@ object LocalCache {
         db().messages()
             .observeMessages(accountId, chatId, chatType, limit)
             .map { rows -> rows.mapNotNull(::decodeMessage) }
+            .flowOn(Dispatchers.Default)
     } else {
         flowOf(emptyList())
     }

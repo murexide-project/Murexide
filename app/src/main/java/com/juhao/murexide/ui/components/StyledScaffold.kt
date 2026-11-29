@@ -168,20 +168,28 @@ fun StyledScaffold(
                                 }
                             }
                         }
+
                         if (actions != null) {
-                            Spacer(Modifier.width(4.dp))
                             Row(
-                                modifier = Modifier
-                                    .height(controlSize)
-                                    .glassControl(
-                                        shape = buttonShape,
-                                        liquidBackdrop = liquidBackdrop,
-                                        hazeState = hazeState,
-                                        useGlassBar = useGlassBar
-                                    ),
+                                modifier = Modifier.height(controlSize),
                                 verticalAlignment = Alignment.CenterVertically,
-                                content = actions
-                            )
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                Spacer(Modifier.width(4.dp))
+                                Row(
+                                    modifier = Modifier
+                                        .glassControl(
+                                            shape = buttonShape,
+                                            liquidBackdrop = liquidBackdrop,
+                                            hazeState = hazeState,
+                                            useGlassBar = useGlassBar
+                                        )
+                                        .height(controlSize),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.End,
+                                    content = actions
+                                )
+                            }
                         }
                     }
                     extraContent()
@@ -214,13 +222,14 @@ fun StyledScaffold(
                             }
                         },
                         actions = {
-                            if (actions != null) {
-                                Row(
-                                    modifier = Modifier.height(controlSize),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    actions()
-                                }
+                            Row(
+                                modifier = Modifier
+                                    .height(controlSize)
+                                    .wrapContentWidth(align = Alignment.End),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                actions?.invoke(this)
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(

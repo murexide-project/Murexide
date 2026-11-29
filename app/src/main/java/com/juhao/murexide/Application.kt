@@ -41,6 +41,7 @@ import com.juhao.murexide.plugin.PluginActivityTracker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -53,7 +54,7 @@ class MyApplication : Application(), ImageLoaderFactory {
     private val conversationRepository by lazy { ConversationRepository() }
     private val settingsStorage by lazy { SettingsStorage(this) }
 
-    private val wsDeviceId: String = UUID.randomUUID().toString().replace("-", "")
+    private val wsDeviceId by lazy { UUID.randomUUID().toString().replace("-", "") }
 
     @Volatile
     private var appLockEnabled: Boolean = false
@@ -102,15 +103,18 @@ class MyApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
     
-        runBlocking {
-            appLockEnabled = settingsStorage.getAppLockEnabled()
-            appLockLockOnBackground = settingsStorage.getAppLockLockOnBackground()
-        }
-    
-        LocalCache.initialize(this)
+        val plugins = applicationScope.async(Dispatchers.IO) { PluginLoader.load(this@MyApplication) }
+        val startup = runBlocking { settingsStorage.getStartupSettings() }
+        appLockEnabled = startup.appLockEnabled
+        appLockLockOnBackground = startup.lockOnBackground
+        UiState.themeMode.value = startup.themeMode
+        UiState.themeColor.value = startup.themeColor
+        UiState.squareAvatar.value = startup.squareAvatar
+
+        LocalCache.initialize(this, applicationScope, startup.cacheEnabled)
         NotificationHelper.createNotificationChannel(this)
         PluginNotification.ensureChannel(this)
-        PluginManager.init(this)
+        PluginManager.init(this, runBlocking { plugins.await() })
         registerActivityLifecycleCallbacks(PluginActivityTracker)
         registerActivityLifecycleCallbacks(PluginActivityCallbacks())
         AppForegroundState.init(this)

@@ -4,10 +4,13 @@ import com.juhao.murexide.data.*
 import com.juhao.murexide.data.local.LocalCache
 import com.juhao.murexide.network.NetworkClient
 import com.juhao.murexide.proto.user.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
@@ -235,6 +238,99 @@ class AuthRepository {
             } catch (e: Exception) {
                 Result.failure(e)
             }
+        }
+    }
+
+    private suspend fun postAccountAction(
+        path: String,
+        fields: Map<String, String>,
+        token: String? = null
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val payload = buildJsonObject { fields.forEach { (key, value) -> put(key, value) } }
+            val builder = Request.Builder()
+                .url("$baseUrl$path")
+                .post(payload.toString().toRequestBody("application/json".toMediaType()))
+            token?.let { builder.header("token", it) }
+            client.newCall(builder.build()).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@use Result.failure(httpError(response, "操作失败"))
+                }
+                val result = json.decodeFromString(BaseResponse.serializer(), response.body.string())
+                if (result.code == 1) Result.success(Unit)
+                else Result.failure(Exception(result.msg.ifBlank { "操作失败" }))
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun sendEmailCode(
+        email: String,
+        captchaCode: String,
+        captchaId: String,
+        forPassword: Boolean = false
+    ): Result<Unit> = postAccountAction(
+        "/v1/verification/get-email-verification-code",
+        mapOf(
+            "email" to email,
+            "typ" to if (forPassword) "forget_password" else "",
+            "code" to captchaCode,
+            "id" to captchaId
+        )
+    )
+
+    suspend fun changePassword(email: String, captcha: String, password: String): Result<Unit> =
+        postAccountAction(
+            "/v1/user/forget-password",
+            mapOf("email" to email, "captcha" to captcha, "password" to password)
+        )
+
+    suspend fun changeEmail(token: String, email: String, captcha: String): Result<Unit> =
+        postAccountAction(
+            "/v1/user/change-email-check",
+            mapOf("email" to email, "captcha" to captcha),
+            token
+        )
+
+    suspend fun changePhone(token: String, phone: String, captcha: String): Result<Unit> =
+        postAccountAction(
+            "/v1/user/change-phone-check",
+            mapOf("phone" to phone, "captcha" to captcha),
+            token
+        )
+
+    suspend fun bindEmail(token: String, email: String, captcha: String): Result<Unit> =
+        postAccountAction(
+            "/v1/user/bing-email",
+            mapOf("email" to email, "captcha" to captcha),
+            token
+        )
+
+    suspend fun getOnlineDevices(token: String): Result<List<DeviceInfo>> = withContext(Dispatchers.IO) {
+        try {
+            val request = Request.Builder()
+                .url("$baseUrl/v1/user/clients")
+                .get()
+                .header("token", token)
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@use Result.failure(httpError(response, "获取在线设备失败"))
+                }
+                val result = OnlineDevicesResponse.ADAPTER.decode(response.body.bytes())
+                if (result.status?.code == 1) {
+                    Result.success(result.devices)
+                } else {
+                    Result.failure(Exception(result.status?.msg?.ifBlank { "获取在线设备失败" } ?: "获取在线设备失败"))
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 

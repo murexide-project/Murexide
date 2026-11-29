@@ -20,12 +20,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -61,6 +61,7 @@ fun ActionControl(
         val enabledState by settingsStorage.notificationEnabledFlow.collectAsState(initial = true)
         Pair(enabledState) { checked: Boolean ->
             scope.launch { settingsStorage.setNotificationEnabled(checked) }
+            Unit
         }
     }
 
@@ -71,6 +72,7 @@ fun ActionControl(
     val appLockEnabled by settingsStorage.appLockEnabledFlow.collectAsState(initial = false)
     val lockOnBackground by settingsStorage.appLockLockOnBackgroundFlow.collectAsState(initial = true)
     val enterKeyToSend by settingsStorage.enterKeyToSendFlow.collectAsState(initial = false)
+    val swipeToReplyEnabled by settingsStorage.swipeToReplyEnabledFlow.collectAsState(initial = true)
 
     var showSetPinDialog by remember { mutableStateOf(false) }
     var showDisableLockConfirm by remember { mutableStateOf(false) }
@@ -124,6 +126,7 @@ fun ActionControl(
             if (legacyStoragePermission) add("action_storage")
             add("action_big_screen")
             add("action_enter_send")
+            add("action_swipe_reply")
             add("action_app_lock")
             if (appLockEnabled) {
                 add("action_lock_background")
@@ -197,6 +200,7 @@ fun ActionControl(
                         title = "存储权限",
                         subtitle = if (storagePermissionGranted) "已允许，下载保存到 Download/Murexide"
                         else "未允许，点击申请存储权限",
+                        isEnabled = !storagePermissionGranted,
                         onClick = ::requestStoragePermission
                     )
                 }
@@ -227,6 +231,20 @@ fun ActionControl(
                     checked = enterKeyToSend,
                     onCheckedChange = { checked ->
                         scope.launch { settingsStorage.setEnterKeyToSend(checked) }
+                    }
+                )
+            }
+        }
+        item {
+            val actionItemIndex = index++
+            SettingsGroupSurface(isTop = actionItemIndex == 0, isBottom = actionItemIndex == actionItemCount - 1, id = "action_swipe_reply", highlightId = highlightId) {
+                SettingsSwitchItem(
+                    icon = AppIcons.FormatQuote,
+                    title = "左滑引用消息",
+                    subtitle = "开启后向左滑动消息即可引用",
+                    checked = swipeToReplyEnabled,
+                    onCheckedChange = { checked ->
+                        scope.launch { settingsStorage.setSwipeToReplyEnabled(checked) }
                     }
                 )
             }
@@ -325,13 +343,16 @@ fun ActionControl(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SetAppLockPinDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
-    var pin by remember { mutableStateOf("") }
-    var confirm by remember { mutableStateOf("") }
+    val pinState = rememberTextFieldState()
+    val confirmState = rememberTextFieldState()
+    val pin = pinState.text.toString()
+    val confirm = confirmState.text.toString()
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -339,24 +360,28 @@ private fun SetAppLockPinDialog(
         title = { Text("设置应用锁密码") },
         text = {
             Column {
-                OutlinedTextField(
-                    value = pin,
-                    onValueChange = { pin = it.filter { c -> c.isDigit() }.take(12); error = null },
+                OutlinedSecureTextField(
+                    state = pinState,
+                    inputTransformation = {
+                        val filtered = asCharSequence().filter { it.isDigit() }.take(12)
+                        if (asCharSequence().toString() != filtered) replace(0, length, filtered)
+                        error = null
+                    },
                     label = { Text("新密码（至少 4 位数字）") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = confirm,
-                    onValueChange = { confirm = it.filter { c -> c.isDigit() }.take(12); error = null },
+                OutlinedSecureTextField(
+                    state = confirmState,
+                    inputTransformation = {
+                        val filtered = asCharSequence().filter { it.isDigit() }.take(12)
+                        if (asCharSequence().toString() != filtered) replace(0, length, filtered)
+                        error = null
+                    },
                     label = { Text("确认密码") },
-                    singleLine = true,
                     isError = error != null,
                     supportingText = error?.let { { Text(it) } },
-                    visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth()
                 )

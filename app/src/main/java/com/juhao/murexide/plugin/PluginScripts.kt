@@ -3,6 +3,7 @@ package com.juhao.murexide.plugin
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.util.LruCache
 import com.juhao.murexide.network.NetworkClient
 import com.seanproctor.lua.LuaConfig
 import com.seanproctor.lua.LuaState
@@ -23,6 +24,22 @@ import java.util.concurrent.atomic.AtomicBoolean
 object PluginScripts {
     private val executor = Executors.newSingleThreadExecutor { task -> Thread(task, "PluginLua").apply { isDaemon = true } }
     private val pages = ConcurrentHashMap.newKeySet<PluginScriptSession>()
+    private data class CachedScript(val plugin: Plugin, val modified: Long, val length: Long, val source: String)
+    private val scriptCache = object : LruCache<String, CachedScript>(2 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: CachedScript): Int = (value.source.length * 2).coerceAtLeast(256)
+    }
+
+    internal fun compiledSource(plugin: Plugin, file: File): String = synchronized(scriptCache) {
+        val path = file.absolutePath
+        val modified = file.lastModified()
+        val length = file.length()
+        scriptCache.get(path)?.takeIf {
+            it.plugin === plugin && it.modified == modified && it.length == length && file.isFile
+        }?.let { return@synchronized it.source }
+        LuaScriptSyntax.compile(file.readText()).also {
+            scriptCache.put(path, CachedScript(plugin, modified, length, it))
+        }
+    }
 
     fun enqueue(context: Context, pluginId: String, block: () -> Unit) {
         executor.execute {
@@ -75,7 +92,10 @@ object PluginScripts {
     }
 
     fun forget(session: PluginScriptSession) { pages -= session }
-    fun invalidateStaleSessions() { pages.toList().filterNot { it.isCurrent }.forEach { it.close() } }
+    fun invalidateStaleSessions() {
+        scriptCache.evictAll()
+        pages.toList().filterNot { it.isCurrent }.forEach { it.close() }
+    }
 }
 
 data class PluginRenderedPage(val widget: PluginWidget = PluginWidget("column"), val env: Map<String, Any?> = emptyMap(), val error: String? = null)
@@ -118,7 +138,7 @@ class PluginScriptSession internal constructor(
     internal fun execute(file: File) {
         if (!isCurrent) { close(); return }
         val state = state()
-        state.eval(LuaScriptSyntax.compile(file.readText()), "@${file.name}")
+        state.eval(PluginScripts.compiledSource(requireNotNull(ownerPlugin), file), "@${file.name}")
     }
 
     private fun state(): LuaState {

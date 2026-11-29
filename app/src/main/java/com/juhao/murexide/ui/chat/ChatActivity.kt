@@ -26,9 +26,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.juhao.murexide.datastore.AccountStorage
 import com.juhao.murexide.datastore.UserAccount
-import com.juhao.murexide.data.ConversationKey
 import com.juhao.murexide.data.local.LocalCache
-import com.juhao.murexide.data.unreadTotal
 import com.juhao.murexide.repository.ConversationRepository
 import com.juhao.murexide.ui.theme.MurexideTheme
 import kotlinx.coroutines.launch
@@ -71,8 +69,9 @@ class ChatActivity : ComponentActivity() {
                         }
                     }
                 } else {
-                    val conversations by LocalCache.observeConversations(account.id)
-                        .collectAsState(initial = emptyList())
+                    val backUnreadCount by remember(account.id, chatId, chatType) {
+                        LocalCache.observeUnreadTotal(account.id, chatId, chatType)
+                    }.collectAsState(initial = 0)
 
                     val chatViewModel: ChatViewModel = viewModel(
                         key = "chat_${chatId}_$chatType",
@@ -111,7 +110,7 @@ class ChatActivity : ComponentActivity() {
                                 )
                             }
                         },
-                        backUnreadCount = conversations.unreadTotal(ConversationKey(chatId, chatType)),
+                        backUnreadCount = backUnreadCount,
                         initialUnreadCount = initialUnreadCount,
                         searchTargetMsgId = searchTargetMsgId,
                         searchTargetMsgSeq = searchTargetMsgSeq,

@@ -84,6 +84,7 @@ object AppIcons {
     val Fingerprint get() = MaterialSymbols.Rounded.Fingerprint
     val Folder get() = MaterialSymbols.Rounded.Folder
     val FolderZip get() = MaterialSymbols.Rounded.Folder_zip
+    val Forum get() = MaterialSymbols.Rounded.Forum
     val FormatBold get() = MaterialSymbols.Rounded.Format_bold
     val FormatPaint get() = MaterialSymbols.Rounded.Format_paint
     val FormatQuote get() = MaterialSymbols.Rounded.Format_quote

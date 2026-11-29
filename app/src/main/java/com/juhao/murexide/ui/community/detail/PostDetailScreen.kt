@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,7 +71,8 @@ import com.kyant.backdrop.backdrops.emptyBackdrop
 fun PostDetailScreen(
     modifier: Modifier = Modifier,
     onBackClick: () -> Unit,
-    viewModel: PostDetailViewModel
+    viewModel: PostDetailViewModel,
+    bigScreenMode: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -342,7 +345,11 @@ fun PostDetailScreen(
                 },
                 onLikeClick = { viewModel.toggleLike() },
                 onCommentClick = {
-                    scope.launch { listState.animateScrollToItem(2) }
+                    scope.launch {
+                        if (listState.layoutInfo.totalItemsCount > 0) {
+                            listState.animateScrollToItem(if (bigScreenMode) 0 else 1)
+                        }
+                    }
                 },
                 onCollectClick = { viewModel.toggleCollect() }
             )
@@ -389,17 +396,8 @@ fun PostDetailScreen(
                 }
 
                 else -> {
-                    LazyColumn(
-                        state = listState,
-                        contentPadding = innerPadding,
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        item(key = "post_header_${post.id}") {
-                            PostHeader(post = post, ba = uiState.ba, viewModel = viewModel)
-                        }
-
+                    val commentsContent: LazyListScope.() -> Unit = {
                         item {
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                             Text(
                                 text = "评论",
                                 fontWeight = FontWeight.Bold,
@@ -444,6 +442,47 @@ fun PostDetailScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+                    if (bigScreenMode) {
+                        val verticalPadding = PaddingValues(
+                            top = innerPadding.calculateTopPadding(),
+                            bottom = innerPadding.calculateBottomPadding()
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(
+                                    start = innerPadding.calculateStartPadding(LocalLayoutDirection.current),
+                                    end = innerPadding.calculateEndPadding(LocalLayoutDirection.current)
+                                )
+                        ) {
+                            LazyColumn(
+                                contentPadding = verticalPadding,
+                                modifier = Modifier.weight(1f).fillMaxHeight()
+                            ) {
+                                item(key = "post_header_${post.id}") {
+                                    PostHeader(post = post, ba = uiState.ba, viewModel = viewModel)
+                                }
+                            }
+                            VerticalDivider()
+                            LazyColumn(
+                                state = listState,
+                                contentPadding = verticalPadding,
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                content = commentsContent
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            state = listState,
+                            contentPadding = innerPadding,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            item(key = "post_header_${post.id}") {
+                                PostHeader(post = post, ba = uiState.ba, viewModel = viewModel)
+                            }
+                            commentsContent()
                         }
                     }
                 }

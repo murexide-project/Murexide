@@ -225,7 +225,7 @@ fun ConversationListScreen(
                     )
                 }
             }
-        },
+        }
     ) { contentPadding ->
         Box(
             modifier = Modifier
@@ -336,8 +336,7 @@ fun ConversationListScreen(
                                             openSwipeKey = null
                                             viewModel.clearUnread(conversation.chatId, conversation.chatType)
                                             onConversationClick(conversation)
-                                        },
-                                        onUnpin = { viewModel.unpinConversation(it) }
+                                        }
                                     )
                                 }
                                 item(key = "stickyDivider") {
@@ -526,8 +525,7 @@ private fun ConversationSearchHeader(
 @Composable
 private fun StickyConversationsRow(
     conversations: List<ConversationItem>,
-    onConversationClick: (ConversationItem) -> Unit,
-    onUnpin: (ConversationItem) -> Unit
+    onConversationClick: (ConversationItem) -> Unit
 ) {
     val themeColor by UiState.themeColor
     val itemColor = if (themeColor != "WHITE") {
@@ -547,8 +545,7 @@ private fun StickyConversationsRow(
                     .width(64.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .combinedClickable(
-                        onClick = { onConversationClick(conversation) },
-                        onLongClick = { onUnpin(conversation) }
+                        onClick = { onConversationClick(conversation) }
                     )
                     .padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally

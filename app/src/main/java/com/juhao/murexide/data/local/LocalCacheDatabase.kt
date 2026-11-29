@@ -143,6 +143,13 @@ interface ConversationCacheDao {
     @Query("SELECT * FROM cached_conversations WHERE accountId = :accountId ORDER BY listPosition ASC, chatType ASC, chatId ASC")
     fun observeConversations(accountId: String): Flow<List<CachedConversationEntity>>
 
+    @Query(
+        "SELECT COALESCE(SUM(MAX(unreadMessage, 0)), 0) FROM cached_conversations " +
+            "WHERE accountId = :accountId AND doNotDisturb != 1 " +
+            "AND (:chatId IS NULL OR NOT (chatId = :chatId AND chatType = :chatType))"
+    )
+    fun observeUnreadTotal(accountId: String, chatId: String?, chatType: Int?): Flow<Long>
+
     @Query("SELECT * FROM cached_conversations WHERE accountId = :accountId ORDER BY listPosition ASC, chatType ASC, chatId ASC")
     suspend fun getConversations(accountId: String): List<CachedConversationEntity>
 

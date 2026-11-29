@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import com.juhao.murexide.datastore.AccountStorage
 import com.juhao.murexide.datastore.UserAccount
 import com.juhao.murexide.network.WebSocketManager
+import com.juhao.murexide.repository.AuthRepository
+import com.juhao.murexide.repository.UserInfo
 import com.juhao.murexide.ui.about.AboutActivity
 import com.juhao.murexide.ui.components.*
 import com.juhao.murexide.plugin.PluginFunctionActivity
@@ -56,6 +58,19 @@ fun SettingsScreen(
     val searchBarState = rememberSearchBarState()
     val textFieldState = rememberTextFieldState()
     val searchScope = rememberCoroutineScope()
+    val authRepository = remember { AuthRepository() }
+    val accountStorage = remember(context.applicationContext) {
+        AccountStorage.getInstance(context.applicationContext)
+    }
+    var currentUserInfo by remember { mutableStateOf<UserInfo?>(null) }
+    val searchExpanded = searchBarState.currentValue == SearchBarValue.Expanded
+    LaunchedEffect(page, searchExpanded) {
+        if (page == 7 || searchExpanded) {
+            accountStorage.getCurrentToken()?.takeIf { it.isNotBlank() }?.let { token ->
+                authRepository.getUserInfo(token).onSuccess { currentUserInfo = it }
+            }
+        }
+    }
 
     BackHandler(enabled = searchBarState.currentValue == SearchBarValue.Collapsed) {
         onBack()
@@ -105,7 +120,13 @@ fun SettingsScreen(
                 4 -> UpdateControl(highlightId, contentPadding = padding)
                 5 -> WebSocketControl(highlightId, contentPadding = padding)
                 6 -> ScreenshotControl(highlightId, contentPadding = padding)
-                7 -> AccountControl(highlightId, contentPadding = padding, onLogout = onLogout)
+                7 -> AccountControl(
+                    highlightId,
+                    contentPadding = padding,
+                    onLogout = onLogout,
+                    currentUserInfo = currentUserInfo,
+                    onUserInfoChanged = { currentUserInfo = it }
+                )
             }
         }
     }
@@ -142,10 +163,14 @@ fun SettingsScreen(
         }
     ) {
         val query = textFieldState.text.toString()
-        val results = remember(query) {
-            if (query.isBlank()) AllSettingsIndex
-            else AllSettingsIndex.filter {
-                it.title.contains(query, ignoreCase = true)
+        val results = remember(query, currentUserInfo) {
+            AllSettingsIndex.filter { item ->
+                val visible = when (item.id) {
+                    "account_bind_email" -> currentUserInfo?.email?.isBlank() == true
+                    "account_email" -> currentUserInfo?.email?.isNotBlank() == true
+                    else -> true
+                }
+                visible && (query.isBlank() || item.title.contains(query, ignoreCase = true))
             }
         }
 

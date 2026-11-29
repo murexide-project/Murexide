@@ -15,6 +15,15 @@ import kotlinx.coroutines.flow.map
 
 val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "app_preferences")
 
+internal data class StartupSettings(
+    val appLockEnabled: Boolean,
+    val lockOnBackground: Boolean,
+    val cacheEnabled: Boolean,
+    val themeMode: String,
+    val themeColor: String,
+    val squareAvatar: Boolean
+)
+
 class SettingsStorage(private val context: Context) {
 
     private val dataStore: DataStore<Preferences>
@@ -48,7 +57,20 @@ class SettingsStorage(private val context: Context) {
         private val APP_LOCK_PIN_HASH_KEY = stringPreferencesKey("app_lock_pin_hash")
         private val APP_LOCK_LOCK_ON_BACKGROUND_KEY = booleanPreferencesKey("app_lock_lock_on_background")
         private val ENTER_KEY_TO_SEND_KEY = booleanPreferencesKey("enter_key_to_send")
+        private val SWIPE_TO_REPLY_ENABLED_KEY = booleanPreferencesKey("swipe_to_reply_enabled")
         private val FLOATING_TOP_BAR_KEY = booleanPreferencesKey("floating_top_bar_key")
+    }
+
+    internal suspend fun getStartupSettings(): StartupSettings {
+        val preferences = dataStore.data.first()
+        return StartupSettings(
+            appLockEnabled = preferences[APP_LOCK_ENABLED_KEY] ?: false,
+            lockOnBackground = preferences[APP_LOCK_LOCK_ON_BACKGROUND_KEY] ?: true,
+            cacheEnabled = preferences[CACHE_ENABLED_KEY] ?: true,
+            themeMode = preferences[THEME_MODE_KEY] ?: "system",
+            themeColor = preferences[THEME_COLOR_KEY] ?: "DYNAMIC",
+            squareAvatar = preferences[SQUARE_AVATAR_KEY] ?: false
+        )
     }
 
     private fun <T> preferenceFlow(key: Preferences.Key<T>, default: T): Flow<T> =
@@ -187,6 +209,10 @@ class SettingsStorage(private val context: Context) {
     val enterKeyToSendFlow = preferenceFlow(ENTER_KEY_TO_SEND_KEY, false)
     suspend fun getEnterKeyToSend() = getPreference(ENTER_KEY_TO_SEND_KEY, false)
     suspend fun setEnterKeyToSend(enabled: Boolean) = setPreference(ENTER_KEY_TO_SEND_KEY, enabled)
+
+    val swipeToReplyEnabledFlow = preferenceFlow(SWIPE_TO_REPLY_ENABLED_KEY, true)
+    suspend fun getSwipeToReplyEnabled() = getPreference(SWIPE_TO_REPLY_ENABLED_KEY, true)
+    suspend fun setSwipeToReplyEnabled(enabled: Boolean) = setPreference(SWIPE_TO_REPLY_ENABLED_KEY, enabled)
 
     suspend fun getAppLockPinHash(): String? =
         dataStore.data.first()[APP_LOCK_PIN_HASH_KEY]

@@ -234,21 +234,18 @@ class ChatViewModel(
 
         viewModelScope.launch {
             delay(200L.milliseconds)
-            if (!isActive) return@launch
-            loadBackground()
             when (chatType) {
                 1 -> loadUserInfo()
-                2 -> {
-                    loadGroupInfo()
-                    loadBoard()
-                    loadInstructionData()
-                }
-                3 -> {
-                    loadBotInfo()
-                    loadBoard()
-                    loadInstructionData()
-                }
+                2 -> loadGroupInfo()
+                3 -> loadBotInfo()
             }
+        }
+
+        viewModelScope.launch {
+            _uiState.first { !it.isLoading }
+            delay(200L.milliseconds)
+            loadBackground()
+            if (chatType == 2 || chatType == 3) loadBoard()
         }
     }
 
@@ -448,18 +445,6 @@ class ChatViewModel(
         }
 
         viewModelScope.launch {
-            var initialCachedMessages: List<MessageItem> = emptyList()
-            LocalCache.currentAccountId()?.let { accountId ->
-                val cached = LocalCache.observeMessages(
-                    accountId = accountId,
-                    chatId = chatId,
-                    chatType = chatType,
-                    limit = HISTORY_PAGE_SIZE
-                ).first()
-                if (loadGeneration != historyLoadGeneration) return@launch
-                initialCachedMessages = cached
-            }
-
             applyInitialUnreadCount()
 
             repository.getMessageList(
@@ -491,6 +476,12 @@ class ChatViewModel(
                 recomputeJumpTargetIndex()
                 maybeAutoLoadForUnreadJump(loadGeneration)
             }.onFailure { error ->
+                if (loadGeneration != historyLoadGeneration) return@onFailure
+                val initialCachedMessages = withContext(Dispatchers.IO) {
+                    LocalCache.currentAccountId()?.let { accountId ->
+                        LocalCache.observeMessages(accountId, chatId, chatType, HISTORY_PAGE_SIZE).first()
+                    }.orEmpty()
+                }
                 if (loadGeneration != historyLoadGeneration) return@onFailure
                 cachedHistoryCursor = initialCachedMessages.lastOrNull()
                 isUsingCachedHistory = cachedHistoryCursor != null

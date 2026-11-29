@@ -46,6 +46,7 @@ val AllSettingsIndex: List<SettingsItemSpec> = listOf(
     SettingsItemSpec("action_storage", 3, "行为", "存储权限", AppIcons.FolderZip),
     SettingsItemSpec("action_big_screen", 3, "行为", "大屏模式", AppIcons.LaptopChromebook),
     SettingsItemSpec("action_enter_send", 3, "行为", "按回车键发送", AppIcons.Keyboard),
+    SettingsItemSpec("action_swipe_reply", 3, "行为", "左滑引用消息", AppIcons.FormatQuote),
     SettingsItemSpec("action_app_lock", 3, "行为", "应用锁", AppIcons.Lock),
     SettingsItemSpec("action_lock_background", 3, "行为", "切到后台后重新锁定", AppIcons.Lock),
     SettingsItemSpec("action_change_pin", 3, "行为", "修改应用锁密码", AppIcons.Edit),
@@ -59,6 +60,11 @@ val AllSettingsIndex: List<SettingsItemSpec> = listOf(
     SettingsItemSpec("ws_reconnect", 5, "WebSocket", "重启连接", AppIcons.Refresh),
 
     SettingsItemSpec("account_switch", 7, "账号", "切换账号", AppIcons.People),
+    SettingsItemSpec("account_password", 7, "账号", "修改密码", AppIcons.Lock),
+    SettingsItemSpec("account_email", 7, "账号", "修改邮箱", AppIcons.Edit),
+    SettingsItemSpec("account_phone", 7, "账号", "修改手机号", AppIcons.Edit),
+    SettingsItemSpec("account_bind_email", 7, "账号", "绑定邮箱", AppIcons.Edit),
+    SettingsItemSpec("account_devices", 7, "账号", "在线设备", AppIcons.LaptopChromebook),
     SettingsItemSpec("account_token", 7, "账号", "提取账号 Token", AppIcons.Key),
     SettingsItemSpec("account_logout", 7, "账号", "退出登录", AppIcons.Logout),
 

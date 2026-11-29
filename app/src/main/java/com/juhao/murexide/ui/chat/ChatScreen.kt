@@ -500,6 +500,7 @@ fun ChatScreen(
     val bubbleOpacity by settingsStorage.bubbleOpacityFlow.collectAsState(initial = 0.9f)
     val showMyBubbleAvatarSetting by settingsStorage.showMyBubbleAvatarFlow.collectAsState(initial = true)
     val showMsgTagsSetting by settingsStorage.showMsgTagsFlow.collectAsState(initial = false)
+    val swipeToReplyEnabled by settingsStorage.swipeToReplyEnabledFlow.collectAsState(initial = true)
 
     val showBackground by settingsStorage.showBackgroundFlow.collectAsState(initial = true)
     val backgroundOpacity by settingsStorage.backgroundOpacityFlow.collectAsState(initial = 0.5f)
@@ -680,8 +681,8 @@ fun ChatScreen(
         showMenuMsgId = null
     }
 
-    val displayItems by remember {
-        derivedStateOf {
+    val displayItems by rememberUpdatedState(
+        remember(uiState.messages, chatType, uiState.ownerId, uiState.adminIds) {
             computeDisplayItems(
                 messages = uiState.messages,
                 chatType = chatType,
@@ -689,7 +690,7 @@ fun ChatScreen(
                 adminIds = uiState.adminIds
             )
         }
-    }
+    )
 
     LaunchedEffect(showMenuMsgId, displayItems) {
         val targetMsgId = showMenuMsgId ?: return@LaunchedEffect
@@ -1840,7 +1841,7 @@ fun ChatScreen(
                             isLastFromSender = item.isLastFromSender,
                             isFirstFromSender = item.isFirstFromSender,
                             drawAvatar = false,
-                            swipeToReplyEnabled = true,
+                            swipeToReplyEnabled = swipeToReplyEnabled,
                             showTags = showMsgTagsSetting,
                             showMyBubbleAvatarSetting = showMyBubbleAvatarSetting,
                             bubbleOpacity = bubbleOpacity,

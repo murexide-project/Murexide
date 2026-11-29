@@ -8,8 +8,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.juhao.murexide.datastore.SettingsStorage
 import com.juhao.murexide.datastore.AccountStorage
 import com.juhao.murexide.ui.theme.MurexideTheme
 
@@ -39,7 +43,11 @@ class BaDetailActivity : ComponentActivity() {
 
         setContent {
             MurexideTheme {
+                val settingsStorage = remember { SettingsStorage(this@BaDetailActivity) }
+                val bigScreenEnabled = settingsStorage.bigScreenFlow.collectAsState(initial = true).value
+                val bigScreenMode = LocalConfiguration.current.screenWidthDp >= 600 && bigScreenEnabled
                 BaDetailScreen(
+                    bigScreenMode = bigScreenMode,
                     onBackClick = { finish() },
                     viewModel = viewModel
                 )

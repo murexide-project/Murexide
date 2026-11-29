@@ -19,10 +19,10 @@ object PluginManager {
 
     @Volatile private var initialized = false
 
-    fun init(context: Context) {
+    fun init(context: Context, loadedPlugins: List<Plugin>? = null) {
         if (initialized) return
         initialized = true
-        reload(context)
+        reload(context, changedPluginId = null, loadedPlugins = loadedPlugins)
         PluginDispatcher.dispatchAppEvent(context, "onLaunched")
     }
 
@@ -30,9 +30,15 @@ object PluginManager {
         reload(context, changedPluginId = null)
     }
 
-    private fun reload(context: Context, changedPluginId: String?, restoreActivity: Boolean = true) {
+    private fun reload(
+        context: Context,
+        changedPluginId: String?,
+        restoreActivity: Boolean = true,
+        loadedPlugins: List<Plugin>? = null
+    ) {
+        LuaPluginDataStorage.getInstance(context).invalidate(changedPluginId)
         val previous = PluginSession.allPlugins().associateBy { it.manifest.id }
-        val plugins = PluginLoader.load(context).map { plugin ->
+        val plugins = (loadedPlugins ?: PluginLoader.load(context)).map { plugin ->
             if (changedPluginId != null && plugin.manifest.id != changedPluginId && plugin.manifest.enabled) {
                 previous[plugin.manifest.id] ?: plugin
             } else plugin
@@ -59,6 +65,7 @@ object PluginManager {
             "需要应用版本 $minVersion，当前 $appVersionCode"
         }
         val pluginDir = File(context.filesDir, "lua_plugins/$id")
+        LuaPluginDataStorage.getInstance(context).invalidate(id)
         pluginDir.deleteRecursively()
         pluginDir.mkdirs()
         ZipFile(zipFile).use { zip ->
@@ -85,6 +92,7 @@ object PluginManager {
     }
 
     fun uninstall(context: Context, id: String) {
+        LuaPluginDataStorage.getInstance(context).invalidate(id)
         PluginSession.clearPlugin(id)
         PluginScripts.enqueue(context.applicationContext, id) {
             PluginCallTraceStorage.getInstance(context).clear(id)

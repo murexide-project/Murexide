@@ -2,12 +2,23 @@ package com.juhao.murexide.plugin
 
 import android.content.Context
 import android.util.AtomicFile
+import android.util.LruCache
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileNotFoundException
 
 class LuaPluginDataStorage private constructor(private val root: File) {
+    private data class CachedData(val modified: Long, val length: Long, val data: JSONObject)
+    private val cache = object : LruCache<String, CachedData>(2 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: CachedData): Int = value.length.coerceIn(256L, Int.MAX_VALUE.toLong()).toInt()
+    }
+
+    @Synchronized
+    fun invalidate(pluginId: String? = null) {
+        if (pluginId == null) cache.evictAll() else cache.remove(dataFile(pluginId).absolutePath)
+    }
+
     private fun dataFile(pluginId: String): File {
         require(pluginId.matches(Regex("[A-Za-z0-9_][A-Za-z0-9_.-]*"))) { "非法插件 id" }
         return File(root, "$pluginId/data.json")
@@ -32,14 +43,19 @@ class LuaPluginDataStorage private constructor(private val root: File) {
     fun writeValue(pluginId: String, name: String, value: Any?) {
         val file = dataFile(pluginId)
         file.parentFile?.mkdirs()
-        val obj = read(file)
+        val previous = read(file)
+        val obj = JSONObject().apply {
+            previous.keys().forEach { put(it, previous.get(it)) }
+        }
         if (value == null) obj.remove(name) else obj.put(name, encode(value))
         val atomic = AtomicFile(file)
         val stream = atomic.startWrite()
         try {
             stream.write(obj.toString(2).toByteArray(Charsets.UTF_8))
             atomic.finishWrite(stream)
+            cache.put(file.absolutePath, CachedData(file.lastModified(), file.length(), obj))
         } catch (error: Throwable) {
+            cache.remove(file.absolutePath)
             atomic.failWrite(stream)
             throw error
         }
@@ -51,6 +67,13 @@ class LuaPluginDataStorage private constructor(private val root: File) {
     fun sizeOf(pluginId: String): Long = dataFile(pluginId).let { if (it.exists()) it.length() else 0L }
 
     private fun read(file: File): JSONObject {
+        val path = file.absolutePath
+        val modified = file.lastModified()
+        val length = file.length()
+        cache.get(path)?.takeIf {
+            it.modified == modified && it.length == length && file.isFile && !File("$path.bak").exists()
+        }?.let { return it.data }
+        cache.remove(path)
         val atomic = AtomicFile(file)
         val stream = try {
             atomic.openRead()
@@ -58,7 +81,9 @@ class LuaPluginDataStorage private constructor(private val root: File) {
             if (file.exists() || File(file.path + ".bak").exists()) throw error
             return JSONObject()
         }
-        return JSONObject(stream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+        return JSONObject(stream.bufferedReader(Charsets.UTF_8).use { it.readText() }).also {
+            cache.put(path, CachedData(file.lastModified(), file.length(), it))
+        }
     }
 
     private fun encode(value: Any?): Any = when (value) {

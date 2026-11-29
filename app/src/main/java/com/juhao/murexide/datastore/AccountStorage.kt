@@ -137,9 +137,18 @@ class AccountStorage private constructor(context: Context) {
         return String(cipher.doFinal(encrypted), Charsets.UTF_8)
     }
 
+    private var decodedAccounts: Pair<String, List<UserAccount>>? = null
+
+    @Synchronized
     private fun decodeAccounts(encryptedJson: String?): List<UserAccount> {
-        if (encryptedJson.isNullOrEmpty()) return emptyList()
-        return json.decodeFromString(decrypt(encryptedJson))
+        if (encryptedJson.isNullOrEmpty()) {
+            decodedAccounts = null
+            return emptyList()
+        }
+        decodedAccounts?.takeIf { it.first == encryptedJson }?.let { return it.second }
+        return json.decodeFromString<List<UserAccount>>(decrypt(encryptedJson)).also {
+            decodedAccounts = encryptedJson to it
+        }
     }
 
     private fun encodeAccounts(accounts: List<UserAccount>): String =
