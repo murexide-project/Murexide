@@ -154,11 +154,8 @@ fun ActionControl(
     ) {
         item { SettingsGroupHeader("行为") }
 
-        var index = 0
-        val actionItemCount = allIds.count { !it.startsWith("header_") }
         item {
-            val actionItemIndex = index++
-            SettingsGroupSurface(isTop = actionItemIndex == 0, isBottom = actionItemIndex == actionItemCount - 1, id = "action_notification", highlightId = highlightId) {
+            SettingsGroupSurface(isTop = true, isBottom = false, id = "action_notification", highlightId = highlightId) {
                 SettingsSwitchItem(
                     icon = AppIcons.Notifications,
                     title = "消息通知",
@@ -173,8 +170,7 @@ fun ActionControl(
             }
         }
         item {
-            val actionItemIndex = index++
-            SettingsGroupSurface(isTop = actionItemIndex == 0, isBottom = actionItemIndex == actionItemCount - 1, id = "action_cache", highlightId = highlightId) {
+            SettingsGroupSurface(isTop = false, isBottom = false, id = "action_cache", highlightId = highlightId) {
                 SettingsSwitchItem(
                     icon = AppIcons.SaveAlt,
                     title = "本地缓存",
@@ -193,8 +189,7 @@ fun ActionControl(
         }
         if (legacyStoragePermission) {
             item {
-                val actionItemIndex = index++
-                SettingsGroupSurface(isTop = actionItemIndex == 0, isBottom = actionItemIndex == actionItemCount - 1, id = "action_storage", highlightId = highlightId) {
+                SettingsGroupSurface(isTop = false, isBottom = false, id = "action_storage", highlightId = highlightId) {
                     SettingsItem(
                         icon = AppIcons.FolderZip,
                         title = "存储权限",
@@ -207,8 +202,7 @@ fun ActionControl(
             }
         }
         item {
-            val actionItemIndex = index++
-            SettingsGroupSurface(isTop = actionItemIndex == 0, isBottom = actionItemIndex == actionItemCount - 1, id = "action_big_screen", highlightId = highlightId) {
+            SettingsGroupSurface(isTop = false, isBottom = false, id = "action_big_screen", highlightId = highlightId) {
                 SettingsSwitchItem(
                     icon = AppIcons.LaptopChromebook,
                     title = "大屏模式",
@@ -222,8 +216,7 @@ fun ActionControl(
             }
         }
         item {
-            val actionItemIndex = index++
-            SettingsGroupSurface(isTop = actionItemIndex == 0, isBottom = actionItemIndex == actionItemCount - 1, id = "action_enter_send", highlightId = highlightId) {
+            SettingsGroupSurface(isTop = false, isBottom = false, id = "action_enter_send", highlightId = highlightId) {
                 SettingsSwitchItem(
                     icon = AppIcons.Keyboard,
                     title = "按回车键发送",
@@ -236,8 +229,7 @@ fun ActionControl(
             }
         }
         item {
-            val actionItemIndex = index++
-            SettingsGroupSurface(isTop = actionItemIndex == 0, isBottom = actionItemIndex == actionItemCount - 1, id = "action_swipe_reply", highlightId = highlightId) {
+            SettingsGroupSurface(isTop = false, isBottom = false, id = "action_swipe_reply", highlightId = highlightId) {
                 SettingsSwitchItem(
                     icon = AppIcons.FormatQuote,
                     title = "左滑引用消息",
@@ -250,8 +242,7 @@ fun ActionControl(
             }
         }
         item {
-            val actionItemIndex = index++
-            SettingsGroupSurface(isTop = actionItemIndex == 0, isBottom = actionItemIndex == actionItemCount - 1, id = "action_app_lock", highlightId = highlightId) {
+            SettingsGroupSurface(isTop = false, isBottom = false, id = "action_app_lock", highlightId = highlightId) {
                 SettingsSwitchItem(
                     icon = AppIcons.Lock,
                     title = "应用锁",
@@ -265,8 +256,7 @@ fun ActionControl(
         }
         if (appLockEnabled) {
             item {
-                val actionItemIndex = index++
-                SettingsGroupSurface(isTop = actionItemIndex == 0, isBottom = actionItemIndex == actionItemCount - 1, id = "action_lock_background", highlightId = highlightId) {
+                SettingsGroupSurface(isTop = false, isBottom = false, id = "action_lock_background", highlightId = highlightId) {
                     SettingsSwitchItem(
                         icon = AppIcons.Lock,
                         title = "切到后台后重新锁定",
@@ -282,8 +272,7 @@ fun ActionControl(
                 }
             }
             item {
-                val actionItemIndex = index++
-                SettingsGroupSurface(isTop = actionItemIndex == 0, isBottom = actionItemIndex == actionItemCount - 1, id = "action_change_pin", highlightId = highlightId) {
+                SettingsGroupSurface(isTop = false, isBottom = false, id = "action_change_pin", highlightId = highlightId) {
                     SettingsItem(
                         icon = AppIcons.Edit,
                         title = "修改应用锁密码",
@@ -293,8 +282,7 @@ fun ActionControl(
             }
         }
         item {
-            val actionItemIndex = index++
-            SettingsGroupSurface(isTop = actionItemIndex == 0, isBottom = actionItemIndex == actionItemCount - 1, id = "action_screenshot", highlightId = highlightId) {
+            SettingsGroupSurface(isTop = false, isBottom = true, id = "action_screenshot", highlightId = highlightId) {
                 SettingsItem(
                     icon = AppIcons.Screenshot,
                     title = "截图设置",
