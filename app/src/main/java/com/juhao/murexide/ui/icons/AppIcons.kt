@@ -199,6 +199,7 @@ object AppFilledIcons {
     val Group get() = MaterialSymbols.RoundedFilled.Group
     val Explore get() = MaterialSymbols.RoundedFilled.Explore
     val Favorite get() = MaterialSymbols.RoundedFilled.Favorite
+    val Forum get() = MaterialSymbols.RoundedFilled.Forum
     val Person get() = MaterialSymbols.RoundedFilled.Person
     val BrightnessAuto get() = MaterialSymbols.RoundedFilled.Brightness_auto
     val LightMode get() = MaterialSymbols.RoundedFilled.Light_mode

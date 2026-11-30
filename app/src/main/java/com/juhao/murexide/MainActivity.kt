@@ -111,7 +111,7 @@ private data class NavItem(
 private val navItems = listOf(
     NavItem("conversations", "消息", AppIcons.ChatBubble, AppFilledIcons.ChatBubble),
     NavItem("contacts", "通讯录", AppIcons.Contacts, AppFilledIcons.Contacts),
-    NavItem("community", "社区", AppIcons.Forum, AppFilledIcons.Group),
+    NavItem("community", "社区", AppIcons.Forum, AppFilledIcons.Forum),
     NavItem("discover", "发现", AppIcons.Explore, AppFilledIcons.Explore),
     NavItem("mine", "我的", AppIcons.Person, AppFilledIcons.Person),
 )
@@ -591,7 +591,6 @@ fun MainScreen(account: UserAccount) {
 
     val configuration = LocalConfiguration.current
     val isBigScreen = configuration.screenWidthDp >= 600
-    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     var currentConversation by remember { mutableStateOf<ConversationItem?>(null) }
     val excludedConversation = currentConversation?.takeIf { isBigScreen && bigScreenEnabled }
@@ -617,15 +616,10 @@ fun MainScreen(account: UserAccount) {
         }
     }
 
-    val useNavigationRail = bigScreenEnabled && isBigScreen
-    val useWideNavigationRail = useNavigationRail && isLandscape
+    val useWideNavigationRail = bigScreenEnabled && isBigScreen
 
     NavigationSuiteScaffold(
-        layoutType = if (useWideNavigationRail) {
-            NavigationSuiteType.None
-        } else if (useNavigationRail) {
-            NavigationSuiteType.NavigationRail
-        } else if (floatBottomBarEnabled) {
+        layoutType = if (useWideNavigationRail || floatBottomBarEnabled) {
             NavigationSuiteType.None
         } else {
             NavigationSuiteType.NavigationBar
@@ -639,7 +633,7 @@ fun MainScreen(account: UserAccount) {
             NavigationSuiteDefaults.colors()
         },
         navigationSuiteItems = {
-            if (!useWideNavigationRail) {
+            if (!useWideNavigationRail && !floatBottomBarEnabled) {
                 navItems.forEach { item ->
                     val selected = currentRoute == item.route
                     item(
@@ -702,7 +696,7 @@ fun MainScreen(account: UserAccount) {
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0),
             bottomBar = {
-                if (!useNavigationRail && floatBottomBarEnabled) {
+                if (!useWideNavigationRail && floatBottomBarEnabled) {
                     if (liquidGlassEnabled && liquidBackdrop != null) {
                         LiquidBottomTabs(
                             selectedTabIndex = navItems.indexOfFirst { it.route == currentRoute }
@@ -804,29 +798,17 @@ fun MainScreen(account: UserAccount) {
                     startDestination = "conversations",
                     modifier = Modifier
                         .then(
-                            if (useWideNavigationRail || (useNavigationRail && liquidGlassEnabled)) {
-                                Modifier.weight(1f)
-                            } else {
-                                Modifier.fillMaxSize()
-                            }
-                        )
-                        .then(
-                            if (useNavigationRail) {
+                            if (useWideNavigationRail) {
                                 Modifier
-                                    .then(
-                                        if (useWideNavigationRail) {
-                                            Modifier.consumeWindowInsets(
-                                                WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
-                                            )
-                                        } else {
-                                            Modifier
-                                        }
+                                    .weight(1f)
+                                    .consumeWindowInsets(
+                                        WindowInsets.safeDrawing.only(WindowInsetsSides.Start)
                                     )
                                     .windowInsetsPadding(
                                         WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
                                     )
                             } else {
-                                Modifier
+                                Modifier.fillMaxSize()
                             }
                         )
                         .clipToBounds()
@@ -900,7 +882,7 @@ fun MainScreen(account: UserAccount) {
                                     key(currentConversation!!.chatId) {
                                         ChatScreen(
                                             modifier = Modifier
-                                                .weight(0.7f)
+                                                .weight(0.6f)
                                                 .fillMaxHeight(),
                                             chatAvatar = currentConversation!!.avatarUrl,
                                             chatName = currentConversation!!.name,
@@ -934,7 +916,7 @@ fun MainScreen(account: UserAccount) {
                                 } else {
                                     Column(
                                         modifier = Modifier
-                                            .weight(0.7f)
+                                            .weight(0.6f)
                                             .fillMaxHeight(),
                                         verticalArrangement = Arrangement.Center,
                                         horizontalAlignment = Alignment.CenterHorizontally

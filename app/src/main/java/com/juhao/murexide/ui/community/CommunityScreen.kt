@@ -278,7 +278,7 @@ fun CommunityScreen(
             VerticalDivider()
             Box(
                 modifier = Modifier
-                    .weight(0.7f)
+                    .weight(0.6f)
                     .fillMaxHeight()
             ) {
                 if (selectedPostViewModel != null) {
