@@ -11,7 +11,8 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -77,6 +79,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.core.graphics.toColorInt
 
@@ -235,24 +238,46 @@ fun MessageBubble(
                         if (swipeToReplyEnabled && !isSelectionMode && !message.isRecalled &&
                             message.contentType != MessageItem.CONTENT_TYPE_TIP
                         ) {
-                            detectHorizontalDragGestures(
-                                onDragStart = {
-                                    swipeReturnJob?.cancel()
-                                },
-                                onHorizontalDrag = { change, dragAmount ->
-                                    swipeOffsetPx = (swipeOffsetPx + dragAmount)
-                                        .coerceIn(-swipeReplyThresholdPx * 1.35f, 0f)
-                                    change.consume()
-                                },
-                                onDragEnd = {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val touchSlop = viewConfiguration.touchSlop
+                                var started = false
+                                var totalDx = 0f
+                                var totalDy = 0f
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                        ?: break
+                                    if (!change.pressed && change.previousPressed) break
+                                    if (!started && change.isConsumed) break
+                                    val delta = change.positionChange()
+                                    totalDx += delta.x
+                                    totalDy += delta.y
+                                    val horizontal = abs(totalDx)
+                                    val vertical = abs(totalDy)
+                                    if (!started) {
+                                        if (horizontal > touchSlop && horizontal > vertical * 1.6f) {
+                                            started = true
+                                            swipeReturnJob?.cancel()
+                                        } else if (vertical > touchSlop) {
+                                            // 更像是在上下滚动，交给列表处理
+                                            break
+                                        }
+                                    }
+                                    if (started && (delta.x != 0f || delta.y != 0f)) {
+                                        swipeOffsetPx = (swipeOffsetPx + delta.x)
+                                            .coerceIn(-swipeReplyThresholdPx * 1.35f, 0f)
+                                        change.consume()
+                                    }
+                                }
+                                if (started) {
                                     val shouldReply = swipeOffsetPx <= -swipeReplyThresholdPx
                                     returnSwipe(confirmed = shouldReply)
                                     if (shouldReply) {
                                         currentOnReply.value()
                                     }
-                                },
-                                onDragCancel = { returnSwipe(confirmed = false) }
-                            )
+                                }
+                            }
                         }
                     }
                     .combinedClickable(
