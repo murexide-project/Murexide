@@ -3,6 +3,11 @@ package com.juhao.murexide.data
 import android.util.Log
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 
 data class MessageDisplayItem(
     val message: MessageItem,
@@ -121,13 +126,40 @@ data class MessageButton(
 private val buttonsJson = Json { ignoreUnknownKeys = true }
 
 
+private fun decodeButton(el: JsonElement): MessageButton? =
+    runCatching { buttonsJson.decodeFromJsonElement<MessageButton>(el) }.getOrNull()
+
+private fun normalizeMessageButtons(root: JsonElement): List<List<MessageButton>> {
+    if (root !is JsonArray) return emptyList()
+
+    val allArrays = root.all { it is JsonArray || it is JsonNull }
+
+    if (allArrays) {
+        return root.filterIsInstance<JsonArray>()
+            .map { arr -> arr.mapNotNull { decodeButton(it) } }
+            .filter { it.isNotEmpty() }
+    }
+
+    val flat = root.flatMap { el ->
+        when (el) {
+            is JsonObject -> listOfNotNull(decodeButton(el))
+            is JsonArray  -> el.mapNotNull { decodeButton(it) }
+            else          -> emptyList()
+        }
+    }
+
+    return if (flat.isEmpty()) emptyList() else listOf(flat)
+}
+
 fun parseMessageButtons(raw: String?): List<List<MessageButton>> {
     if (raw.isNullOrBlank()) return emptyList()
     val text = raw.trim()
     if (text.equals("null", ignoreCase = true)) return emptyList()
     if (!text.startsWith("[")) return emptyList()
+
     return try {
-        buttonsJson.decodeFromString<List<List<MessageButton>>>(text)
+        val root = buttonsJson.parseToJsonElement(text)
+        normalizeMessageButtons(root)
     } catch (e: Exception) {
         Log.w("MessageButtons", "解析按钮失败: $text", e)
         emptyList()
