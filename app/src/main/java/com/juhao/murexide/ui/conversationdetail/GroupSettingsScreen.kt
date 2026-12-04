@@ -31,20 +31,13 @@ private val MsgTypeOptions = listOf(
     2 to "图片消息",
     3 to "Markdown消息",
     4 to "文件消息",
-    5 to "引用消息",
     6 to "帖子消息",
     7 to "表情消息",
     8 to "HTML消息",
-    9 to "Bot消息",
     10 to "视频消息",
     11 to "语音消息",
     13 to "语音通话",
-    14 to "转账",
-    16 to "链接",
-    17 to "卡片消息",
-    19 to "文件(新)",
-    20 to "指令消息",
-    21 to "回复消息"
+    14 to "A2UI消息"
 )
 
 @OptIn(ExperimentalMaterial3Api::class)

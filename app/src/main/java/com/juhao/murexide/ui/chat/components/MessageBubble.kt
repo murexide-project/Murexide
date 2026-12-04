@@ -546,7 +546,6 @@ private fun MessageBubbleBody(
                                         message = message,
                                         hideSenderInfo = hideSenderInfo,
                                         hideImages = hideImages,
-                                        isSelectionMode = isSelectionMode,
                                         onQuoteClick = onQuoteClick
                                     )
                                 }
@@ -630,7 +629,6 @@ private fun MessageBubbleBody(
                         message = message,
                         hideSenderInfo = hideSenderInfo,
                         hideImages = hideImages,
-                        isSelectionMode = isSelectionMode,
                         onQuoteClick = onQuoteClick,
                         modifier = Modifier.weight(1f, fill = false)
                     )
@@ -1456,22 +1454,23 @@ private fun QuoteCard(
     message: MessageItem,
     hideSenderInfo: Boolean,
     hideImages: Boolean,
-    isSelectionMode: Boolean,
     onQuoteClick: ((MessageItem) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val quoteText = message.quoteMsgText ?: return
     val context = LocalContext.current
+    val shape = RoundedCornerShape(6.dp)
+    val clickable = !message.quoteMsgId.isNullOrBlank() &&
+        onQuoteClick != null
 
-    Surface(
-        modifier = modifier.padding(bottom = 4.dp),
-        onClick = {
-            if (!isSelectionMode && !message.quoteMsgId.isNullOrBlank() && onQuoteClick != null) {
-                onQuoteClick(message)
+    Column(
+        modifier = modifier
+            .padding(bottom = 4.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+            .clickable(enabled = clickable) {
+                onQuoteClick?.invoke(message)
             }
-        },
-        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-        shape = RoundedCornerShape(6.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
