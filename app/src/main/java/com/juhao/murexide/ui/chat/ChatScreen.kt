@@ -1810,6 +1810,7 @@ fun ChatScreen(
                             onRecall = { viewModel.showRecallDialog(message.msgId) },
                             onEdit = { viewModel.startEditMessage(message) },
                             onReply = { viewModel.setReplyTo(message) },
+                            onPlusOne = { viewModel.sendPlusOne(it) },
                             onForward = { openForward(listOf(message)) },
                             onQuoteClick = { quotedMessage ->
                                 val quoteMsgId = quotedMessage.quoteMsgId

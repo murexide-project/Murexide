@@ -1026,6 +1026,84 @@ class ChatViewModel(
         }
     }
 
+    /**
+     * 消息 +1：把原消息按原类型重新发送一遍（复读）。
+     * 文本类保留原 contentType；媒体类复用原消息的 URL，无需重新上传。
+     */
+    fun sendPlusOne(message: MessageItem) {
+        if (isSending) return
+        val content = when (message.contentType) {
+            MessageItem.CONTENT_TYPE_TEXT,
+            MessageItem.CONTENT_TYPE_MARKDOWN,
+            MessageItem.CONTENT_TYPE_HTML -> MessageContent(text = message.content)
+
+            MessageItem.CONTENT_TYPE_IMAGE -> {
+                val url = message.imageUrl?.takeIf { it.isNotBlank() }
+                    ?: return _toastMessage.tryEmit("图片链接为空")
+                MessageContent(image = url)
+            }
+
+            MessageItem.CONTENT_TYPE_FILE -> {
+                val key = message.fileUrl?.takeIf { it.isNotBlank() }
+                    ?: return _toastMessage.tryEmit("文件信息不完整")
+                MessageContent(
+                    fileKey = key,
+                    fileName = message.fileName,
+                    fileSize = message.fileSize
+                )
+            }
+
+            MessageItem.CONTENT_TYPE_AUDIO -> {
+                val url = message.audioUrl?.takeIf { it.isNotBlank() }
+                    ?: return _toastMessage.tryEmit("语音信息不完整")
+                MessageContent(audio = url, audioTime = message.audioTime ?: 0)
+            }
+
+            MessageItem.CONTENT_TYPE_VIDEO -> {
+                val url = message.videoUrl?.takeIf { it.isNotBlank() }
+                    ?: return _toastMessage.tryEmit("视频链接为空")
+                MessageContent(video = url)
+            }
+
+            MessageItem.CONTENT_TYPE_STICKER -> MessageContent(
+                image = message.stickerUrl?.takeIf { it.isNotBlank() }
+                    ?: message.imageUrl ?: return _toastMessage.tryEmit("表情链接为空"),
+                stickerPackId = message.stickerPackId
+            )
+
+            // 文章 / A2UI / 提示等类型没有可靠的重发路径，按不支持处理
+            else -> {
+                _toastMessage.tryEmit("暂不支持 +1 此类型消息")
+                return
+            }
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSending = true) }
+            repository.sendMessage(
+                token = activeSendToken,
+                chatId = chatId,
+                chatType = chatType,
+                content = content,
+                contentType = message.contentType
+            ).onSuccess { msgId ->
+                if (isActiveAccount()) {
+                    addSentMessage(
+                        msgId = msgId,
+                        content = content,
+                        contentType = message.contentType,
+                        quoteMsgId = null
+                    )
+                }
+                _toastMessage.emit("+1 已发送")
+            }.onFailure { error ->
+                _toastMessage.emit(error.message ?: "+1 发送失败")
+            }.also {
+                _uiState.update { it.copy(isSending = false) }
+            }
+        }
+    }
+
     fun uploadAndSendMedia(uris: List<Uri>, context: Context) {
         if (uris.isEmpty()) return
         uploadJob?.cancel()

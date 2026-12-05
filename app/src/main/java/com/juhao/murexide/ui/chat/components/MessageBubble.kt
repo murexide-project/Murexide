@@ -106,6 +106,7 @@ fun MessageBubble(
     onRecall: () -> Unit = {},
     onEdit: () -> Unit = {},
     onReply: () -> Unit = {},
+    onPlusOne: (MessageItem) -> Unit = {},
     swipeToReplyEnabled: Boolean = false,
     onForward: () -> Unit = {},
     onQuoteClick: ((MessageItem) -> Unit)? = null,
@@ -560,6 +561,7 @@ private fun MessageBubbleBody(
                                         onRecall = onRecall,
                                         onEdit = onEdit,
                                         onReply = onReply,
+                                        onPlusOne = onPlusOne,
                                         onForward = onForward,
                                         onEditIconClick = onEditIconClick,
                                         clipboardManager = clipboardManager,
@@ -716,6 +718,7 @@ private fun MessageMenu(
     onRecall: () -> Unit,
     onEdit: () -> Unit,
     onReply: () -> Unit,
+    onPlusOne: (MessageItem) -> Unit = {},
     onForward: () -> Unit,
     onEditIconClick: (String) -> Unit,
     clipboardManager: androidx.compose.ui.platform.Clipboard,
@@ -776,6 +779,22 @@ private fun MessageMenu(
                 }
             )
         }
+
+        DropdownMenuItem(
+            text = { Text("+1") },
+            onClick = {
+                showMenuChanged(null)
+                onPlusOne(message)
+            },
+            leadingIcon = {
+                Icon(
+                    AppIcons.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+        )
 
         DropdownMenuItem(
             text = { Text("引用") },
