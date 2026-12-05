@@ -15,6 +15,14 @@ import kotlinx.coroutines.flow.map
 
 val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "app_preferences")
 
+enum class AdvancedMaterialMode {
+    FROSTED, LIQUID
+}
+
+enum class MaterialOutline {
+    STROKE, LIQUID, NONE
+}
+
 internal data class StartupSettings(
     val appLockEnabled: Boolean,
     val lockOnBackground: Boolean,
@@ -45,6 +53,10 @@ class SettingsStorage(private val context: Context) {
         private val SHOW_BACKGROUND_KEY = booleanPreferencesKey("show_background")
         private val BACKGROUND_OPACITY_KEY = floatPreferencesKey("background_opacity")
         private val SHOW_MY_BUBBLE_AVATAR_KEY = booleanPreferencesKey("show_my_bubble_avatar")
+        val advancedMaterialsEnabledByDefault = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        private val ADVANCED_MATERIALS_ENABLED_KEY = booleanPreferencesKey("advanced_materials_enabled")
+        private val ADVANCED_MATERIAL_MODE_KEY = stringPreferencesKey("advanced_material_mode")
+        private val MATERIAL_OUTLINE_KEY = stringPreferencesKey("material_outline")
         private val LIQUID_GLASS_ENABLED_KEY = booleanPreferencesKey("liquid_glass_enabled")
         private val LIQUID_GLASS_BLUR_KEY = floatPreferencesKey("liquid_glass_blur")
         private val SCREENSHOT_HIDE_SENDER_INFO_KEY = booleanPreferencesKey("screenshot_hide_sender_info")
@@ -57,6 +69,8 @@ class SettingsStorage(private val context: Context) {
         private val APP_LOCK_PIN_HASH_KEY = stringPreferencesKey("app_lock_pin_hash")
         private val APP_LOCK_LOCK_ON_BACKGROUND_KEY = booleanPreferencesKey("app_lock_lock_on_background")
         private val ENTER_KEY_TO_SEND_KEY = booleanPreferencesKey("enter_key_to_send")
+        private val MESSAGE_ENCRYPTION_ENABLED_KEY = booleanPreferencesKey("message_encryption_enabled")
+        private val MESSAGE_ENCRYPTION_PLACEHOLDER_KEY = stringPreferencesKey("message_encryption_placeholder")
         private val SWIPE_TO_REPLY_ENABLED_KEY = booleanPreferencesKey("swipe_to_reply_enabled")
         private val FLOATING_TOP_BAR_KEY = booleanPreferencesKey("floating_top_bar_key")
     }
@@ -151,10 +165,40 @@ class SettingsStorage(private val context: Context) {
     suspend fun setShowMyBubbleAvatar(show: Boolean) =
         setPreference(SHOW_MY_BUBBLE_AVATAR_KEY, show)
 
-    val liquidGlassEnabledFlow = preferenceFlow(LIQUID_GLASS_ENABLED_KEY, Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-    suspend fun getLiquidGlassEnabled() = liquidGlassEnabledFlow.first()
-    suspend fun setLiquidGlassEnabled(enabled: Boolean) =
-        setPreference(LIQUID_GLASS_ENABLED_KEY, enabled)
+    val advancedMaterialsEnabledFlow = preferenceFlow(
+        ADVANCED_MATERIALS_ENABLED_KEY,
+        advancedMaterialsEnabledByDefault
+    )
+
+    suspend fun setAdvancedMaterialsEnabled(enabled: Boolean) =
+        setPreference(ADVANCED_MATERIALS_ENABLED_KEY, enabled)
+
+    private fun resolveMaterialMode(preferences: Preferences): AdvancedMaterialMode =
+        AdvancedMaterialMode.entries.firstOrNull { it.name == preferences[ADVANCED_MATERIAL_MODE_KEY] }
+            ?: if (preferences[LIQUID_GLASS_ENABLED_KEY]
+                ?: (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+            ) {
+                AdvancedMaterialMode.LIQUID
+            } else {
+                AdvancedMaterialMode.FROSTED
+            }
+
+    val advancedMaterialModeFlow: Flow<AdvancedMaterialMode> = dataStore.data.map(::resolveMaterialMode)
+
+    val materialOutlineFlow: Flow<MaterialOutline> = dataStore.data.map { preferences ->
+        MaterialOutline.entries.firstOrNull { it.name == preferences[MATERIAL_OUTLINE_KEY] }
+            ?: if (resolveMaterialMode(preferences) == AdvancedMaterialMode.LIQUID) {
+                MaterialOutline.LIQUID
+            } else {
+                MaterialOutline.STROKE
+            }
+    }
+
+    suspend fun setMaterialOutline(outline: MaterialOutline) =
+        setPreference(MATERIAL_OUTLINE_KEY, outline.name)
+
+    suspend fun setAdvancedMaterialMode(mode: AdvancedMaterialMode) =
+        setPreference(ADVANCED_MATERIAL_MODE_KEY, mode.name)
 
     val liquidGlassBlurFlow: Flow<Float> = dataStore.data.map { preferences ->
         preferences[LIQUID_GLASS_BLUR_KEY]?.coerceIn(0f, 4f) ?: 3f
@@ -209,6 +253,18 @@ class SettingsStorage(private val context: Context) {
     val enterKeyToSendFlow = preferenceFlow(ENTER_KEY_TO_SEND_KEY, false)
     suspend fun getEnterKeyToSend() = getPreference(ENTER_KEY_TO_SEND_KEY, false)
     suspend fun setEnterKeyToSend(enabled: Boolean) = setPreference(ENTER_KEY_TO_SEND_KEY, enabled)
+
+    val messageEncryptionEnabledFlow = preferenceFlow(MESSAGE_ENCRYPTION_ENABLED_KEY, false)
+    suspend fun getMessageEncryptionEnabled() = getPreference(MESSAGE_ENCRYPTION_ENABLED_KEY, false)
+    suspend fun setMessageEncryptionEnabled(enabled: Boolean) =
+        setPreference(MESSAGE_ENCRYPTION_ENABLED_KEY, enabled)
+
+    val messageEncryptionPlaceholderFlow = preferenceFlow(
+        MESSAGE_ENCRYPTION_PLACEHOLDER_KEY, "请使用 MX 客户端查看此消息"
+    )
+    suspend fun getMessageEncryptionPlaceholder() = messageEncryptionPlaceholderFlow.first()
+    suspend fun setMessageEncryptionPlaceholder(text: String) =
+        setPreference(MESSAGE_ENCRYPTION_PLACEHOLDER_KEY, text.ifBlank { "请使用 MX 客户端查看此消息" })
 
     val swipeToReplyEnabledFlow = preferenceFlow(SWIPE_TO_REPLY_ENABLED_KEY, true)
     suspend fun getSwipeToReplyEnabled() = getPreference(SWIPE_TO_REPLY_ENABLED_KEY, true)

@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
 import android.util.Log
@@ -49,6 +48,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
+import androidx.core.content.IntentCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
@@ -137,12 +137,15 @@ class MediaViewerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val items = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableArrayListExtra(EXTRA_ITEMS, MediaViewerItem::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableArrayListExtra(EXTRA_ITEMS)
-        }.orEmpty()
+        val items = try {
+            intent.setExtrasClassLoader(MediaViewerItem::class.java.classLoader)
+            IntentCompat.getParcelableArrayListExtra(intent, EXTRA_ITEMS, MediaViewerItem::class.java).orEmpty()
+        } catch (error: RuntimeException) {
+            Log.w("MediaViewer", "Unable to read media items", error)
+            Toast.makeText(this, "无法读取媒体信息，请重新打开", Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
         val initialIndex = intent.getIntExtra(EXTRA_INITIAL_INDEX, 0)
         val chatId = intent.getStringExtra(EXTRA_CHAT_ID)
         val chatType = intent.getIntExtra(EXTRA_CHAT_TYPE, 0)

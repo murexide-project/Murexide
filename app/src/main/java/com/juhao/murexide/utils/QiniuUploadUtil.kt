@@ -344,6 +344,7 @@ class QiniuUploader(
 
     suspend fun upload(
         input: String,
+        resourceKey: String? = null,
         onProgress: (Float) -> Unit = {}
     ): Result<QiniuUploadResponse> {
         return withContext(Dispatchers.IO) {
@@ -417,7 +418,8 @@ class QiniuUploader(
                 }
     
                 val md5 = md5Hex(uploadFile)
-                val key = if (keyPrefix.isNotEmpty()) "$keyPrefix$md5" else "$md5.$safeExt"
+                require(resourceKey == null || Regex("[a-zA-Z0-9_.-]{1,240}").matches(resourceKey))
+                val key = resourceKey ?: if (keyPrefix.isNotEmpty()) "$keyPrefix$md5" else "$md5.$safeExt"
     
                 val uploadToken = try {
                     getUploadToken()
@@ -518,21 +520,30 @@ class QiniuUploader(
         onProgress: (Float) -> Unit = {}
     ): Result<QiniuUploadResponse> {
         return withContext(Dispatchers.IO) {
+            val workDir = File(context.cacheDir, "file_upload_${UUID.randomUUID()}")
+            check(workDir.mkdir()) { "无法创建上传缓存" }
             try {
-                val fileName = getFileName(context, uri)
-                val cacheFile = File(context.cacheDir, fileName)
-                
+                val fileName = sanitizeDownloadFileName(getFileName(context, uri))
+                val cacheFile = File(workDir, fileName)
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     cacheFile.outputStream().use { output ->
-                        input.copyTo(output)
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            coroutineContext.ensureActive()
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                        }
                     }
                 } ?: return@withContext Result.failure(IOException("无法读取文件"))
-                
-                val result = upload(cacheFile.absolutePath, onProgress)
-                cacheFile.delete()
-                result
+                upload(cacheFile.absolutePath, onProgress = onProgress)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(e)
+            } finally {
+                check(workDir.canonicalFile.parentFile == context.cacheDir.canonicalFile)
+                workDir.deleteRecursively()
             }
         }
     }

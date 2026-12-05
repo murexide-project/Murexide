@@ -72,6 +72,8 @@ import com.juhao.murexide.ui.theme.usesDarkTheme
 import com.juhao.murexide.ui.community.detail.PostDetailActivity
 
 import com.juhao.murexide.utils.*
+import com.juhao.murexide.utils.splitfile.RickkobeSplitProtocol
+import com.juhao.murexide.utils.splitfile.SplitFileTransfer
 
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -471,13 +473,21 @@ private fun MessageBubbleBody(
             }
         }
 
+        val splitManifest = remember(message.contentType, message.content) {
+            if (message.contentType == MessageItem.CONTENT_TYPE_TEXT) {
+                RickkobeSplitProtocol.parse(message.content)?.manifest
+            } else null
+        }
+        val isFileContent = message.contentType == MessageItem.CONTENT_TYPE_FILE || splitManifest != null
+
         val hideCard = (message.contentType == MessageItem.CONTENT_TYPE_IMAGE
             || message.contentType == MessageItem.CONTENT_TYPE_STICKER
             || message.contentType == MessageItem.CONTENT_TYPE_VIDEO
-            || message.contentType == MessageItem.CONTENT_TYPE_FILE)
+            || isFileContent)
             && !message.isRecalled
 
         val hasQuote = message.quoteMsgText != null
+        val footerInLayout = message.isDecrypted && !message.isRecalled
 
         Box(modifier = Modifier.weight(1f, fill = false)) {
             val cardColor = if (isMine)
@@ -488,7 +498,7 @@ private fun MessageBubbleBody(
             val cardShape = RoundedCornerShape(
                 topStart = if (!isLastFromSender) (bubbleCornerRadius / 4).dp else bubbleCornerRadius.dp,
                 topEnd = bubbleCornerRadius.dp,
-                bottomStart = if (isFirstFromSender && (hideCard && message.contentType != MessageItem.CONTENT_TYPE_FILE))
+                bottomStart = if (isFirstFromSender && (hideCard && !isFileContent))
                     bubbleCornerRadius.dp
                 else if (isFirstFromSender)
                     0.dp
@@ -498,7 +508,7 @@ private fun MessageBubbleBody(
             )
 
             Row(verticalAlignment = Alignment.Bottom) {
-                if (isFirstFromSender && (!hideCard || message.contentType == MessageItem.CONTENT_TYPE_FILE)) {
+                if (isFirstFromSender && (!hideCard || isFileContent)) {
                     Spacer(Modifier.size(4.dp))
                     QuarterCircleCorner(
                         color = cardColor,
@@ -605,20 +615,34 @@ private fun MessageBubbleBody(
                                         )
                                     }
                                 }
-                            }
-    
-                            MessageFooter(
-                                timestampDisplay = timestampDisplay,
-                                isEdited = message.isEdited,
-                                isRecalled = message.isRecalled,
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(4.dp)
-                                    .then(
-                                        if (hideCard) Modifier.background(cardColor.copy(alpha = 0.6f), RoundedCornerShape(24.dp)) else Modifier
+                                if (footerInLayout) {
+                                    MessageFooter(
+                                        timestampDisplay = timestampDisplay,
+                                        isEdited = message.isEdited,
+                                        isRecalled = message.isRecalled,
+                                        isDecrypted = message.isDecrypted,
+                                        modifier = Modifier
+                                            .align(Alignment.End)
+                                            .padding(top = 4.dp)
                                     )
-                                    .padding(horizontal = 4.dp, vertical = 2.dp)
-                            )
+                                }
+                            }
+
+                            if (!footerInLayout) {
+                                MessageFooter(
+                                    timestampDisplay = timestampDisplay,
+                                    isEdited = message.isEdited,
+                                    isRecalled = message.isRecalled,
+                                    isDecrypted = message.isDecrypted,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(4.dp)
+                                        .then(
+                                            if (hideCard) Modifier.background(cardColor.copy(alpha = 0.6f), RoundedCornerShape(24.dp)) else Modifier
+                                        )
+                                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -727,7 +751,7 @@ private fun MessageMenu(
 
     if (showSelectTextDialog) {
         SelectTextDialog(
-            text = message.content,
+            text = message.readableContent,
             onDismiss = { showSelectTextDialog = false }
         )
     }
@@ -742,7 +766,7 @@ private fun MessageMenu(
                 text = { Text("复制") },
                 onClick = {
                     scope.launch {
-                        clipboardManager.setClipEntry(ClipEntry(ClipData.newPlainText("msg", message.content)))
+                        clipboardManager.setClipEntry(ClipEntry(ClipData.newPlainText("msg", message.readableContent)))
                     }
                     Toast.makeText(context, "复制成功", Toast.LENGTH_SHORT).show()
                     showMenuChanged(null)
@@ -859,21 +883,30 @@ private fun MessageContentRouter(
     onA2uiAction: (MessageButton) -> Unit,
     onSelectionClick: () -> Unit
 ) {
-    val reserve = remember(timestampDisplay, message.isEdited) {
-        val timeCharCount = timestampDisplay.length + if (message.isEdited) 4 else 0
-        val count = (timeCharCount * 2).coerceAtLeast(6)
-        "\u202F".repeat(count)
+    val footerInLayout = message.isDecrypted && !message.isRecalled
+    val reserve = remember(timestampDisplay, message.isEdited, message.isRecalled, footerInLayout) {
+        if (footerInLayout) {
+            ""
+        } else {
+            val timeCharCount = timestampDisplay.length + if (message.isEdited && !message.isRecalled) 4 else 0
+            val count = (timeCharCount * 2).coerceAtLeast(6)
+            "\u202F".repeat(count)
+        }
     }
 
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val timeTextStyle = remember { TextStyle(fontSize = 10.sp, lineHeight = 16.sp) }
-    val textReserveWidthPx = remember(timestampDisplay, message.isEdited, density) {
-    val timeText = timestampDisplay + if (message.isEdited) " 已编辑" else ""
-        textMeasurer.measure(
-            text = AnnotatedString(timeText),
-            style = timeTextStyle
-        ).size.width + with(density) { 16.dp.roundToPx() }
+    val textReserveWidthPx = remember(timestampDisplay, message.isEdited, message.isRecalled, footerInLayout, density) {
+        if (footerInLayout) {
+            null
+        } else {
+            val timeText = timestampDisplay + if (message.isEdited && !message.isRecalled) " 已编辑" else ""
+            textMeasurer.measure(
+                text = AnnotatedString(timeText),
+                style = timeTextStyle
+            ).size.width + with(density) { 8.dp.roundToPx() }
+        }
     }
     
     if (message.isRecalled) {
@@ -887,22 +920,35 @@ private fun MessageContentRouter(
     }
 
     when (message.contentType) {
-        MessageItem.CONTENT_TYPE_TEXT -> MessageText(
-            text = message.content,
-            bodyStyle = MaterialTheme.typography.bodyMedium.copy(
-                color = MaterialTheme.colorScheme.onSurface
-            ),
-            trailingReserveWidthPx = textReserveWidthPx
-        )
+        MessageItem.CONTENT_TYPE_TEXT -> {
+            val split = remember(message.content) {
+                RickkobeSplitProtocol.parse(message.content)
+            }
+            if (split != null) {
+                FileContent(
+                    message = message,
+                    onLongPress = onLongPress,
+                    onDownloadClick = onDownloadClick,
+                    downloadProgress = downloadProgress,
+                    isDownloaded = isDownloaded
+                )
+            } else {
+                MessageText(
+                    text = message.readableContent,
+                    bodyStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                    trailingReserveWidthPx = textReserveWidthPx
+                )
+            }
+        }
 
         MessageItem.CONTENT_TYPE_MARKDOWN -> MarkdownContent(
-            text = message.content + reserve,
+            text = message.readableContent + reserve,
             isSelected = isSelected,
             onMarkdownImageClick = onMarkdownImageClick
         )
 
         MessageItem.CONTENT_TYPE_HTML -> HtmlContent(
-            text = message.content + reserve,
+            text = message.readableContent + reserve,
             isMine = isMine,
             incomingAttachmentBackgroundColor = incomingAttachmentBackgroundColor,
             context = context
@@ -1242,7 +1288,21 @@ private fun FileContent(
     downloadProgress: Float?,
     isDownloaded: Boolean
 ) {
-    val fileName = message.fileName ?: return
+    val splitManifest = remember(message.contentType, message.content) {
+        if (message.contentType == MessageItem.CONTENT_TYPE_TEXT) {
+            RickkobeSplitProtocol.parse(message.content)?.manifest
+        } else null
+    }
+    val fileName = splitManifest?.name ?: message.fileName ?: return
+    val fileSize = splitManifest?.size ?: message.fileSize
+    val details = buildList {
+        fileSize?.let { add(formatFileSize(it)) }
+        if (splitManifest != null) {
+            add("${splitManifest.count} 个分块")
+        } else if (SplitFileTransfer.isManifest(message.fileName)) {
+            add("分块文件")
+        }
+    }.joinToString(" · ")
     val progress = downloadProgress ?: 0f
     val isDownloading = downloadProgress != null && downloadProgress < 1f
     val isComplete = isDownloaded || (downloadProgress != null && progress >= 1f)
@@ -1331,9 +1391,9 @@ private fun FileContent(
             )
 
             Row(modifier = Modifier.padding(top = 2.dp)) {
-                message.fileSize?.let { size ->
+                if (details.isNotEmpty()) {
                     Text(
-                        text = formatFileSize(size),
+                        text = details,
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
@@ -1421,9 +1481,18 @@ private fun MessageFooter(
     timestampDisplay: String,
     isEdited: Boolean,
     isRecalled: Boolean,
+    isDecrypted: Boolean,
     modifier: Modifier = Modifier
 ) {
-    Row(modifier = modifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (isDecrypted && !isRecalled) {
+            Icon(
+                imageVector = AppIcons.Key,
+                contentDescription = "已解密",
+                modifier = Modifier.padding(end = 4.dp).size(12.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+            )
+        }
         Text(
             text = timestampDisplay,
             fontSize = 10.sp,

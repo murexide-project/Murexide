@@ -18,12 +18,11 @@ import com.juhao.murexide.ui.theme.LocalLiquidGlassEnabled
 import com.juhao.murexide.ui.theme.liquidglass.glassControl
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
-import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.hazeSource
+import com.juhao.murexide.ui.theme.materialBlur
+import com.juhao.murexide.ui.theme.materialSource
 import dev.chrisbanes.haze.rememberHazeState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -52,30 +51,21 @@ fun StyledScaffold(
     val controlSize = 48.dp
     val buttonShape = CircleShape
     val surfaceColor = MaterialTheme.colorScheme.surface
-    val supportsBlur = Build.VERSION.SDK_INT > Build.VERSION_CODES.S_V2
     val blurStyle = remember(surfaceColor) {
         HazeBlurStyle {
             blurRadius(16.dp)
             backgroundColor(surfaceColor)
             colorEffects(listOf(HazeColorEffect.tint(surfaceColor)))
             noiseFactor(0.02f)
-            progressive(
-                HazeProgressive.verticalGradient(
-                    startIntensity = 1f,
-                    endIntensity = 0f
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                progressive(
+                    HazeProgressive.verticalGradient(
+                        startIntensity = 1f,
+                        endIntensity = 0f
+                    )
                 )
-            )
+            }
         }
-    }
-    val fallbackBrush = remember(surfaceColor) {
-        Brush.verticalGradient(
-            colors = listOf(
-                surfaceColor,
-                surfaceColor.copy(alpha = 0.8f),
-                surfaceColor.copy(alpha = 0.5f),
-                Color.Transparent
-            )
-        )
     }
     val titleText: @Composable () -> Unit = {
         if (subtitle == null) {
@@ -198,16 +188,7 @@ fun StyledScaffold(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(
-                            if (supportsBlur) {
-                                Modifier.hazeBlur(
-                                    input = HazeInput.Sources(hazeState),
-                                    style = blurStyle
-                                )
-                            } else {
-                                Modifier.background(fallbackBrush)
-                            }
-                        )
+                        .materialBlur(state = hazeState, style = blurStyle)
                 ) {
                     TopAppBar(
                         title = appBarTitleContent,
@@ -260,9 +241,9 @@ fun StyledScaffold(
                     if (liquidBackdrop != null) {
                         Modifier
                             .layerBackdrop(liquidBackdrop)
-                            .hazeSource(state = hazeState)
+                            .materialSource(state = hazeState)
                     } else {
-                        Modifier.hazeSource(state = hazeState)
+                        Modifier.materialSource(state = hazeState)
                     }
                 )
         ) {

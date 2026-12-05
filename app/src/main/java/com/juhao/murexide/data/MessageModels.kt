@@ -65,8 +65,22 @@ data class MessageItem(
     val isMine: Boolean
         get() = direction == "right"
 
+    @kotlinx.serialization.Transient
+    val decryptedContent: String? = if (contentType == CONTENT_TYPE_MARKDOWN || contentType == CONTENT_TYPE_TEXT) {
+        MxMessageCodec.decode(content)
+    } else {
+        null
+    }
+
+    val isDecrypted: Boolean
+        get() = decryptedContent != null
+
+    val readableContent: String
+        get() = decryptedContent ?: content
+
     fun getDisplayContent(): String {
         if (isRecalled) return "此消息已被撤回"
+        decryptedContent?.let { return it }
         return when (contentType) {
             CONTENT_TYPE_IMAGE -> "[图片消息]"
             CONTENT_TYPE_FILE -> "[文件消息]"
@@ -86,7 +100,7 @@ data class MessageItem(
             isRecalled -> getRecallDisplayContent()
             contentType == CONTENT_TYPE_FILE && !fileName.isNullOrBlank() -> "[文件] $fileName"
             contentType in setOf(CONTENT_TYPE_TEXT, CONTENT_TYPE_MARKDOWN, CONTENT_TYPE_HTML) ->
-                content.ifBlank { getDisplayContent().ifBlank { "[消息]" } }
+                readableContent.ifBlank { getDisplayContent().ifBlank { "[消息]" } }
             else -> getDisplayContent().ifBlank { "[消息]" }
         }
         return "$senderName: $text"

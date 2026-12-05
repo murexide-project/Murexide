@@ -19,8 +19,6 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 
 val LocalLiquidGlassEnabled = staticCompositionLocalOf { false }
@@ -38,6 +36,7 @@ private data class LiquidGlassContrastContext(
 private val LocalLiquidGlassContrastContext =
     compositionLocalOf<LiquidGlassContrastContext?> { null }
 
+@Composable
 fun Modifier.liquidGlass(
     enabled: Boolean,
     backdrop: Backdrop?,
@@ -48,10 +47,10 @@ fun Modifier.liquidGlass(
     lensAmount: Dp = 0.dp
 ): Modifier {
     if (!enabled || backdrop == null) {
-        return clip(shape).background(surfaceColor)
+        return materialOutline(shape).clip(shape).background(surfaceColor)
     }
 
-    return drawBackdrop(
+    return materialOutline(shape).drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
         effects = {
@@ -61,9 +60,9 @@ fun Modifier.liquidGlass(
                 lens(lensHeight.toPx(), lensAmount.toPx())
             }
         },
-        highlight = { Highlight.Plain },
+        highlight = null,
         shadow = { Shadow(radius = 3.dp, alpha = 0.08f) },
-        innerShadow = { InnerShadow(radius = 2.dp, alpha = 0.08f) },
+        innerShadow = null,
         onDrawSurface = {
             drawRect(surfaceColor)
         }

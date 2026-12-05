@@ -115,6 +115,8 @@ fun SettingsScreen(
         ) { padding ->
             when (page) {
                 1 -> AppearanceControl(highlightId, contentPadding = padding)
+                8 -> AdvancedMaterialsControl(highlightId, contentPadding = padding)
+                9 -> SplitFileControl(highlightId, contentPadding = padding)
                 2 -> BubbleControl(highlightId, contentPadding = padding)
                 3 -> ActionControl(highlightId, contentPadding = padding)
                 4 -> UpdateControl(highlightId, contentPadding = padding)
@@ -315,7 +317,7 @@ private fun SettingsHomeScreen(
                     SettingsItem(
                         icon = AppIcons.Style,
                         title = "应用外观",
-                        subtitle = "主题模式、主题颜色、液态玻璃等",
+                        subtitle = "主题模式、主题颜色、高级材质等",
                         onClick = { onOpenPage(1) }
                     )
                 }
@@ -339,6 +341,16 @@ private fun SettingsHomeScreen(
                         title = "行为",
                         subtitle = "大屏模式、截图、通知等",
                         onClick = { onOpenPage(3) }
+                    )
+                }
+            }
+            item {
+                SettingsGroupSurface(isTop = false, isBottom = false) {
+                    SettingsItem(
+                        icon = AppIcons.FolderZip,
+                        title = "分块文件传输",
+                        subtitle = "大文件分块上传、协议选择、下载还原",
+                        onClick = { onOpenPage(9) }
                     )
                 }
             }

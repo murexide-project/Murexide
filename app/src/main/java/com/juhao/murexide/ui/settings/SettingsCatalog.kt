@@ -20,15 +20,23 @@ val SettingsPageTitles: Map<Int, String> = mapOf(
     4 to "更新",
     5 to "WebSocket 设置",
     6 to "截图设置",
-    7 to "账号设置"
+    7 to "账号设置",
+    8 to "高级材质",
+    9 to "分块文件传输"
 )
 
 val AllSettingsIndex: List<SettingsItemSpec> = listOf(
     SettingsItemSpec("appearance_theme_mode", 1, "外观", "主题模式", AppIcons.WbSunny),
     SettingsItemSpec("appearance_oled", 1, "外观", "纯黑模式", AppIcons.Contrast),
     SettingsItemSpec("appearance_theme_color", 1, "外观", "主题颜色", AppIcons.Draw),
-    SettingsItemSpec("appearance_liquid_glass", 1, "外观", "液态玻璃", AppIcons.Opacity),
-    SettingsItemSpec("appearance_liquid_glass_blur", 1, "外观", "液态玻璃模糊", AppIcons.Opacity),
+    SettingsItemSpec("appearance_advanced_materials", 1, "外观", "高级材质", AppIcons.Opacity),
+    SettingsItemSpec("materials_enabled", 8, "高级材质", "启用高级材质", AppIcons.Opacity),
+    SettingsItemSpec("materials_frosted", 8, "高级材质", "毛玻璃（模糊）", AppIcons.Opacity),
+    SettingsItemSpec("materials_liquid", 8, "高级材质", "液态玻璃", AppIcons.Opacity),
+    SettingsItemSpec("appearance_liquid_glass_blur", 8, "高级材质", "液态玻璃模糊", AppIcons.Opacity),
+    SettingsItemSpec("materials_outline_stroke", 8, "高级材质", "描边样式：描边", AppIcons.Opacity),
+    SettingsItemSpec("materials_outline_liquid", 8, "高级材质", "描边样式：液态玻璃", AppIcons.Opacity),
+    SettingsItemSpec("materials_outline_none", 8, "高级材质", "描边样式：无", AppIcons.Opacity),
     SettingsItemSpec("appearance_background", 1, "外观", "显示会话背景", AppIcons.Image),
     SettingsItemSpec("appearance_background_opacity", 1, "外观", "背景不透明度", AppIcons.Image),
     SettingsItemSpec("appearance_square_avatar", 1, "外观", "圆角矩形头像", AppIcons.People),
@@ -41,12 +49,18 @@ val AllSettingsIndex: List<SettingsItemSpec> = listOf(
     SettingsItemSpec("bubble_my_avatar", 2, "气泡", "显示我的头像", AppIcons.Face),
     SettingsItemSpec("bubble_tags", 2, "气泡", "显示用户标签", AppIcons.Tag),
 
+    SettingsItemSpec("split_enabled", 9, "文件传输", "分块文件上传", AppIcons.FolderZip),
+    SettingsItemSpec("split_protocol", 9, "文件传输", "分块上传协议", AppIcons.List),
+    SettingsItemSpec("split_chunk", 9, "文件传输", "分块大小", AppIcons.FolderZip),
+
     SettingsItemSpec("action_notification", 3, "行为", "消息通知", AppIcons.Notifications),
     SettingsItemSpec("action_cache", 3, "行为", "本地缓存", AppIcons.SaveAlt),
     SettingsItemSpec("action_storage", 3, "行为", "存储权限", AppIcons.FolderZip),
     SettingsItemSpec("action_big_screen", 3, "行为", "大屏模式", AppIcons.LaptopChromebook),
     SettingsItemSpec("action_enter_send", 3, "行为", "按回车键发送", AppIcons.Keyboard),
     SettingsItemSpec("action_swipe_reply", 3, "行为", "左滑引用消息", AppIcons.FormatQuote),
+    SettingsItemSpec("action_message_encryption", 3, "行为", "消息加密", AppIcons.Key),
+    SettingsItemSpec("action_encryption_placeholder", 3, "行为", "加密消息占位文本", AppIcons.Edit),
     SettingsItemSpec("action_app_lock", 3, "行为", "应用锁", AppIcons.Lock),
     SettingsItemSpec("action_lock_background", 3, "行为", "切到后台后重新锁定", AppIcons.Lock),
     SettingsItemSpec("action_change_pin", 3, "行为", "修改应用锁密码", AppIcons.Edit),

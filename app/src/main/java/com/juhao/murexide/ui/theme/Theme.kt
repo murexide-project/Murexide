@@ -18,6 +18,8 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.juhao.murexide.datastore.MaterialOutline
+import com.juhao.murexide.datastore.AdvancedMaterialMode
 import com.juhao.murexide.datastore.SettingsStorage
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -119,8 +121,27 @@ fun MurexideTheme(
 
     val themeMode by UiState.themeMode
     val themeColor by UiState.themeColor
-    val liquidGlassEnabled by settingsStorage.liquidGlassEnabledFlow.collectAsState(initial = false)
-    val liquidGlassBlur by settingsStorage.liquidGlassBlurFlow.collectAsState(initial = 1f)
+    val advancedMaterialsEnabled by settingsStorage.advancedMaterialsEnabledFlow.collectAsState(
+        initial = SettingsStorage.advancedMaterialsEnabledByDefault
+    )
+    val materialMode by settingsStorage.advancedMaterialModeFlow.collectAsState(
+        initial = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            AdvancedMaterialMode.LIQUID
+        } else {
+            AdvancedMaterialMode.FROSTED
+        }
+    )
+    val materialOutline by settingsStorage.materialOutlineFlow.collectAsState(
+        initial = if (materialMode == AdvancedMaterialMode.LIQUID) {
+            MaterialOutline.LIQUID
+        } else {
+            MaterialOutline.STROKE
+        }
+    )
+    val liquidGlassEnabled = advancedMaterialsEnabled &&
+        materialMode == AdvancedMaterialMode.LIQUID && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val liquidGlassBlur by settingsStorage.liquidGlassBlurFlow.collectAsState(initial = 3f)
+    val legacyBlurRegistry = remember { LegacyBlurRegistry() }
 
     val darkTheme = usesDarkTheme(themeMode, isSystemInDarkTheme())
 
@@ -163,6 +184,9 @@ fun MurexideTheme(
         content = {
             val backdrop = if (liquidGlassEnabled && windowBackdrop) rememberLayerBackdrop() else null
             CompositionLocalProvider(
+                LocalAdvancedMaterialsEnabled provides advancedMaterialsEnabled,
+                LocalMaterialOutline provides materialOutline,
+                LocalLegacyBlurRegistry provides legacyBlurRegistry,
                 LocalLiquidGlassEnabled provides (liquidGlassEnabled && windowBackdrop),
                 LocalLiquidGlassBlur provides liquidGlassBlur,
                 LocalLiquidGlassBackdrop provides backdrop

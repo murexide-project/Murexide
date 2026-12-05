@@ -381,7 +381,7 @@ fun ConversationListScreen(
                                 } else filteredConversations,
                                 key = { item -> "conv_${item.chatType}:${item.chatId}" }
                             ) { conversation ->
-                                val isItemSticky = mergeSticky && stickyIds.contains(conversation.chatId)
+                                val isItemSticky = stickyIds.contains(conversation.chatId)
                                 SwipeableConversationItem(
                                     modifier = Modifier.animateItem(),
                                     conversation = conversation,
@@ -390,6 +390,7 @@ fun ConversationListScreen(
                                             currentConversation.chatType == conversation.chatType &&
                                             bigScreenMode,
                                     isSticky = isItemSticky,
+                                    highlightSticky = mergeSticky && isItemSticky,
                                     openItemKey = openSwipeKey,
                                     onOpen = { openSwipeKey = it },
                                     onClick = {
@@ -594,6 +595,7 @@ private fun SwipeableConversationItem(
     draft: String? = null,
     isSelected: Boolean = false,
     isSticky: Boolean = false,
+    highlightSticky: Boolean = isSticky,
     openItemKey: String?,
     onOpen: (String?) -> Unit,
     onClick: () -> Unit,
@@ -643,7 +645,7 @@ private fun SwipeableConversationItem(
     val themeColor by UiState.themeColor
     val listItemColor = if (isSelected)
         MaterialTheme.colorScheme.surfaceBright
-    else if ((isSticky && themeColor != "WHITE") || (!isSticky && themeColor == "WHITE")) {
+    else if ((highlightSticky && themeColor != "WHITE") || (!highlightSticky && themeColor == "WHITE")) {
         MaterialTheme.colorScheme.surfaceContainerHigh
     } else {
         MaterialTheme.colorScheme.surface

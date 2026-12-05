@@ -163,7 +163,7 @@ private fun SearchResultItem(
 private fun previewText(message: MessageItem): String = when (message.contentType) {
     MessageItem.CONTENT_TYPE_TEXT,
     MessageItem.CONTENT_TYPE_MARKDOWN,
-    MessageItem.CONTENT_TYPE_HTML -> message.content.ifBlank { "[消息]" }
+    MessageItem.CONTENT_TYPE_HTML -> message.readableContent.ifBlank { "[消息]" }
 
     MessageItem.CONTENT_TYPE_IMAGE -> "[图片]"
     MessageItem.CONTENT_TYPE_FILE -> "[文件] ${message.fileName.orEmpty()}".trim()
