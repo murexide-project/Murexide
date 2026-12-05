@@ -69,8 +69,7 @@ class SettingsStorage(private val context: Context) {
         private val APP_LOCK_PIN_HASH_KEY = stringPreferencesKey("app_lock_pin_hash")
         private val APP_LOCK_LOCK_ON_BACKGROUND_KEY = booleanPreferencesKey("app_lock_lock_on_background")
         private val ENTER_KEY_TO_SEND_KEY = booleanPreferencesKey("enter_key_to_send")
-        private val MESSAGE_ENCRYPTION_ENABLED_KEY = booleanPreferencesKey("message_encryption_enabled")
-        private val MESSAGE_ENCRYPTION_PLACEHOLDER_KEY = stringPreferencesKey("message_encryption_placeholder")
+        private val MESSAGE_OBFUSCATION_PLACEHOLDER_KEY = stringPreferencesKey("message_encryption_placeholder")
         private val SWIPE_TO_REPLY_ENABLED_KEY = booleanPreferencesKey("swipe_to_reply_enabled")
         private val FLOATING_TOP_BAR_KEY = booleanPreferencesKey("floating_top_bar_key")
     }
@@ -254,17 +253,12 @@ class SettingsStorage(private val context: Context) {
     suspend fun getEnterKeyToSend() = getPreference(ENTER_KEY_TO_SEND_KEY, false)
     suspend fun setEnterKeyToSend(enabled: Boolean) = setPreference(ENTER_KEY_TO_SEND_KEY, enabled)
 
-    val messageEncryptionEnabledFlow = preferenceFlow(MESSAGE_ENCRYPTION_ENABLED_KEY, false)
-    suspend fun getMessageEncryptionEnabled() = getPreference(MESSAGE_ENCRYPTION_ENABLED_KEY, false)
-    suspend fun setMessageEncryptionEnabled(enabled: Boolean) =
-        setPreference(MESSAGE_ENCRYPTION_ENABLED_KEY, enabled)
-
-    val messageEncryptionPlaceholderFlow = preferenceFlow(
-        MESSAGE_ENCRYPTION_PLACEHOLDER_KEY, "请使用 MX 客户端查看此消息"
+    val messageObfuscationPlaceholderFlow = preferenceFlow(
+        MESSAGE_OBFUSCATION_PLACEHOLDER_KEY, "请使用 MX 客户端查看此消息"
     )
-    suspend fun getMessageEncryptionPlaceholder() = messageEncryptionPlaceholderFlow.first()
-    suspend fun setMessageEncryptionPlaceholder(text: String) =
-        setPreference(MESSAGE_ENCRYPTION_PLACEHOLDER_KEY, text.ifBlank { "请使用 MX 客户端查看此消息" })
+    suspend fun getMessageObfuscationPlaceholder() = messageObfuscationPlaceholderFlow.first()
+    suspend fun setMessageObfuscationPlaceholder(text: String) =
+        setPreference(MESSAGE_OBFUSCATION_PLACEHOLDER_KEY, text.ifBlank { "请使用 MX 客户端查看此消息" })
 
     val swipeToReplyEnabledFlow = preferenceFlow(SWIPE_TO_REPLY_ENABLED_KEY, true)
     suspend fun getSwipeToReplyEnabled() = getPreference(SWIPE_TO_REPLY_ENABLED_KEY, true)

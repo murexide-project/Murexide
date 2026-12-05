@@ -66,21 +66,21 @@ data class MessageItem(
         get() = direction == "right"
 
     @kotlinx.serialization.Transient
-    val decryptedContent: String? = if (contentType == CONTENT_TYPE_MARKDOWN || contentType == CONTENT_TYPE_TEXT) {
+    val restoredContent: String? = if (contentType == CONTENT_TYPE_MARKDOWN || contentType == CONTENT_TYPE_TEXT) {
         MxMessageCodec.decode(content)
     } else {
         null
     }
 
-    val isDecrypted: Boolean
-        get() = decryptedContent != null
+    val isObfuscated: Boolean
+        get() = restoredContent != null
 
     val readableContent: String
-        get() = decryptedContent ?: content
+        get() = restoredContent ?: content
 
     fun getDisplayContent(): String {
         if (isRecalled) return "此消息已被撤回"
-        decryptedContent?.let { return it }
+        restoredContent?.let { return it }
         return when (contentType) {
             CONTENT_TYPE_IMAGE -> "[图片消息]"
             CONTENT_TYPE_FILE -> "[文件消息]"

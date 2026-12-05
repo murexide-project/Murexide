@@ -72,8 +72,7 @@ fun ActionControl(
     val appLockEnabled by settingsStorage.appLockEnabledFlow.collectAsState(initial = false)
     val lockOnBackground by settingsStorage.appLockLockOnBackgroundFlow.collectAsState(initial = true)
     val enterKeyToSend by settingsStorage.enterKeyToSendFlow.collectAsState(initial = false)
-    val messageEncryptionEnabled by settingsStorage.messageEncryptionEnabledFlow.collectAsState(initial = false)
-    val messageEncryptionPlaceholder by settingsStorage.messageEncryptionPlaceholderFlow.collectAsState(
+    val messageObfuscationPlaceholder by settingsStorage.messageObfuscationPlaceholderFlow.collectAsState(
         initial = "请使用 MX 客户端查看此消息"
     )
     var placeholderDraft by remember { mutableStateOf("") }
@@ -124,7 +123,7 @@ fun ActionControl(
         (context.applicationContext as? MyApplication)?.refreshAppLockState()
     }
 
-    val allIds = remember(legacyStoragePermission, appLockEnabled, messageEncryptionEnabled) {
+    val allIds = remember(legacyStoragePermission, appLockEnabled) {
         buildList {
             add("header_action")
             add("action_notification")
@@ -133,8 +132,7 @@ fun ActionControl(
             add("action_big_screen")
             add("action_enter_send")
             add("action_swipe_reply")
-            add("action_message_encryption")
-            if (messageEncryptionEnabled) add("action_encryption_placeholder")
+            add("action_obfuscation_placeholder")
             add("action_app_lock")
             if (appLockEnabled) {
                 add("action_lock_background")
@@ -147,10 +145,7 @@ fun ActionControl(
     val listState = rememberLazyListState()
     LaunchedEffect(highlightId, allIds) {
         if (!highlightId.isNullOrBlank()) {
-            val targetId = if (highlightId == "action_encryption_placeholder" && !messageEncryptionEnabled) {
-                "action_message_encryption"
-            } else highlightId
-            val index = allIds.indexOf(targetId)
+            val index = allIds.indexOf(highlightId)
             if (index >= 0) listState.animateScrollToItem(index)
         }
     }
@@ -253,31 +248,16 @@ fun ActionControl(
             }
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = false, id = "action_message_encryption", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.Key,
-                    title = "消息加密",
-                    subtitle = "将文字按字符偏移后以 Markdown 发送，MX 客户端自动解码",
-                    checked = messageEncryptionEnabled,
-                    onCheckedChange = { checked ->
-                        scope.launch { settingsStorage.setMessageEncryptionEnabled(checked) }
+            SettingsGroupSurface(isTop = false, isBottom = false, id = "action_obfuscation_placeholder", highlightId = highlightId) {
+                SettingsItem(
+                    icon = AppIcons.Edit,
+                    title = "混淆消息占位文本",
+                    subtitle = messageObfuscationPlaceholder,
+                    onClick = {
+                        placeholderDraft = messageObfuscationPlaceholder
+                        showPlaceholderDialog = true
                     }
                 )
-            }
-        }
-        if (messageEncryptionEnabled) {
-            item {
-                SettingsGroupSurface(isTop = false, isBottom = false, id = "action_encryption_placeholder", highlightId = highlightId) {
-                    SettingsItem(
-                        icon = AppIcons.Edit,
-                        title = "加密消息占位文本",
-                        subtitle = messageEncryptionPlaceholder,
-                        onClick = {
-                            placeholderDraft = messageEncryptionPlaceholder
-                            showPlaceholderDialog = true
-                        }
-                    )
-                }
             }
         }
         item {
@@ -339,10 +319,10 @@ fun ActionControl(
         AlertDialog(
             onDismissRequest = { showPlaceholderDialog = false },
             icon = { Icon(AppIcons.Key, contentDescription = null) },
-            title = { Text("加密消息占位文本") },
+            title = { Text("混淆消息占位文本") },
             text = {
                 Column {
-                    Text("其他客户端显示的文本。字符偏移属于可逆混淆，不提供密钥加密保护。")
+                    Text("其他客户端显示的文本。字符偏移属于可逆混淆，MX 客户端会自动还原消息。")
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(
                         value = placeholderDraft,
@@ -358,7 +338,7 @@ fun ActionControl(
                     enabled = placeholderDraft.isNotBlank(),
                     onClick = {
                         scope.launch {
-                            settingsStorage.setMessageEncryptionPlaceholder(placeholderDraft)
+                            settingsStorage.setMessageObfuscationPlaceholder(placeholderDraft)
                             showPlaceholderDialog = false
                         }
                     }

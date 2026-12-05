@@ -490,7 +490,7 @@ private fun MessageBubbleBody(
             && !message.isRecalled
 
         val hasQuote = message.quoteMsgText != null
-        val footerInLayout = message.isDecrypted && !message.isRecalled
+        val footerInLayout = message.isObfuscated && !message.isRecalled
 
         Box(modifier = Modifier.weight(1f, fill = false)) {
             val cardColor = if (isMine)
@@ -624,7 +624,7 @@ private fun MessageBubbleBody(
                                         timestampDisplay = timestampDisplay,
                                         isEdited = message.isEdited,
                                         isRecalled = message.isRecalled,
-                                        isDecrypted = message.isDecrypted,
+                                        isObfuscated = message.isObfuscated,
                                         modifier = Modifier
                                             .align(Alignment.End)
                                             .padding(top = 4.dp)
@@ -637,7 +637,7 @@ private fun MessageBubbleBody(
                                     timestampDisplay = timestampDisplay,
                                     isEdited = message.isEdited,
                                     isRecalled = message.isRecalled,
-                                    isDecrypted = message.isDecrypted,
+                                    isObfuscated = message.isObfuscated,
                                     modifier = Modifier
                                         .align(Alignment.BottomEnd)
                                         .padding(4.dp)
@@ -899,7 +899,7 @@ private fun MessageContentRouter(
     onA2uiAction: (MessageButton) -> Unit,
     onSelectionClick: () -> Unit
 ) {
-    val footerInLayout = message.isDecrypted && !message.isRecalled
+    val footerInLayout = message.isObfuscated && !message.isRecalled
     val reserve = remember(timestampDisplay, message.isEdited, message.isRecalled, footerInLayout) {
         if (footerInLayout) {
             ""
@@ -1501,14 +1501,14 @@ private fun MessageFooter(
     timestampDisplay: String,
     isEdited: Boolean,
     isRecalled: Boolean,
-    isDecrypted: Boolean,
+    isObfuscated: Boolean,
     modifier: Modifier = Modifier
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (isDecrypted && !isRecalled) {
+        if (isObfuscated && !isRecalled) {
             Icon(
                 imageVector = AppIcons.Key,
-                contentDescription = "已解密",
+                contentDescription = "已还原混淆消息",
                 modifier = Modifier.padding(end = 4.dp).size(12.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
             )
