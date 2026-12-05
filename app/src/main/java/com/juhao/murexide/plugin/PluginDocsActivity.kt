@@ -229,7 +229,7 @@ setValue(name="ready", value=true)
 | 权限 | 名称 | 风险 | 说明 |
 | --- | --- | --- | --- |
 | `network` | 网络请求 | 敏感 | 可向外部服务器收发数据，消息内容可能被读取 |
-| `clipboard` | 读写剪贴板 | 普通 | 当前脚本接口提供 `Copy` 写入能力，未提供读取函数 |
+| `clipboard` | 读写剪贴板 | 普通 | 提供 `Copy` 写入与 `Paste`（`ReadClipboard`）读取能力 |
 | `notification` | 发送通知 | 普通 | 可向通知栏推送消息 |
 | `vibrate` | 震动 | 普通 | 可触发设备震动 |
 | `readSettings` | 读取应用设置 | 敏感 | 保留的权限标识；当前运行时未注入设置字段或提供读取函数 |
@@ -369,6 +369,7 @@ setContent(Column(children={
 | `Toast(content="已复制", type="short")` | 轻提示，`type` 可为 `short` 或 `long` | — |
 | `Notify(title="提醒", content="有新消息")` | 发送插件通知 | `notification` |
 | `Copy(content="文本")` | 写入剪贴板 | `clipboard` |
+| `Paste()` / `ReadClipboard()` | 读取剪贴板纯文本，无内容时返回空字符串 | `clipboard` |
 | `Vibrate(duration=300)` | 震动，时长单位毫秒 | `vibrate` |
 | `OpenUrl(url="https://example.com")` | 交给系统打开链接 | `openUrl` |
 | `OpenChat(chatId="123", chatType=2, name="群名", avatar="")` | 打开会话，`chatType` 为 1 私聊、2 群聊 | `openChat` |
@@ -381,6 +382,15 @@ setContent(Column(children={
 
 ```lua
 StartActivity(activity="com.juhao.murexide.ui.about.AboutActivity", extras={source="plugin"})
+```
+
+`Paste` 与 `ReadClipboard` 是同一个读取函数的两个名字，返回剪贴板中第一段文本的纯文本内容；剪贴板为空或内容不是文本时返回空字符串。读取不产生副作用，可在 `${'$'}{}` 模板表达式中使用，例如 `Text(content="剪贴板：${'$'}{Paste()}")`；模板每次刷新都会重新读取当前剪贴板。读取同样受 `clipboard` 权限约束，缺少权限时会在插件日志中记录 `permission denied`。
+
+```lua
+local content = Paste()
+if content ~= "" then
+  Toast(content="剪贴板：" .. content)
+end
 ```
 
 ### 7.2 对话框与回调
