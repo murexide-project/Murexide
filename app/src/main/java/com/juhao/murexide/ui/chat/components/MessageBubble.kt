@@ -110,6 +110,7 @@ fun MessageBubble(
     onReply: () -> Unit = {},
     swipeToReplyEnabled: Boolean = false,
     onForward: () -> Unit = {},
+    onRepeat: () -> Unit = {},
     onQuoteClick: ((MessageItem) -> Unit)? = null,
     isAdmin: Boolean = false,
     isLastFromSender: Boolean = true,
@@ -311,6 +312,7 @@ fun MessageBubble(
                         onEdit = onEdit,
                         onReply = onReply,
                         onForward = onForward,
+                        onRepeat = onRepeat,
                         onQuoteClick = onQuoteClick,
                         isAdmin = isAdmin,
                         isLastFromSender = isLastFromSender,
@@ -407,6 +409,7 @@ private fun MessageBubbleBody(
     onEdit: () -> Unit,
     onReply: () -> Unit,
     onForward: () -> Unit,
+    onRepeat: () -> Unit,
     onQuoteClick: ((MessageItem) -> Unit)?,
     isAdmin: Boolean,
     isLastFromSender: Boolean,
@@ -571,6 +574,7 @@ private fun MessageBubbleBody(
                                         onEdit = onEdit,
                                         onReply = onReply,
                                         onForward = onForward,
+                                        onRepeat = onRepeat,
                                         onEditIconClick = onEditIconClick,
                                         clipboardManager = clipboardManager,
                                         scope = scope,
@@ -741,6 +745,7 @@ private fun MessageMenu(
     onEdit: () -> Unit,
     onReply: () -> Unit,
     onForward: () -> Unit,
+    onRepeat: () -> Unit,
     onEditIconClick: (String) -> Unit,
     clipboardManager: androidx.compose.ui.platform.Clipboard,
     scope: kotlinx.coroutines.CoroutineScope,
@@ -820,6 +825,17 @@ private fun MessageMenu(
             },
             leadingIcon = {
                 AutoMirroredIcon(AppIcons.Redo, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+        )
+
+        DropdownMenuItem(
+            text = { Text("+1") },
+            onClick = {
+                showMenuChanged(null)
+                onRepeat()
+            },
+            leadingIcon = {
+                Icon(AppIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
             }
         )
 

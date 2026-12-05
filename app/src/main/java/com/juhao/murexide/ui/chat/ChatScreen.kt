@@ -1810,6 +1810,7 @@ fun ChatScreen(
                             onEdit = { viewModel.startEditMessage(message) },
                             onReply = { viewModel.setReplyTo(message) },
                             onForward = { openForward(listOf(message)) },
+                            onRepeat = { viewModel.repeatMessage(message) },
                             onQuoteClick = { quotedMessage ->
                                 val quoteMsgId = quotedMessage.quoteMsgId
                                 if (!quoteMsgId.isNullOrBlank()) {

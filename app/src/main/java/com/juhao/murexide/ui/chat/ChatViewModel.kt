@@ -19,6 +19,7 @@ import com.juhao.murexide.repository.InstructionRepository
 import com.juhao.murexide.repository.BoardRepository
 import com.juhao.murexide.repository.ConversationDetailRepository
 import com.juhao.murexide.repository.MessageRepository
+import com.juhao.murexide.repository.ForwardReceiveRequest
 import com.juhao.murexide.repository.FriendRepository
 import com.juhao.murexide.repository.GroupMemberRepository
 import com.juhao.murexide.utils.FileDownloader.downloadFileWithProgress
@@ -120,6 +121,7 @@ class ChatViewModel(
     private var voiceStopping = false
 
     private val msgIdCache = mutableSetOf<String>()
+    private val repeatingMessageIds = mutableSetOf<String>()
 
     private val _uiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
@@ -1040,6 +1042,31 @@ class ChatViewModel(
             }.onFailure { error ->
                 _uiState.update { it.copy(isSending = false) }
                 _toastMessage.emit(error.message ?: "发送失败")
+            }
+        }
+    }
+
+    fun repeatMessage(message: MessageItem) {
+        if (message.msgId.isBlank() || message.isRecalled ||
+            message.contentType == MessageItem.CONTENT_TYPE_TIP
+        ) return
+        if (!repeatingMessageIds.add(message.msgId)) return
+        val sendToken = activeSendToken
+
+        viewModelScope.launch {
+            try {
+                repository.forwardMessage(
+                    token = sendToken,
+                    msgId = message.msgId,
+                    sourceChatType = chatType,
+                    recipients = listOf(ForwardReceiveRequest(chatId = chatId, chatType = chatType))
+                ).onSuccess {
+                    refresh()
+                }.onFailure { error ->
+                    _toastMessage.emit("+1 失败: ${error.message ?: "转发失败"}")
+                }
+            } finally {
+                repeatingMessageIds.remove(message.msgId)
             }
         }
     }
