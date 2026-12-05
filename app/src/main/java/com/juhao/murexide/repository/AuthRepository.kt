@@ -383,6 +383,37 @@ class AuthRepository {
         }
     }
 
+    /** 修改邀请码 (JSON) */
+    suspend fun changeInviteCode(token: String, code: String): Result<Unit> {
+        return withContext(Dispatchers.IO) {
+            try {
+                val jsonBody = buildJsonObject { put("code", code) }.toString()
+                val requestBody = jsonBody.toRequestBody("application/json".toMediaType())
+
+                val request = Request.Builder()
+                    .url("$baseUrl/v1/user/invite/change-user-invite-code")
+                    .post(requestBody)
+                    .header("token", token)
+                    .build()
+
+                client.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val baseResponse = json.decodeFromString(BaseResponse.serializer(), response.body.string())
+                        if (baseResponse.code == 1) {
+                            Result.success(Unit)
+                        } else {
+                            Result.failure(Exception(baseResponse.msg.ifBlank { "修改邀请码失败" }))
+                        }
+                    } else {
+                        Result.failure(httpError(response, "修改邀请码失败"))
+                    }
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
+
     /** 修改昵称 (ProtoBuf) */
     suspend fun editNickname(token: String, nickname: String): Result<Unit> {
         return withContext(Dispatchers.IO) {

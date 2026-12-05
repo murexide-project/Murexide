@@ -3,6 +3,7 @@ package com.juhao.murexide.ui.mine
 import com.juhao.murexide.ui.icons.AppIcons
 
 import android.app.Activity
+import android.widget.Toast
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.flow.collectLatest
 import java.text.NumberFormat
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -47,7 +49,20 @@ fun MineScreen(
     val context = LocalContext.current
     val scrollState = rememberScrollState()
     val uiState by viewModel.uiState.collectAsState()
-    
+
+    var showInviteCodeDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        viewModel.eventFlow.collectLatest { event ->
+            when (event) {
+                is MineViewModel.MineEvent.ShowToast -> {
+                    Toast.makeText(context, event.message, Toast.LENGTH_SHORT).show()
+                }
+                is MineViewModel.MineEvent.ProfileUpdated -> Unit
+            }
+        }
+    }
+
     val avatarLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
@@ -113,11 +128,23 @@ fun MineScreen(
                     },
                     onAvatarEditClick = {
                         avatarLauncher.launch("image/*")
+                    },
+                    onInviteCodeClick = {
+                        showInviteCodeDialog = true
                     }
                 )
 
                 if (state.isUploadingAvatar) {
                     UploadProgressDialog(progress = state.uploadProgress)
+                }
+
+                if (showInviteCodeDialog) {
+                    ChangeInviteCodeDialog(
+                        currentInviteCode = state.userInfo.invitationCode,
+                        isChanging = state.isChangingInviteCode,
+                        onConfirm = { viewModel.changeInviteCode(it) },
+                        onDismiss = { showInviteCodeDialog = false }
+                    )
                 }
             }
         }
@@ -163,6 +190,76 @@ fun UploadProgressDialog(progress: Float) {
 }
 
 @Composable
+private fun ChangeInviteCodeDialog(
+    currentInviteCode: String,
+    isChanging: Boolean,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var newInviteCode by remember { mutableStateOf(currentInviteCode) }
+
+    Dialog(
+        onDismissRequest = { if (!isChanging) onDismiss() }
+    ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 4.dp,
+            modifier = Modifier.width(320.dp)
+        ) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                Text(
+                    text = "修改邀请码",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "请输入新的邀请码",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                OutlinedTextField(
+                    value = newInviteCode,
+                    onValueChange = { newInviteCode = it },
+                    label = { Text("邀请码") },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isChanging,
+                    singleLine = true
+                )
+                Spacer(modifier = Modifier.height(20.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(
+                        onClick = onDismiss,
+                        enabled = !isChanging
+                    ) {
+                        Text("取消")
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = { onConfirm(newInviteCode) },
+                        enabled = !isChanging && newInviteCode.isNotBlank()
+                    ) {
+                        if (isChanging) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        Text(if (isChanging) "修改中..." else "确定")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun MineContent(
     innerPadding: PaddingValues,
     userInfo: UserInfo,
@@ -172,7 +269,8 @@ private fun MineContent(
     scrollState: ScrollState,
     paddingValues: PaddingValues,
     onEditProfileClick: () -> Unit,
-    onAvatarEditClick: () -> Unit
+    onAvatarEditClick: () -> Unit,
+    onInviteCodeClick: () -> Unit
 ) {
     var isPhoneVisible by remember { mutableStateOf(false) }
     var isEmailVisible by remember { mutableStateOf(false) }
@@ -234,7 +332,9 @@ private fun MineContent(
             InfoItem(
                 icon = AppIcons.CardGiftcard,
                 title = "邀请码",
-                value = userInfo.invitationCode.ifEmpty { "未设置" }
+                value = userInfo.invitationCode.ifEmpty { "未设置" },
+                endIcon = AppIcons.Edit,
+                onClick = onInviteCodeClick
             )
         }
 

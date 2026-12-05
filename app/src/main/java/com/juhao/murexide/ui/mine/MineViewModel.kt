@@ -28,7 +28,8 @@ sealed class MineUiState {
         val userProfile: UserProfileData? = null,
         val isUploadingAvatar: Boolean = false,
         val uploadProgress: Float = 0f,
-        val isSavingProfile: Boolean = false
+        val isSavingProfile: Boolean = false,
+        val isChangingInviteCode: Boolean = false
     ) : MineUiState()
     data class Error(val message: String) : MineUiState()
 }
@@ -216,6 +217,40 @@ class MineViewModel(
             }.onFailure { error ->
                 setProfileSaving(false)
                 _eventFlow.emit(MineEvent.ShowToast(error.message ?: "修改个人资料失败"))
+            }
+        }
+    }
+
+    /** 修改邀请码 */
+    fun changeInviteCode(code: String) {
+        val normalized = code.trim()
+        if (normalized.isBlank()) {
+            viewModelScope.launch {
+                _eventFlow.emit(MineEvent.ShowToast("邀请码不能为空"))
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            val current = _uiState.value as? MineUiState.Success ?: return@launch
+            if (current.isChangingInviteCode) return@launch
+            _uiState.value = current.copy(isChangingInviteCode = true)
+
+            repository.changeInviteCode(token, normalized).onSuccess {
+                val state = _uiState.value
+                if (state is MineUiState.Success) {
+                    _uiState.value = state.copy(
+                        isChangingInviteCode = false,
+                        userInfo = state.userInfo.copy(invitationCode = normalized)
+                    )
+                }
+                _eventFlow.emit(MineEvent.ShowToast("邀请码修改成功"))
+            }.onFailure { error ->
+                val state = _uiState.value
+                if (state is MineUiState.Success) {
+                    _uiState.value = state.copy(isChangingInviteCode = false)
+                }
+                _eventFlow.emit(MineEvent.ShowToast(error.message ?: "修改邀请码失败"))
             }
         }
     }
