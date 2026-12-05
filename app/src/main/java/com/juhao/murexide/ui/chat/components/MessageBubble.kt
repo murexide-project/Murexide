@@ -1151,7 +1151,11 @@ private fun MediaContent(
         val request = ImageRequest.Builder(context)
             .data(displayUrl)
             .setParameter("retry", retryCount)
-            .allowHardware(chatMediaAllowsHardwareBitmaps(message.contentType))
+            .apply {
+                if (!chatMediaAllowsHardwareBitmaps(message.contentType)) {
+                    allowHardware(false)
+                }
+            }
         if (isVideoMessage) request.videoFrameMillis(0)
         request.build()
     }

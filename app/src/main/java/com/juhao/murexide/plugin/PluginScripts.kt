@@ -225,8 +225,6 @@ class PluginScriptSession internal constructor(
         }
         action("Toast") { PluginAction.Toast(text(it, "content"), text(it, "type", "short", 1)) }
         action("Copy") { PluginAction.Copy(text(it, "content")) }
-        // clipboard 权限同时覆盖读写：Copy 负责写入，Paste / ReadClipboard 负责读取。
-        // 读取是无副作用操作，因此不调用 mutate()，可在模板表达式中直接使用。
         fun clipboardText(): String {
             val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return ""
             val clip = runCatching { manager.primaryClip }.getOrNull() ?: return ""
