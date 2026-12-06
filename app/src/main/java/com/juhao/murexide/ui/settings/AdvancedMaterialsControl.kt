@@ -217,7 +217,6 @@ fun AdvancedMaterialsControl(
                         MaterialOutline.NONE -> "不绘制描边"
                     },
                     selected = selectedOutline == outline,
-                    enabled = enabled || outline != MaterialOutline.LIQUID,
                     isTop = index == 0,
                     isBottom = index == MaterialOutline.entries.lastIndex,
                     id = id,
@@ -238,7 +237,6 @@ private fun MaterialChoiceItem(
     isBottom: Boolean,
     id: String,
     highlightId: String?,
-    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     SettingsGroupSurface(isTop = isTop, isBottom = isBottom, id = id, highlightId = highlightId) {
@@ -247,11 +245,9 @@ private fun MaterialChoiceItem(
                 .fillMaxWidth()
                 .selectable(
                     selected = selected,
-                    enabled = enabled,
                     role = Role.RadioButton,
                     onClick = onClick
                 )
-                .alpha(if (enabled) 1f else 0.38f)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -265,7 +261,7 @@ private fun MaterialChoiceItem(
                 )
             }
             Spacer(Modifier.width(12.dp))
-            RadioButton(selected = selected, onClick = null, enabled = enabled)
+            RadioButton(selected = selected, onClick = null)
         }
     }
 }
