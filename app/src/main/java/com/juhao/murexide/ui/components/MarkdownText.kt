@@ -7,7 +7,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,11 +19,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,9 +57,33 @@ import com.mikepenz.markdown.model.markdownAnnotatorConfig
 import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.parser.MarkdownParser
 import java.util.Collections
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.core.net.toUri
+
+private const val MARKDOWN_SEGMENT_BATCH_SIZE = 6
+
+private data class PreparedMarkdownSegments(
+    val source: String,
+    val segments: List<MarkdownSegment>
+)
+
+private fun prepareMarkdownSegments(markdown: String): List<MarkdownSegment> {
+    val normalizedMarkdown = MarkdownRendererCache.getNormalizedMarkdown(markdown)
+    val segments = MarkdownRendererCache.getSegments(normalizedMarkdown)
+    segments.filterIsInstance<MarkdownSegment.Text>().forEach { segment ->
+        MarkdownRendererCache.getTaskRuns(segment.content).forEach { run ->
+            when (run) {
+                is TaskRun.Markdown -> MarkdownRendererCache.getMarkdownRenderBlocks(run.content)
+                    .forEach { block -> MarkdownRendererCache.getLatexSegments(block) }
+                is TaskRun.Task -> MarkdownRendererCache.getLatexSegments(run.content)
+            }
+        }
+    }
+    return segments
+}
 
 @Composable
 fun MarkdownText(
@@ -79,14 +104,60 @@ fun MarkdownText(
     } else {
         rememberStreamingMarkdown(markdown)
     }
+    var preparedMarkdown by remember { mutableStateOf<PreparedMarkdownSegments?>(null) }
+    var visibleSegmentCount by remember { mutableStateOf(0) }
 
-    val normalizedMarkdown = MarkdownRendererCache.getNormalizedMarkdown(displayMarkdown)
-    val segments = MarkdownRendererCache.getSegments(normalizedMarkdown)
+    LaunchedEffect(displayMarkdown, persistRenderState) {
+        val retainedCount = if (persistRenderState) 0 else visibleSegmentCount
+        if (persistRenderState) {
+            preparedMarkdown = null
+            visibleSegmentCount = 0
+        }
+        val preparedSegments = withContext(Dispatchers.Default) {
+            try {
+                prepareMarkdownSegments(displayMarkdown)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                listOf(MarkdownSegment.Text(displayMarkdown))
+            }
+        }
+        preparedMarkdown = PreparedMarkdownSegments(displayMarkdown, preparedSegments)
+        if (preparedSegments.isEmpty()) {
+            visibleSegmentCount = 0
+        } else {
+            val initialCount = retainedCount.coerceIn(0, preparedSegments.size)
+            if (initialCount == 0) {
+                withFrameNanos { }
+                visibleSegmentCount = minOf(MARKDOWN_SEGMENT_BATCH_SIZE, preparedSegments.size)
+            } else {
+                visibleSegmentCount = initialCount
+            }
+            while (visibleSegmentCount < preparedSegments.size) {
+                withFrameNanos { }
+                visibleSegmentCount = (visibleSegmentCount + MARKDOWN_SEGMENT_BATCH_SIZE)
+                    .coerceAtMost(preparedSegments.size)
+            }
+        }
+    }
+
+    val activePrepared = preparedMarkdown?.takeIf {
+        !persistRenderState || it.source == displayMarkdown
+    }
+    val allSegments = activePrepared?.segments.orEmpty()
+    val segments = allSegments.take(visibleSegmentCount.coerceAtMost(allSegments.size))
 
     Column(
         modifier = modifier.background(backgroundColor),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        if (activePrepared == null && displayMarkdown.isNotBlank()) {
+            Text(
+                text = "…",
+                color = textColor.copy(alpha = 0.45f),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
         segments.forEach { segment ->
             when (segment) {
                 is MarkdownSegment.Text -> {
@@ -600,68 +671,161 @@ private fun CodeBlockComponent(
 ) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
+    var copied by remember(code) { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1800)
+            copied = false
+        }
+    }
+    val codeOptions = remember(language) { parseMarkdownCodeOptions(language) }
+    val codeLines = remember(code) { markdownCodeLines(code) }
+    val hasHorizontalOverflow by remember(scrollState) {
+        derivedStateOf { scrollState.maxValue > 0 }
+    }
+    var expanded by remember(code, language) { mutableStateOf(false) }
+    val visibleLines = if (!expanded && codeOptions.collapsedLines != null) {
+        codeLines.take(codeOptions.collapsedLines)
+    } else {
+        codeLines
+    }
+    val languageLabel = codeOptions.title ?: codeOptions.language ?: "代码"
+    val lineCount = remember(code) { if (code.isEmpty()) 0 else code.count { it == '\n' } + 1 }
+    val shape = RoundedCornerShape(16.dp)
 
-    Box(
+    Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape)
     ) {
-        Column(
-            modifier = Modifier.width(IntrinsicSize.Max)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .padding(start = 16.dp, end = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (!language.isNullOrBlank()) {
-                    Text(
-                        text = language,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontFamily = FontFamily.Monospace
-                    )
+            Text(
+                text = languageLabel,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelMedium,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
+            Text(
+                text = "$lineCount 行",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+            )
+            TextButton(
+                onClick = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("code", code))
+                    copied = true
                 }
-
-                Spacer(Modifier.weight(1f))
-
-                IconButton(
-                    onClick = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        val clip = ClipData.newPlainText("code", code)
-                        clipboard.setPrimaryClip(clip)
-                        Toast.makeText(context, "已复制到剪贴板", Toast.LENGTH_SHORT).show()
-                    },
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Icon(
-                        imageVector = AppIcons.ContentCopy,
-                        contentDescription = "复制代码",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
+            ) {
+                Icon(
+                    imageVector = if (copied) AppIcons.Check else AppIcons.ContentCopy,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(if (copied) "已复制" else "复制", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+        )
+        val lineHighlightColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+        val errorColor = MaterialTheme.colorScheme.errorContainer
+        val textColor = MaterialTheme.colorScheme.onSurface
+        val annotatedCode = remember(
+            visibleLines,
+            codeLines,
+            codeOptions,
+            lineHighlightColor,
+            errorColor,
+            textColor
+        ) {
+            androidx.compose.ui.text.buildAnnotatedString {
+                val focus = codeLines.any { "focus" in it.notation }
+                visibleLines.forEachIndexed { index, line ->
+                    if (index > 0) append('\n')
+                    val start = length
+                    if (codeOptions.lineNumbers) append("${index + codeOptions.lineStart}  ")
+                    append(line.text)
+                    val background = when {
+                        "error" in line.notation || "--" in line.notation -> errorColor
+                        "warning" in line.notation -> Color(0xFFFFE0A0)
+                        "++" in line.notation -> Color(0xFFB9E8C4)
+                        "highlight" in line.notation || codeOptions.highlights(index + 1) -> lineHighlightColor
+                        else -> Color.Unspecified
+                    }
+                    if (length > start) {
+                        addStyle(
+                            SpanStyle(
+                                background = background,
+                                color = if (focus && "focus" !in line.notation) {
+                                    textColor.copy(alpha = 0.4f)
+                                } else {
+                                    Color.Unspecified
+                                }
+                            ),
+                            start,
+                            length
+                        )
+                    }
                 }
             }
-
-            val codeText: @Composable () -> Unit = {
-                Text(
-                    text = code,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        lineHeight = 20.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .horizontalScroll(scrollState)
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+        }
+        val codeText: @Composable () -> Unit = {
+            Text(
+                text = annotatedCode,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 13.sp,
+                    lineHeight = 21.sp,
+                    letterSpacing = 0.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                softWrap = false,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(scrollState)
+                    .padding(16.dp)
+            )
+        }
+        if (enableTextSelection) SelectionContainer { codeText() } else codeText()
+        if (codeOptions.collapsedLines != null && codeLines.size > codeOptions.collapsedLines) {
+            TextButton(onClick = { expanded = !expanded }) {
+                Text(if (expanded) "收起代码" else "展开全部 ${codeLines.size} 行")
+            }
+        }
+        if (hasHorizontalOverflow) {
+            androidx.compose.foundation.Canvas(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(3.dp)
+            ) {
+                val viewport = size.width
+                val scrollRange = scrollState.maxValue
+                if (viewport <= 0f || scrollRange <= 0) return@Canvas
+                val total = viewport + scrollRange
+                val thumbWidth = (viewport * viewport / total)
+                    .coerceIn(12.dp.toPx().coerceAtMost(viewport), viewport)
+                val left = (viewport - thumbWidth) * scrollState.value.coerceIn(0, scrollRange) / scrollRange
+                drawRoundRect(
+                    color = Color.Gray.copy(alpha = 0.35f),
+                    topLeft = Offset(left, 0f),
+                    size = Size(thumbWidth, size.height),
+                    cornerRadius = CornerRadius(size.height / 2)
                 )
             }
-            if (enableTextSelection) {
-                SelectionContainer { codeText() }
-            } else {
-                codeText()
-            }
+            Spacer(Modifier.height(8.dp))
         }
     }
 }

@@ -36,7 +36,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.ImageLoader
+import coil.Coil
 import coil.compose.LocalImageLoader
 import androidx.compose.ui.viewinterop.AndroidView
 import com.juhao.murexide.data.MessageItem
@@ -88,26 +88,41 @@ fun ScreenshotBottomSheet(
         skipPartiallyExpanded = true
     )
 
-    val screenshotImageLoader = remember {
-        ImageLoader.Builder(context)
+    val screenshotImageLoader = remember(context) {
+        Coil.imageLoader(context).newBuilder()
+            .memoryCache(null)
             .allowHardware(false)
+            .crossfade(false)
             .build()
+    }
+
+    DisposableEffect(screenshotImageLoader) {
+        onDispose { screenshotImageLoader.shutdown() }
     }
 
     val performScreenshotAction: (ScreenshotAction) -> Unit = { action ->
         scope.launch {
-            val view = screenshotView ?: return@launch
             val bitmap = try {
                 withContext(Dispatchers.Main) {
+                    val view = checkNotNull(screenshotView) { "截图视图尚未准备好" }
                     check(view.width > 0 && view.height > 0) { "截图视图尚未完成布局" }
-                    createBitmap(view.width, view.height).also { captured ->
+                    val captured = createBitmap(view.width, view.height)
+                    try {
                         view.draw(Canvas(captured))
+                        captured
+                    } catch (error: Throwable) {
+                        captured.recycle()
+                        throw error
                     }
                 }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 Log.e(SCREENSHOT_TAG, "Failed to render screenshot", error)
-                Toast.makeText(context, "截图生成失败", Toast.LENGTH_SHORT).show()
+                showScreenshotFailure(context, "截图生成失败", error)
+                return@launch
+            } catch (error: OutOfMemoryError) {
+                Log.e(SCREENSHOT_TAG, "Not enough memory to render screenshot", error)
+                showScreenshotFailure(context, "截图生成失败", error)
                 return@launch
             }
 
@@ -432,10 +447,21 @@ suspend fun saveBitmapToGallery(context: Context, bitmap: Bitmap): Boolean {
             Toast.makeText(context, "截图已保存到相册", Toast.LENGTH_SHORT).show()
             true
         } else {
-            Toast.makeText(context, "保存失败", Toast.LENGTH_SHORT).show()
+            showScreenshotFailure(context, "保存失败", result.exceptionOrNull())
             false
         }
     }
+}
+
+private fun showScreenshotFailure(context: Context, action: String, error: Throwable?) {
+    val reason = when (error) {
+        is OutOfMemoryError -> "内存不足，请减少截图消息数量后重试"
+        is SecurityException -> "没有访问图片存储的权限：${error.message ?: error.javaClass.simpleName}"
+        else -> error?.message?.takeIf { it.isNotBlank() }
+            ?: error?.javaClass?.simpleName
+            ?: "未知错误"
+    }
+    Toast.makeText(context, "$action：$reason", Toast.LENGTH_LONG).show()
 }
 
 private data class SharedBitmap(val uri: Uri, val file: File)
@@ -473,9 +499,9 @@ private suspend fun saveBitmapToShareCache(
 }
 
 suspend fun saveAndShareBitmap(context: Context, bitmap: Bitmap): Boolean {
-    val sharedBitmap = saveBitmapToShareCache(context, bitmap).getOrElse {
+    val sharedBitmap = saveBitmapToShareCache(context, bitmap).getOrElse { error ->
         withContext(Dispatchers.Main) {
-            Toast.makeText(context, "分享失败", Toast.LENGTH_SHORT).show()
+            showScreenshotFailure(context, "分享失败", error)
         }
         return false
     }
@@ -498,7 +524,7 @@ suspend fun saveAndShareBitmap(context: Context, bitmap: Bitmap): Boolean {
                 Log.w(SCREENSHOT_TAG, "Failed to remove unshared cached screenshot")
             }
             Log.e(SCREENSHOT_TAG, "Failed to launch screenshot share sheet", error)
-            Toast.makeText(context, "分享失败", Toast.LENGTH_SHORT).show()
+            showScreenshotFailure(context, "分享失败", error)
             false
         }
     }

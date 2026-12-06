@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceAtMost
 import androidx.compose.ui.util.lerp
+import com.juhao.murexide.ui.theme.materialOutline
 import com.kyant.backdrop.Backdrop
 import com.juhao.murexide.ui.theme.liquidglass.InteractiveHighlight
 import com.kyant.backdrop.drawBackdrop
@@ -65,6 +66,7 @@ fun StyledButton(
                 .drawBackdrop(
                     backdrop = backdrop,
                     shape = { Capsule() },
+                    highlight = null,
                     effects = {
                         vibrancy()
                         blur(2f.dp.toPx())
@@ -108,6 +110,7 @@ fun StyledButton(
                         }
                     }
                 )
+                .materialOutline(Capsule())
                 .clickable(
                     interactionSource = null,
                     indication = if (interactive) null else LocalIndication.current,

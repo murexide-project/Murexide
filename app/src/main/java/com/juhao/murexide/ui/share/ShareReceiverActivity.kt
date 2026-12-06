@@ -485,33 +485,21 @@ private object ShareDispatcher {
         chatType: Int,
         uri: Uri
     ): Boolean {
-        val uploader = QiniuUploader(
-            context = context,
-            userToken = token,
-            uploadType = 3
-        )
-        val response = uploader.uploadFromUri(context, uri, onProgress = {}).getOrNull()
-            ?: return false
-        return repository.sendMessage(
-            token = token,
-            chatId = chatId,
-            chatType = chatType,
-            content = MessageContent(
-                fileKey = response.key,
-                fileName = queryFileName(context, uri),
-                fileSize = response.fsize
-            ),
-            contentType = MessageItem.CONTENT_TYPE_FILE
-        ).isSuccess
-    }
-
-    private fun queryFileName(context: Context, uri: Uri): String {
-        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val idx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                if (idx >= 0) return cursor.getString(idx)
+        return try {
+            com.juhao.murexide.utils.splitfile.SplitFileTransfer.send(context, uri, token, onProgress = {}) { content, contentType ->
+                repository.sendMessage(
+                    token = token,
+                    chatId = chatId,
+                    chatType = chatType,
+                    content = content,
+                    contentType = contentType
+                ).getOrThrow()
             }
+            true
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            false
         }
-        return uri.lastPathSegment ?: "file_${System.currentTimeMillis()}"
     }
 }

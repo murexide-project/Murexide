@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.settings
 
+import android.content.Intent
+import com.juhao.murexide.datastore.AdvancedMaterialMode
 import com.juhao.murexide.ui.icons.AppIcons
 
 import androidx.compose.animation.core.animateDpAsState
@@ -69,8 +71,12 @@ fun AppearanceControl(
     val themeColor by UiState.themeColor
     val squareAvatar by UiState.squareAvatar
 
-    val liquidGlassEnabled by settingsStorage.liquidGlassEnabledFlow.collectAsState(initial = false)
-    var liquidGlassBlur by remember { mutableFloatStateOf(1f) }
+    val advancedMaterialsEnabled by settingsStorage.advancedMaterialsEnabledFlow.collectAsState(
+        initial = SettingsStorage.advancedMaterialsEnabledByDefault
+    )
+    val materialMode by settingsStorage.advancedMaterialModeFlow.collectAsState(
+        initial = AdvancedMaterialMode.FROSTED
+    )
     val showBackground by settingsStorage.showBackgroundFlow.collectAsState(initial = true)
     var backgroundOpacity by remember { mutableFloatStateOf(0.5f) }
 
@@ -83,7 +89,6 @@ fun AppearanceControl(
 
     LaunchedEffect(Unit) {
         backgroundOpacity = settingsStorage.getBackgroundOpacity()
-        liquidGlassBlur = settingsStorage.getLiquidGlassBlur()
     }
 
     if (showCustomColorDialog) {
@@ -100,7 +105,7 @@ fun AppearanceControl(
     }
 
     // 收集所有 item id，用于跳转索引
-    val allIds = remember(isDark, liquidGlassEnabled, showBackground) {
+    val allIds = remember(isDark, showBackground) {
         buildList {
             add("header_preview")
             add("appearance_preview")
@@ -108,8 +113,7 @@ fun AppearanceControl(
             add("appearance_theme_mode")
             if (isDark) add("appearance_oled")
             add("appearance_theme_color")
-            add("appearance_liquid_glass")
-            if (liquidGlassEnabled) add("appearance_liquid_glass_blur")
+            add("appearance_advanced_materials")
             add("header_interface")
             add("appearance_background")
             if (showBackground) add("appearance_background_opacity")
@@ -219,81 +223,21 @@ fun AppearanceControl(
             }
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = !liquidGlassEnabled, id = "appearance_liquid_glass", highlightId = highlightId) {
-                SettingsSwitchItem(
+            SettingsGroupSurface(isTop = false, isBottom = true, id = "appearance_advanced_materials", highlightId = highlightId) {
+                SettingsItem(
                     icon = AppIcons.Opacity,
-                    title = "启用液态玻璃效果",
-                    subtitle = "使用液态玻璃风格显示界面元素，仅在 Android 13 及以上效果最佳",
-                    checked = liquidGlassEnabled,
-                    onCheckedChange = { enabled ->
-                        scope.launch { settingsStorage.setLiquidGlassEnabled(enabled) }
+                    title = "高级材质",
+                    subtitle = when {
+                        !advancedMaterialsEnabled -> "已关闭 · 半透明遮罩"
+                        materialMode == AdvancedMaterialMode.LIQUID -> "已开启 · 液态玻璃"
+                        else -> "已开启 · 毛玻璃（模糊）"
+                    },
+                    onClick = {
+                        context.startActivity(
+                            Intent(context, SettingsActivity::class.java).putExtra("page", 8)
+                        )
                     }
                 )
-            }
-        }
-        if (liquidGlassEnabled) {
-            item {
-                SettingsGroupSurface(isTop = false, isBottom = true, id = "appearance_liquid_glass_blur", highlightId = highlightId) {
-                    CustomItemCell {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        AppIcons.Opacity,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Text("液态玻璃模糊", style = MaterialTheme.typography.bodyMedium)
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = MaterialTheme.colorScheme.secondaryContainer
-                                ) {
-                                    Text(
-                                        text = "${
-                                            "%.1f".format(java.util.Locale.US, liquidGlassBlur)
-                                        }x",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Slider(
-                                value = liquidGlassBlur,
-                                onValueChange = { liquidGlassBlur = it },
-                                onValueChangeFinished = {
-                                    scope.launch { settingsStorage.setLiquidGlassBlur(liquidGlassBlur) }
-                                },
-                                valueRange = 0f..4f,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    "0",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    "4",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
             }
         }
 

@@ -107,8 +107,7 @@ import com.kyant.backdrop.effects.vibrancy
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.blur.hazeBlur
+import com.juhao.murexide.ui.theme.materialSource
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -1725,9 +1724,9 @@ fun ChatScreen(
                     if (liquidBackdrop != null) {
                         Modifier
                             .layerBackdrop(liquidBackdrop)
-                            .hazeSource(hazeState)
+                            .materialSource(hazeState)
                     } else {
-                        Modifier.hazeSource(hazeState)
+                        Modifier.materialSource(hazeState)
                     }
                 )
         ) {
@@ -1812,6 +1811,7 @@ fun ChatScreen(
                             onReply = { viewModel.setReplyTo(message) },
                             onPlusOne = { viewModel.sendPlusOne(it) },
                             onForward = { openForward(listOf(message)) },
+                            onRepeat = { viewModel.repeatMessage(message) },
                             onQuoteClick = { quotedMessage ->
                                 val quoteMsgId = quotedMessage.quoteMsgId
                                 if (!quoteMsgId.isNullOrBlank()) {

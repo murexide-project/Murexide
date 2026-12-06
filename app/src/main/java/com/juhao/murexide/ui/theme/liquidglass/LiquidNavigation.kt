@@ -60,6 +60,7 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
+import com.juhao.murexide.ui.theme.materialOutline
 import com.juhao.murexide.ui.theme.LocalLiquidGlassBlur
 import com.juhao.murexide.ui.theme.liquidGlassContentColor
 import kotlinx.coroutines.launch
@@ -162,6 +163,7 @@ fun LiquidBottomTabs(
                 .drawBackdrop(
                     backdrop = backdrop,
                     shape = { Capsule() },
+                    highlight = null,
                     effects = {
                         vibrancy()
                         blur(1.dp.toPx() * blurScale)
@@ -178,6 +180,7 @@ fun LiquidBottomTabs(
                     },
                     onDrawSurface = { drawRect(containerColor) },
                 )
+                .materialOutline(Capsule())
                 .then(interactiveHighlight.modifier)
                 .height(64.dp)
                 .fillMaxWidth()

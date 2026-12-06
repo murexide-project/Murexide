@@ -72,6 +72,11 @@ fun ActionControl(
     val appLockEnabled by settingsStorage.appLockEnabledFlow.collectAsState(initial = false)
     val lockOnBackground by settingsStorage.appLockLockOnBackgroundFlow.collectAsState(initial = true)
     val enterKeyToSend by settingsStorage.enterKeyToSendFlow.collectAsState(initial = false)
+    val messageObfuscationPlaceholder by settingsStorage.messageObfuscationPlaceholderFlow.collectAsState(
+        initial = "请使用 MX 客户端查看此消息"
+    )
+    var placeholderDraft by remember { mutableStateOf("") }
+    var showPlaceholderDialog by remember { mutableStateOf(false) }
     val swipeToReplyEnabled by settingsStorage.swipeToReplyEnabledFlow.collectAsState(initial = true)
 
     var showSetPinDialog by remember { mutableStateOf(false) }
@@ -127,6 +132,7 @@ fun ActionControl(
             add("action_big_screen")
             add("action_enter_send")
             add("action_swipe_reply")
+            add("action_obfuscation_placeholder")
             add("action_app_lock")
             if (appLockEnabled) {
                 add("action_lock_background")
@@ -242,6 +248,19 @@ fun ActionControl(
             }
         }
         item {
+            SettingsGroupSurface(isTop = false, isBottom = false, id = "action_obfuscation_placeholder", highlightId = highlightId) {
+                SettingsItem(
+                    icon = AppIcons.Edit,
+                    title = "混淆消息占位文本",
+                    subtitle = messageObfuscationPlaceholder,
+                    onClick = {
+                        placeholderDraft = messageObfuscationPlaceholder
+                        showPlaceholderDialog = true
+                    }
+                )
+            }
+        }
+        item {
             SettingsGroupSurface(isTop = false, isBottom = false, id = "action_app_lock", highlightId = highlightId) {
                 SettingsSwitchItem(
                     icon = AppIcons.Lock,
@@ -294,6 +313,41 @@ fun ActionControl(
                 )
             }
         }
+    }
+
+    if (showPlaceholderDialog) {
+        AlertDialog(
+            onDismissRequest = { showPlaceholderDialog = false },
+            icon = { Icon(AppIcons.Key, contentDescription = null) },
+            title = { Text("混淆消息占位文本") },
+            text = {
+                Column {
+                    Text("其他客户端显示的文本。字符偏移属于可逆混淆，MX 客户端会自动还原消息。")
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = placeholderDraft,
+                        onValueChange = { placeholderDraft = it },
+                        label = { Text("占位文本") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = placeholderDraft.isNotBlank(),
+                    onClick = {
+                        scope.launch {
+                            settingsStorage.setMessageObfuscationPlaceholder(placeholderDraft)
+                            showPlaceholderDialog = false
+                        }
+                    }
+                ) { Text("保存") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPlaceholderDialog = false }) { Text("取消") }
+            }
+        )
     }
 
     if (showSetPinDialog) {

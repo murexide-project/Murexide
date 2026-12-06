@@ -26,10 +26,9 @@ import com.juhao.murexide.ui.theme.LocalLiquidGlassBlur
 import com.juhao.murexide.ui.theme.LocalLiquidGlassEnabled
 import com.kyant.backdrop.Backdrop
 import com.juhao.murexide.ui.theme.liquidglass.glassControl
-import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeProgressive
-import dev.chrisbanes.haze.blur.hazeBlur
+import com.juhao.murexide.ui.theme.materialBlur
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 
@@ -67,7 +66,6 @@ internal fun FloatingTopBar(
 
     if (!floatingEnabled) {
         val surfaceColor = MaterialTheme.colorScheme.surface
-        val supportsBlur = Build.VERSION.SDK_INT > Build.VERSION_CODES.S_V2
 
         val blurStyle = remember(surfaceColor) {
             HazeBlurStyle {
@@ -79,24 +77,15 @@ internal fun FloatingTopBar(
                     )
                 )
                 noiseFactor(0.02f)
-                progressive(
-                    HazeProgressive.verticalGradient(
-                        startIntensity = 1f,
-                        endIntensity = 0f
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    progressive(
+                        HazeProgressive.verticalGradient(
+                            startIntensity = 1f,
+                            endIntensity = 0f
+                        )
                     )
-                )
+                }
             }
-        }
-
-        val fallbackBrush = remember(surfaceColor) {
-            Brush.verticalGradient(
-                colors = listOf(
-                    surfaceColor,
-                    surfaceColor.copy(alpha = 0.8f),
-                    surfaceColor.copy(alpha = 0.5f),
-                    Color.Transparent
-                )
-            )
         }
 
         TopAppBar(
@@ -152,14 +141,7 @@ internal fun FloatingTopBar(
                     }
                 }
             },
-            modifier = if (supportsBlur) {
-                Modifier.hazeBlur(
-                    input = HazeInput.Sources(hazeState),
-                    style = blurStyle
-                )
-            } else {
-                Modifier.background(fallbackBrush)
-            },
+            modifier = Modifier.materialBlur(state = hazeState, style = blurStyle),
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = Color.Transparent,
                 scrolledContainerColor = Color.Transparent,

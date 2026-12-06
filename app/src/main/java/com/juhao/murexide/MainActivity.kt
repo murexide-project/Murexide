@@ -87,10 +87,10 @@ import com.juhao.murexide.ui.discover.DiscoverScreen
 import com.juhao.murexide.ui.settings.SettingsActivity
 import androidx.compose.foundation.combinedClickable
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
+import com.juhao.murexide.ui.theme.materialSource
 import dev.chrisbanes.haze.blur.materials.HazeMaterials
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.blur.hazeBlur
+import com.juhao.murexide.ui.theme.materialOutline
+import com.juhao.murexide.ui.theme.materialBlur
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -392,9 +392,10 @@ private fun TelegramFloatingNavigationBar(
         )
     } else {
         Modifier
+            .materialOutline(shape)
             .clip(shape)
-            .hazeBlur(
-                input = HazeInput.Sources(hazeState),
+            .materialBlur(
+                state = hazeState,
                 style = HazeMaterials.thin().then {
                     blurRadius(28.dp)
                     noiseFactor(0f)
@@ -812,7 +813,7 @@ fun MainScreen(account: UserAccount) {
                             }
                         )
                         .clipToBounds()
-                        .hazeSource(hazeState)
+                        .materialSource(hazeState)
                         .then(
                             if (liquidBackdrop != null) {
                                 Modifier.layerBackdrop(liquidBackdrop)
@@ -904,6 +905,7 @@ fun MainScreen(account: UserAccount) {
                                                             chatId = currentConversation!!.chatId,
                                                             chatType = currentConversation!!.chatType,
                                                             accountStorage = accountStorage,
+                                                            settingsStorage = settingsStorage,
                                                             currentUserId = account.id,
                                                             currentUserName = account.username,
                                                             currentUserAvatar = account.avatar

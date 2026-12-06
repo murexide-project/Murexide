@@ -25,6 +25,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.juhao.murexide.datastore.AccountStorage
+import com.juhao.murexide.datastore.SettingsStorage
 import com.juhao.murexide.datastore.UserAccount
 import com.juhao.murexide.data.local.LocalCache
 import com.juhao.murexide.repository.ConversationRepository
@@ -84,6 +85,7 @@ class ChatActivity : ComponentActivity() {
                                         chatId = chatId,
                                         chatType = chatType,
                                         accountStorage = accountStorage,
+                                        settingsStorage = SettingsStorage(applicationContext),
                                         currentUserId = account.id,
                                         currentUserName = account.username,
                                         currentUserAvatar = account.avatar

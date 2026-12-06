@@ -2,7 +2,6 @@ package com.juhao.murexide.ui.theme.liquidglass
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
@@ -15,8 +14,8 @@ import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.juhao.murexide.ui.theme.LocalLiquidGlassBlur
-import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.HazeInput
+import com.juhao.murexide.ui.theme.materialOutline
+import com.juhao.murexide.ui.theme.materialBlur
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import kotlin.math.abs
@@ -49,6 +48,7 @@ fun Modifier.glassControl(
     
         drawBackdrop(
             backdrop = liquidBackdrop,
+            highlight = null,
             shape = { shape },
             effects = {
                 vibrancy()
@@ -82,6 +82,7 @@ fun Modifier.glassControl(
                 drawRect(color)
             },
         )
+        .materialOutline(shape)
         .then(
             if (isInteractive) {
                 Modifier
@@ -97,14 +98,10 @@ fun Modifier.glassControl(
             noiseFactor(0f)
         }
         
-        border(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.surfaceBright,
-            shape = shape
-        )
+        materialOutline(shape)
         .clip(shape)
-        .hazeBlur(
-            input = HazeInput.Sources(hazeState),
+        .materialBlur(
+            state = hazeState,
             style = style
         )
     }

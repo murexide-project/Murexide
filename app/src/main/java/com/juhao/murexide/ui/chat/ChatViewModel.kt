@@ -19,13 +19,17 @@ import com.juhao.murexide.repository.InstructionRepository
 import com.juhao.murexide.repository.BoardRepository
 import com.juhao.murexide.repository.ConversationDetailRepository
 import com.juhao.murexide.repository.MessageRepository
+import com.juhao.murexide.repository.ForwardReceiveRequest
 import com.juhao.murexide.repository.FriendRepository
 import com.juhao.murexide.repository.GroupMemberRepository
 import com.juhao.murexide.utils.FileDownloader.downloadFileWithProgress
 import com.juhao.murexide.data.*
 import com.juhao.murexide.data.local.LocalCache
 import com.juhao.murexide.datastore.AccountStorage
+import com.juhao.murexide.datastore.SettingsStorage
 import com.juhao.murexide.utils.*
+import com.juhao.murexide.utils.splitfile.SplitFileTransfer
+import com.juhao.murexide.utils.splitfile.RickkobeSplitProtocol
 import com.juhao.murexide.network.WebSocketManager
 import com.juhao.murexide.network.RecallActor
 import com.juhao.murexide.ui.chat.components.AudioPlaybackManager
@@ -85,6 +89,7 @@ class ChatViewModel(
     val chatId: String,
     private val chatType: Int,
     private val accountStorage: AccountStorage,
+    private val settingsStorage: SettingsStorage,
     private val repository: MessageRepository = MessageRepository(),
     private val backgroundRepository: ChatBackgroundRepository = ChatBackgroundRepository(),
     private val expressionRepository: ExpressionRepository = ExpressionRepository(),
@@ -116,6 +121,7 @@ class ChatViewModel(
     private var voiceStopping = false
 
     private val msgIdCache = mutableSetOf<String>()
+    private val repeatingMessageIds = mutableSetOf<String>()
 
     private val _uiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
@@ -155,7 +161,9 @@ class ChatViewModel(
     private val _downloadingFiles = MutableStateFlow<Map<String, Float>>(emptyMap())
     val downloadingFiles: StateFlow<Map<String, Float>> = _downloadingFiles.asStateFlow()
 
-    private val downloadCalls = mutableMapOf<String, okhttp3.Call>()
+    private val downloadCalls = java.util.concurrent.ConcurrentHashMap<String, okhttp3.Call>()
+    private val splitDownloadJobs = mutableMapOf<String, Job>()
+    private val downloadedFileNames = mutableMapOf<String, String>()
     private val downloadedFileUris = mutableMapOf<String, String>()
 
     private var historyCursorMessageId: String? = null
@@ -641,6 +649,10 @@ class ChatViewModel(
     }
 
     override fun onCleared() {
+        _downloadingFiles.value = emptyMap()
+        downloadCalls.values.forEach { it.cancel() }
+        downloadCalls.clear()
+        splitDownloadJobs.values.forEach { it.cancel() }
         draftSaveJob?.cancel()
         mentionSearchJob?.cancel()
         voiceTimerJob?.cancel()
@@ -969,15 +981,23 @@ class ChatViewModel(
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSending = true) }
-            val contentType = when (sendTypeOverride ?: state.sendType) {
+            val obfuscateMessage = sendTypeOverride == "obfuscated"
+            val contentType = if (obfuscateMessage) MessageItem.CONTENT_TYPE_MARKDOWN else when (sendTypeOverride ?: state.sendType) {
                 "markdown" -> MessageItem.CONTENT_TYPE_MARKDOWN
                 "html" -> MessageItem.CONTENT_TYPE_HTML
                 else -> MessageItem.CONTENT_TYPE_TEXT
             }
+            if (chatType == 2 && !state.isAdmin && contentType in state.limitedMsgType) {
+                _uiState.update { it.copy(isSending = false) }
+                _toastMessage.emit("当前群聊不允许发送此消息类型")
+                return@launch
+            }
             val mentionedIds = MentionUtils.mentionedUserIds(state.inputText, state.mentions)
 
             val content = MessageContent(
-                text = state.inputText,
+                text = if (obfuscateMessage) {
+                    MxMessageCodec.encode(state.inputText, settingsStorage.getMessageObfuscationPlaceholder())
+                } else state.inputText,
                 mentionedId = mentionedIds,
                 quoteMsgText = state.replyTo?.getQuoteText(),
                 quoteImageUrl = state.replyTo?.imageUrl,
@@ -1026,80 +1046,27 @@ class ChatViewModel(
         }
     }
 
-    /**
-     * 消息 +1：把原消息按原类型重新发送一遍（复读）。
-     * 文本类保留原 contentType；媒体类复用原消息的 URL，无需重新上传。
-     */
-    fun sendPlusOne(message: MessageItem) {
-        if (isSending) return
-        val content = when (message.contentType) {
-            MessageItem.CONTENT_TYPE_TEXT,
-            MessageItem.CONTENT_TYPE_MARKDOWN,
-            MessageItem.CONTENT_TYPE_HTML -> MessageContent(text = message.content)
-
-            MessageItem.CONTENT_TYPE_IMAGE -> {
-                val url = message.imageUrl?.takeIf { it.isNotBlank() }
-                    ?: return _toastMessage.tryEmit("图片链接为空")
-                MessageContent(image = url)
-            }
-
-            MessageItem.CONTENT_TYPE_FILE -> {
-                val key = message.fileUrl?.takeIf { it.isNotBlank() }
-                    ?: return _toastMessage.tryEmit("文件信息不完整")
-                MessageContent(
-                    fileKey = key,
-                    fileName = message.fileName,
-                    fileSize = message.fileSize
-                )
-            }
-
-            MessageItem.CONTENT_TYPE_AUDIO -> {
-                val url = message.audioUrl?.takeIf { it.isNotBlank() }
-                    ?: return _toastMessage.tryEmit("语音信息不完整")
-                MessageContent(audio = url, audioTime = message.audioTime ?: 0)
-            }
-
-            MessageItem.CONTENT_TYPE_VIDEO -> {
-                val url = message.videoUrl?.takeIf { it.isNotBlank() }
-                    ?: return _toastMessage.tryEmit("视频链接为空")
-                MessageContent(video = url)
-            }
-
-            MessageItem.CONTENT_TYPE_STICKER -> MessageContent(
-                image = message.stickerUrl?.takeIf { it.isNotBlank() }
-                    ?: message.imageUrl ?: return _toastMessage.tryEmit("表情链接为空"),
-                stickerPackId = message.stickerPackId
-            )
-
-            // 文章 / A2UI / 提示等类型没有可靠的重发路径，按不支持处理
-            else -> {
-                _toastMessage.tryEmit("暂不支持 +1 此类型消息")
-                return
-            }
-        }
+    fun repeatMessage(message: MessageItem) {
+        if (message.msgId.isBlank() || message.isRecalled ||
+            message.contentType == MessageItem.CONTENT_TYPE_TIP
+        ) return
+        if (!repeatingMessageIds.add(message.msgId)) return
+        val sendToken = activeSendToken
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSending = true) }
-            repository.sendMessage(
-                token = activeSendToken,
-                chatId = chatId,
-                chatType = chatType,
-                content = content,
-                contentType = message.contentType
-            ).onSuccess { msgId ->
-                if (isActiveAccount()) {
-                    addSentMessage(
-                        msgId = msgId,
-                        content = content,
-                        contentType = message.contentType,
-                        quoteMsgId = null
-                    )
+            try {
+                repository.forwardMessage(
+                    token = sendToken,
+                    msgId = message.msgId,
+                    sourceChatType = chatType,
+                    recipients = listOf(ForwardReceiveRequest(chatId = chatId, chatType = chatType))
+                ).onSuccess {
+                    refresh()
+                }.onFailure { error ->
+                    _toastMessage.emit("+1 失败: ${error.message ?: "转发失败"}")
                 }
-                _toastMessage.emit("+1 已发送")
-            }.onFailure { error ->
-                _toastMessage.emit(error.message ?: "+1 发送失败")
-            }.also {
-                _uiState.update { it.copy(isSending = false) }
+            } finally {
+                repeatingMessageIds.remove(message.msgId)
             }
         }
     }
@@ -1495,114 +1462,50 @@ class ChatViewModel(
     }
 
     fun uploadAndSendFile(uri: Uri, context: Context) {
-        uploadJob?.cancel()
+        val previousJob = uploadJob
+        previousJob?.cancel()
+        val sendToken = activeSendToken
+        val reply = _uiState.value.replyTo
         uploadJob = viewModelScope.launch {
+            previousJob?.join()
             _uiState.update {
-                it.copy(
-                    isUploading = true,
-                    uploadProgress = 0f,
-                    uploadImagePath = uri.toString(),
-                    isSending = false
-                )
+                it.copy(isUploading = true, uploadProgress = 0f, uploadImagePath = uri.toString(), isSending = false)
             }
-
             try {
-                val uploader = QiniuUploader(
-                    context = context,
-                    userToken = token,
-                    uploadType = 3
-                )
-
-                val result = uploader.uploadFromUri(
+                SplitFileTransfer.send(
                     context = context,
                     uri = uri,
-                    onProgress = { progress ->
-                        _uiState.update { it.copy(uploadProgress = progress) }
-                    }
-                )
-
-                if (!isActive) {
-                    _uiState.update {
-                        it.copy(isUploading = false, uploadProgress = 0f, uploadImagePath = null)
-                    }
-                    return@launch
-                }
-
-                result.onSuccess { response ->
-                    _uiState.update {
-                        it.copy(isUploading = false, uploadProgress = 1f, uploadImagePath = null)
-                    }
-                    sendFileMessage(response.key, response.fsize, uri, context)
-                }.onFailure { error ->
-                    _uiState.update {
-                        it.copy(isUploading = false, uploadProgress = 0f, uploadImagePath = null)
-                    }
-                    _toastMessage.emit("文件上传失败: ${error.message}")
-                }
-            } catch (_: CancellationException) {
-                _uiState.update {
-                    it.copy(isUploading = false, uploadProgress = 0f, uploadImagePath = null)
-                }
-                _toastMessage.emit("已取消上传")
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isUploading = false, uploadProgress = 0f, uploadImagePath = null)
-                }
-                _toastMessage.emit("上传失败: ${e.message}")
-            }
-        }
-    }
-
-    private fun sendFileMessage(fileUrl: String, fileSize: Long, uri: Uri, context: Context) {
-        val state = _uiState.value
-
-        viewModelScope.launch {
-            val fileName = getFileNameFromUri(context, uri)
-
-            val content = MessageContent(
-                text = "",
-                fileKey = fileUrl,
-                fileName = fileName,
-                fileSize = fileSize,
-                quoteMsgText = state.replyTo?.getQuoteText(),
-                quoteImageUrl = state.replyTo?.imageUrl,
-                quoteImageName = state.replyTo?.imageUrl?.toUri()?.lastPathSegment
-            )
-
-            repository.sendMessage(
-                token = activeSendToken,
-                chatId = chatId,
-                chatType = chatType,
-                content = content,
-                contentType = MessageItem.CONTENT_TYPE_FILE,
-                quoteMsgId = state.replyTo?.msgId
-            ).onSuccess { msgId ->
-                if (isActiveAccount()) {
-                    addSentMessage(
-                        msgId = msgId,
-                        content = content,
-                        contentType = MessageItem.CONTENT_TYPE_FILE,
-                        quoteMsgId = state.replyTo?.msgId
+                    token = sendToken,
+                    onProgress = { progress -> _uiState.update { it.copy(uploadProgress = progress) } }
+                ) { payload, contentType ->
+                    val content = payload.copy(
+                        quoteMsgText = reply?.getQuoteText(),
+                        quoteImageUrl = reply?.imageUrl,
+                        quoteImageName = reply?.imageUrl?.toUri()?.lastPathSegment
                     )
+                    val msgId = repository.sendMessage(
+                        token = sendToken,
+                        chatId = chatId,
+                        chatType = chatType,
+                        content = content,
+                        contentType = contentType,
+                        quoteMsgId = reply?.msgId
+                    ).getOrThrow()
+                    withContext(Dispatchers.Main) {
+                        if (sendToken == token) {
+                            addSentMessage(msgId = msgId, content = content, contentType = contentType, quoteMsgId = reply?.msgId)
+                        }
+                    }
                 }
-                _uiState.update { it.copy(replyTo = null, isSending = false) }
-            }.onFailure { error ->
-                _uiState.update { it.copy(isSending = false) }
-                _toastMessage.emit("发送失败: ${error.message}")
+                _uiState.update { it.copy(replyTo = null, uploadProgress = 1f) }
+            } catch (_: CancellationException) {
+                _toastMessage.emit("已取消上传")
+            } catch (error: Exception) {
+                _toastMessage.emit("文件发送失败: ${error.message}")
+            } finally {
+                _uiState.update { it.copy(isUploading = false, uploadImagePath = null, isSending = false) }
             }
         }
-    }
-
-    private fun getFileNameFromUri(context: Context, uri: Uri): String {
-        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                if (nameIndex >= 0) {
-                    return cursor.getString(nameIndex)
-                }
-            }
-        }
-        return uri.lastPathSegment ?: "file_${System.currentTimeMillis()}"
     }
 
     fun onButtonClick(message: MessageItem, button: MessageButton) {
@@ -1731,9 +1634,9 @@ class ChatViewModel(
             it.copy(
                 editingMessage = message,
                 draftText = if (it.draftText.isEmpty()) it.inputText else it.draftText,
-                inputText = message.content,
-                inputSelectionStart = message.content.length,
-                inputSelectionEnd = message.content.length,
+                inputText = message.readableContent,
+                inputSelectionStart = message.readableContent.length,
+                inputSelectionEnd = message.readableContent.length,
                 mentions = emptyList(),
                 sendType = when (message.contentType) {
                     MessageItem.CONTENT_TYPE_MARKDOWN -> "markdown"
@@ -1767,15 +1670,22 @@ class ChatViewModel(
         val message = state.editingMessage ?: return
         if (state.inputText.isBlank() || state.isSending) return
 
-        val contentType = when (sendTypeOverride ?: state.sendType) {
-            "markdown" -> MessageItem.CONTENT_TYPE_MARKDOWN
-            "html" -> MessageItem.CONTENT_TYPE_HTML
-            else -> MessageItem.CONTENT_TYPE_TEXT
-        }
-        val newContent = state.inputText
-
         viewModelScope.launch {
             _uiState.update { it.copy(isSending = true) }
+            val obfuscateMessage = sendTypeOverride == "obfuscated" || message.isObfuscated
+            val contentType = if (obfuscateMessage) MessageItem.CONTENT_TYPE_MARKDOWN else when (sendTypeOverride ?: state.sendType) {
+                "markdown" -> MessageItem.CONTENT_TYPE_MARKDOWN
+                "html" -> MessageItem.CONTENT_TYPE_HTML
+                else -> MessageItem.CONTENT_TYPE_TEXT
+            }
+            if (chatType == 2 && !state.isAdmin && contentType in state.limitedMsgType) {
+                _uiState.update { it.copy(isSending = false) }
+                _toastMessage.emit("当前群聊不允许发送此消息类型")
+                return@launch
+            }
+            val newContent = if (obfuscateMessage) {
+                MxMessageCodec.encode(state.inputText, settingsStorage.getMessageObfuscationPlaceholder())
+            } else state.inputText
             val content = MessageContent(text = newContent)
 
             repository.editMessage(
@@ -2288,6 +2198,11 @@ class ChatViewModel(
     }
 
     fun startDownload(message: MessageItem, context: Context) {
+        val splitText = message.contentType == MessageItem.CONTENT_TYPE_TEXT && RickkobeSplitProtocol.parse(message.content) != null
+        if (SplitFileTransfer.isManifest(message.fileName) || splitText) {
+            startSplitDownload(message, context)
+            return
+        }
         val fileUrl = message.fileUrl ?: return
         val fileName = message.fileName ?: "file_${System.currentTimeMillis()}"
         if (message.msgId in _downloadingFiles.value) return
@@ -2328,7 +2243,45 @@ class ChatViewModel(
         }
     }
 
+    private fun startSplitDownload(message: MessageItem, context: Context) {
+        if (message.msgId in _downloadingFiles.value || splitDownloadJobs.containsKey(message.msgId)) return
+        _downloadingFiles.update { it + (message.msgId to 0f) }
+        _uiState.update { it.copy(downloadedFiles = it.downloadedFiles - message.msgId) }
+        val initialMessages = _uiState.value.messages
+        splitDownloadJobs[message.msgId] = viewModelScope.launch {
+            try {
+                val saved = SplitFileTransfer.download(
+                    context = context,
+                    anchor = message,
+                    initialMessages = initialMessages,
+                    loadPage = { cursor -> repository.getMessageList(token, chatId, chatType, msgId = cursor, size = 100).getOrThrow() },
+                    onProgress = { progress ->
+                        _downloadingFiles.update { if (message.msgId in it) it + (message.msgId to progress) else it }
+                    },
+                    onCallCreated = { call ->
+                        downloadCalls[message.msgId] = call
+                        if (message.msgId !in _downloadingFiles.value) call.cancel()
+                    }
+                )
+                downloadedFileUris[message.msgId] = saved.path
+                downloadedFileNames[message.msgId] = saved.name
+                _uiState.update { it.copy(downloadedFiles = it.downloadedFiles + message.msgId) }
+                _toastMessage.emit("文件已还原并保存到 Download/Murexide")
+                FileDownloader.openFile(context, saved.path, saved.name)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (message.msgId in _downloadingFiles.value) _toastMessage.emit("分块下载失败: ${error.message}")
+            } finally {
+                _downloadingFiles.update { it - message.msgId }
+                downloadCalls.remove(message.msgId)
+                splitDownloadJobs.remove(message.msgId)
+            }
+        }
+    }
+
     fun cancelDownload(msgId: String) {
+        splitDownloadJobs[msgId]?.cancel()
         downloadCalls.remove(msgId)?.cancel()
         _downloadingFiles.update { it - msgId }
         _uiState.update { it.copy(downloadedFiles = it.downloadedFiles - msgId) }
@@ -2337,7 +2290,7 @@ class ChatViewModel(
 
     fun openDownloadedFile(message: MessageItem, context: Context) {
         val path = downloadedFileUris[message.msgId] ?: return
-        FileDownloader.openFile(context, path, message.fileName ?: "file")
+        FileDownloader.openFile(context, path, downloadedFileNames[message.msgId] ?: message.fileName ?: "file")
     }
 
     fun updateNickName(value: String) = _uiState.update { it.copy(myGroupNickname = value) }
@@ -2627,9 +2580,10 @@ fun computeDisplayItems(
     ownerId: String?,
     adminIds: Set<String>
 ): List<MessageDisplayItem> {
-    return messages.mapIndexed { index, message ->
-        val newer = messages.getOrNull(index - 1)
-        val older = messages.getOrNull(index + 1)
+    val visibleMessages = RickkobeSplitProtocol.displayMessages(messages)
+    return visibleMessages.mapIndexed { index, message ->
+        val newer = visibleMessages.getOrNull(index - 1)
+        val older = visibleMessages.getOrNull(index + 1)
 
         val isFirstFromSender = newer == null
                 || newer.contentType == MessageItem.CONTENT_TYPE_TIP
