@@ -692,6 +692,62 @@ class CommunityRepository(
         }
     }
 
+    suspend fun getCommentReplyList(commentId: Int, size: Int = 10, page: Int = 1): Result<CommentListData> {
+        return withContext(Dispatchers.IO) {
+            try {
+                val params = mapOf("commentId" to commentId, "size" to size, "page" to page)
+                val requestBody = json.encodeToString(params).toRequestBody("application/json".toMediaType())
+                val request = Request.Builder()
+                    .url("$baseUrl/v1/community/comment/comment-reply-list")
+                    .post(requestBody)
+                    .header("token", token)
+                    .build()
+                client.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val result = json.decodeFromString<CommentListResponse>(response.body.string())
+                        if (result.code == 1) {
+                            Result.success(result.data ?: CommentListData())
+                        } else {
+                            Result.failure(Exception(result.msg.ifEmpty { "获取回复失败" }))
+                        }
+                    } else {
+                        Result.failure(Exception("HTTP error: ${response.code}"))
+                    }
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
+
+    suspend fun toggleCommentLike(commentId: Int): Result<Boolean> {
+        return withContext(Dispatchers.IO) {
+            try {
+                val requestBody = json.encodeToString(mapOf("id" to commentId))
+                    .toRequestBody("application/json".toMediaType())
+                val request = Request.Builder()
+                    .url("$baseUrl/v1/community/comment/comment-like")
+                    .post(requestBody)
+                    .header("token", token)
+                    .build()
+                client.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val result = json.decodeFromString<BaseResponse>(response.body.string())
+                        if (result.code == 1) {
+                            Result.success(true)
+                        } else {
+                            Result.failure(Exception(result.msg.ifEmpty { "点赞失败" }))
+                        }
+                    } else {
+                        Result.failure(Exception("HTTP error: ${response.code}"))
+                    }
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
+
     suspend fun toggleLike(postId: Int): Result<Boolean> {
         return withContext(Dispatchers.IO) {
             try {

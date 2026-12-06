@@ -86,6 +86,14 @@ fun PostDetailScreen(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showInputSheet by remember { mutableStateOf(false) }
     var replyToComment by remember { mutableStateOf<CommentItem?>(null) }
+    var replyRootId by remember { mutableStateOf(0) }
+
+    LaunchedEffect(uiState.commentError) {
+        uiState.commentError?.let {
+            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            viewModel.clearCommentError()
+        }
+    }
 
     val editLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -178,13 +186,23 @@ fun PostDetailScreen(
         CommentInputSheet(
             replyTo = replyToComment,
             onDismiss = {
-                showInputSheet = false
-                replyToComment = null
+                if (!uiState.isSendingComment) {
+                    showInputSheet = false
+                    replyToComment = null
+                    replyRootId = 0
+                }
             },
             liquidGlassEnabled = liquidGlassEnabled,
+            isSending = uiState.isSendingComment,
             onSend = { text ->
-                val parentId = replyToComment?.id ?: 0
-                viewModel.submitComment(text, commentId = parentId) { success ->
+                val target = replyToComment
+                val parentId = if (target == null) 0 else replyRootId
+                val content = if (target != null && target.id != parentId) {
+                    "回复 @[${target.senderId}:${target.senderNickname}]：$text"
+                } else {
+                    text
+                }
+                viewModel.submitComment(content, commentId = parentId) { success ->
                     if (success) {
                         showInputSheet = false
                         replyToComment = null
@@ -420,10 +438,15 @@ fun PostDetailScreen(
                         }
 
                         items(uiState.comments, key = { it.id }) { comment ->
-                            CommentRow(
+                            CommentThread(
                                 comment = comment,
-                                onReplyClick = {
-                                    replyToComment = comment
+                                replyState = uiState.replyStates[comment.id],
+                                likingCommentIds = uiState.likingCommentIds,
+                                onLikeClick = viewModel::toggleCommentLike,
+                                onLoadReplies = { viewModel.loadReplies(comment.id) },
+                                onReplyClick = { target ->
+                                    replyToComment = target
+                                    replyRootId = comment.id
                                     showInputSheet = true
                                 }
                             )
@@ -643,11 +666,12 @@ private fun CommentInputSheet(
     replyTo: CommentItem?,
     onDismiss: () -> Unit,
     liquidGlassEnabled: Boolean,
+    isSending: Boolean,
     onSend: (String) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var text by remember { mutableStateOf("") }
-    val canSend = text.isNotBlank()
+    val canSend = text.isNotBlank() && !isSending
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -674,6 +698,7 @@ private fun CommentInputSheet(
             BasicTextField(
                 value = text,
                 onValueChange = { text = it },
+                enabled = !isSending,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 120.dp, max = 260.dp)
@@ -708,7 +733,7 @@ private fun CommentInputSheet(
                     .align(Alignment.End)
                     .padding(8.dp)
             ) {
-                Text("发送")
+                Text(if (isSending) "发送中…" else "发送")
             }
         }
     }
@@ -818,12 +843,84 @@ private fun GroupCard(group: GroupInfo) {
     }
 }
 
+private fun flattenReplies(comments: List<CommentItem>): List<CommentItem> {
+    val result = mutableListOf<CommentItem>()
+    val visited = mutableSetOf<Int>()
+    fun visit(items: List<CommentItem>, depth: Int) {
+        if (depth > 20) return
+        items.forEach { comment ->
+            if (visited.add(comment.id)) {
+                result.add(comment)
+                visit(comment.replies, depth + 1)
+            }
+        }
+    }
+    visit(comments, 0)
+    return result
+}
+
+@Composable
+private fun CommentThread(
+    comment: CommentItem,
+    replyState: CommentRepliesState?,
+    likingCommentIds: Set<Int>,
+    onLikeClick: (Int) -> Unit,
+    onLoadReplies: () -> Unit,
+    onReplyClick: (CommentItem) -> Unit
+) {
+    val replies = remember(comment.replies, replyState?.replies, replyState?.page) {
+        flattenReplies(if (replyState != null && replyState.page > 0) replyState.replies else comment.replies)
+    }
+    Column {
+        CommentRow(
+            comment = comment,
+            onReplyClick = { onReplyClick(comment) },
+            onLikeClick = { onLikeClick(comment.id) },
+            isLiking = comment.id in likingCommentIds
+        )
+        replies.forEach { reply ->
+            key(reply.id) {
+                CommentRow(
+                    comment = reply,
+                    onReplyClick = { onReplyClick(reply) },
+                    onLikeClick = { onLikeClick(reply.id) },
+                    isLiking = reply.id in likingCommentIds,
+                    isNested = true
+                )
+            }
+        }
+        val hasMore = if (replyState != null && replyState.page > 0) {
+            replyState.hasMore
+        } else {
+            comment.repliesNum > replies.size
+        }
+        if (replyState?.isLoading == true) {
+            Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            }
+        } else if (replyState?.error != null || hasMore) {
+            TextButton(onClick = onLoadReplies, modifier = Modifier.padding(start = 48.dp)) {
+                Text(
+                    when {
+                        replyState?.error != null -> "加载回复失败，点击重试"
+                        replyState == null || replyState.page == 0 -> "查看全部 ${comment.repliesNum} 条回复"
+                        else -> "加载更多回复"
+                    }
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun CommentRow(
     comment: CommentItem,
     onReplyClick: () -> Unit,
+    onLikeClick: () -> Unit,
+    isLiking: Boolean,
     isNested: Boolean = false
 ) {
+    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -835,7 +932,19 @@ private fun CommentRow(
             )
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            Avatar(url = comment.senderAvatar, size = if (isNested) 24.dp else 32.dp)
+            Avatar(
+                url = comment.senderAvatar,
+                size = if (isNested) 24.dp else 32.dp,
+                modifier = Modifier.clickable {
+                    ConversationDetailActivity.start(
+                        context = context,
+                        chatId = comment.senderId,
+                        chatType = 1,
+                        chatName = comment.senderNickname,
+                        chatAvatar = comment.senderAvatar
+                    )
+                }
+            )
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -856,7 +965,11 @@ private fun CommentRow(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = comment.content,
+                    text = remember(comment.content) {
+                        Regex("""@\[[^:\]]+:([^\]]+)]""").replace(comment.content) {
+                            "@${it.groupValues[1]}"
+                        }
+                    },
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(modifier = Modifier.height(4.dp))
@@ -867,30 +980,24 @@ private fun CommentRow(
                     modifier = Modifier.clickable(onClick = onReplyClick)
                 )
             }
-            if (comment.likeNum > 0) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        if (comment.isLiked == "1") AppFilledIcons.Favorite else AppIcons.Favorite,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = if (comment.isLiked == "1") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.width(2.dp))
-                    Text(
-                        comment.likeNum.toString(),
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
-        if (comment.replies.isNotEmpty()) {
-            comment.replies.forEach { reply ->
-                CommentRow(
-                    comment = reply,
-                    onReplyClick = onReplyClick,
-                    isNested = true
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(enabled = !isLiking, onClick = onLikeClick)
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    if (comment.isLiked == "1") AppFilledIcons.Favorite else AppIcons.Favorite,
+                    contentDescription = if (comment.isLiked == "1") "取消点赞" else "点赞",
+                    modifier = Modifier.size(18.dp),
+                    tint = if (comment.isLiked == "1") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    if (comment.likeNum > 0) comment.likeNum.toString() else "点赞",
+                    fontSize = 11.sp,
+                    color = if (comment.isLiked == "1") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

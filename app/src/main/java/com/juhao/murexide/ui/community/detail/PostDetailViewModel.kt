@@ -19,6 +19,26 @@ class PostDetailViewModel(
     private var repository: CommunityRepository? = null
     private var isDetailLoading = false
     private val commentPageSize = 10
+    private val commentLikes = mutableMapOf<Int, Pair<String, Int>>()
+    private var pendingCommentsRefresh = false
+    private val pendingReplyRefreshes = mutableSetOf<Int>()
+
+    private fun reconcileLikes(comments: List<CommentItem>): List<CommentItem> = comments.map { comment ->
+        val like = commentLikes[comment.id]
+        comment.copy(
+            isLiked = like?.first ?: comment.isLiked,
+            likeNum = like?.second ?: comment.likeNum,
+            replies = reconcileLikes(comment.replies)
+        )
+    }
+
+    private fun findComment(id: Int, comments: List<CommentItem>): CommentItem? {
+        comments.forEach { comment ->
+            if (comment.id == id) return comment
+            findComment(id, comment.replies)?.let { return it }
+        }
+        return null
+    }
 
     private val _uiState = MutableStateFlow(PostDetailUiState())
     val uiState: StateFlow<PostDetailUiState> = _uiState.asStateFlow()
@@ -115,18 +135,21 @@ class PostDetailViewModel(
         val repo = repository ?: return
 
         val state = _uiState.value
-        if (state.isLoadingComments) return
+        if (state.isLoadingComments) {
+            if (reset) pendingCommentsRefresh = true
+            return
+        }
         if (!reset && !state.hasMoreComments) return
 
         val nextPage = if (reset) 1 else state.commentPage + 1
+        _uiState.update { it.copy(isLoadingComments = true) }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingComments = true) }
 
             repo.getCommentList(postId, size = commentPageSize, page = nextPage)
                 .onSuccess { data ->
-                    val currentComments = if (reset) emptyList() else state.comments
-                    val merged = currentComments + data.comments
+                    val currentComments = if (reset) emptyList() else _uiState.value.comments
+                    val merged = reconcileLikes((currentComments + data.comments).distinctBy { it.id })
 
                     _uiState.update {
                         it.copy(
@@ -140,17 +163,98 @@ class PostDetailViewModel(
                         )
                     }
                 }
-                .onFailure { _ ->
+                .onFailure { error ->
                     _uiState.update {
-                        it.copy(
-                            isLoadingComments = false
-                        )
+                        it.copy(isLoadingComments = false, commentError = error.message ?: "加载评论失败")
                     }
                 }
+            if (pendingCommentsRefresh) {
+                pendingCommentsRefresh = false
+                loadComments(reset = true)
+            }
         }
     }
 
     fun loadMoreComments() = loadComments(reset = false)
+
+    fun loadReplies(commentId: Int, refresh: Boolean = false) {
+        val repo = repository ?: return
+        val current = _uiState.value.replyStates[commentId] ?: CommentRepliesState()
+        if (current.isLoading) {
+            if (refresh) pendingReplyRefreshes.add(commentId)
+            return
+        }
+        if (!refresh && current.retryPage == null && current.page > 0 && !current.hasMore) return
+        val page = if (refresh) 1 else current.retryPage ?: (current.page + 1)
+        _uiState.update {
+            it.copy(replyStates = it.replyStates + (commentId to current.copy(isLoading = true, error = null)))
+        }
+        viewModelScope.launch {
+            repo.getCommentReplyList(commentId, size = commentPageSize, page = page)
+                .onSuccess { data ->
+                    _uiState.update { state ->
+                        val latest = state.replyStates[commentId] ?: current
+                        val previous = if (page == 1) emptyList() else latest.replies
+                        val merged = reconcileLikes((previous + data.comments).distinctBy { it.id })
+                        state.copy(replyStates = state.replyStates + (commentId to latest.copy(
+                            replies = merged,
+                            page = page,
+                            total = data.total,
+                            hasMore = data.comments.isNotEmpty() && merged.size < data.total &&
+                                (page == 1 || merged.size > previous.size),
+                            isLoading = false,
+                            retryPage = null,
+                            error = null
+                        )))
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update { state ->
+                        val latest = state.replyStates[commentId] ?: current
+                        state.copy(replyStates = state.replyStates + (commentId to latest.copy(
+                            isLoading = false,
+                            retryPage = page,
+                            error = error.message ?: "加载回复失败"
+                        )))
+                    }
+                }
+            if (pendingReplyRefreshes.remove(commentId)) loadReplies(commentId, refresh = true)
+        }
+    }
+
+    fun toggleCommentLike(commentId: Int) {
+        val repo = repository ?: return
+        val state = _uiState.value
+        if (commentId in state.likingCommentIds) return
+        val comment = state.replyStates.values.firstNotNullOfOrNull { findComment(commentId, it.replies) }
+            ?: findComment(commentId, state.comments)
+            ?: return
+        _uiState.update { it.copy(likingCommentIds = it.likingCommentIds + commentId) }
+        viewModelScope.launch {
+            repo.toggleCommentLike(commentId)
+                .onSuccess {
+                    val liked = comment.isLiked != "1"
+                    commentLikes[commentId] = (if (liked) "1" else "0") to
+                        (comment.likeNum + if (liked) 1 else -1).coerceAtLeast(0)
+                    _uiState.update { latest ->
+                        latest.copy(
+                            comments = reconcileLikes(latest.comments),
+                            replyStates = latest.replyStates.mapValues { (_, replies) ->
+                                replies.copy(replies = reconcileLikes(replies.replies))
+                            }
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(commentError = error.message ?: "点赞失败") }
+                }
+            _uiState.update { it.copy(likingCommentIds = it.likingCommentIds - commentId) }
+        }
+    }
+
+    fun clearCommentError() {
+        _uiState.update { it.copy(commentError = null) }
+    }
 
     fun toggleLike() {
         val repo = repository ?: return
@@ -194,7 +298,8 @@ class PostDetailViewModel(
         val repo = repository ?: return
         val post = _uiState.value.post ?: return
         val trimmed = content.trim()
-        if (trimmed.isEmpty()) return
+        if (trimmed.isEmpty() || _uiState.value.isSendingComment) return
+        _uiState.update { it.copy(isSendingComment = true) }
 
         viewModelScope.launch {
             repo.createComment(postId = post.id, commentId = commentId, content = trimmed)
@@ -202,13 +307,22 @@ class PostDetailViewModel(
                     _uiState.update { state ->
                         state.copy(
                             post = state.post?.copy(commentNum = state.post.commentNum + 1),
-                            commentTotal = state.commentTotal + 1
+                            comments = state.comments.map { comment ->
+                                if (comment.id == commentId) comment.copy(repliesNum = comment.repliesNum + 1) else comment
+                            },
+                            commentTotal = if (commentId == 0) state.commentTotal + 1 else state.commentTotal,
+                            isSendingComment = false
                         )
                     }
-                    loadComments(reset = true)
+                    if (commentId > 0) {
+                        loadReplies(commentId, refresh = true)
+                    } else {
+                        loadComments(reset = true)
+                    }
                     onResult(true)
                 }
                 .onFailure {
+                    _uiState.update { it.copy(isSendingComment = false) }
                     onResult(false)
                 }
         }
@@ -225,10 +339,24 @@ class PostDetailViewModel(
     }
 }
 
+data class CommentRepliesState(
+    val replies: List<CommentItem> = emptyList(),
+    val page: Int = 0,
+    val total: Int = 0,
+    val hasMore: Boolean = true,
+    val retryPage: Int? = null,
+    val isLoading: Boolean = false,
+    val error: String? = null
+)
+
 data class PostDetailUiState(
     val post: PostDetail? = null,
     val ba: BaDetail? = null,
     val comments: List<CommentItem> = emptyList(),
+    val replyStates: Map<Int, CommentRepliesState> = emptyMap(),
+    val likingCommentIds: Set<Int> = emptySet(),
+    val isSendingComment: Boolean = false,
+    val commentError: String? = null,
     val commentTotal: Int = 0,
     val commentPage: Int = 0,
     val hasMoreComments: Boolean = true,
