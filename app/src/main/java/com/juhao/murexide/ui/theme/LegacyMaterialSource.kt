@@ -26,6 +26,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -54,6 +56,8 @@ private data class LegacyCapture(
     val slot: LegacyCaptureSlot,
     val state: LegacyBlurState,
     val generation: Long,
+    val sourcePosition: Offset,
+    val sourceSize: IntSize,
     val position: Offset,
     val size: IntSize,
     val sampleSize: IntSize,
@@ -67,10 +71,10 @@ internal class LegacyMaterialSourceNode(
 ) : Modifier.Node(), DrawModifierNode, GlobalPositionAwareModifierNode {
     private var position = Offset.Zero
     private var sourceSize = IntSize.Zero
-    private val slots = Array(3) { LegacyCaptureSlot() }
+    private var slot = LegacyCaptureSlot()
     private val clip = Path()
     private var requests: Channel<LegacyCapture>? = null
-    private var syncProcessor: LegacyBlurProcessor? = null
+    private var capturePending = false
     private var failures = 0
     private var generation = 0L
     private var tailScheduled = false
@@ -94,12 +98,11 @@ internal class LegacyMaterialSourceNode(
         if (registry === newRegistry && state === newState) return
         if (state.requestCapture === wake) state.requestCapture = null
         state.frame.value = null
-        state.syncRequested = false
+        capturePending = false
         pictureReads.clear(this)
         generation++
         registry = newRegistry
         state = newState
-        state.syncRequested = false
         failures = 0
         if (isAttached) state.requestCapture = wake
         invalidateDraw()
@@ -108,6 +111,8 @@ internal class LegacyMaterialSourceNode(
     override fun onAttach() {
         pictureReads.start()
         failures = 0
+        capturePending = false
+        slot = LegacyCaptureSlot()
         state.requestCapture = wake
         generation++
         val channel = Channel<LegacyCapture>(Channel.CONFLATED, onUndeliveredElement = { it.slot.busy = false })
@@ -123,7 +128,7 @@ internal class LegacyMaterialSourceNode(
                         }
                         if (isAttached && capture.state === state && capture.generation == generation &&
                             state.regions.isNotEmpty() &&
-                            capture.position == position && capture.size == sourceSize &&
+                            capture.sourcePosition == position && capture.sourceSize == sourceSize &&
                             capture.regions == state.regions.values.toList()
                         ) {
                             val previous = state.frame.value
@@ -131,7 +136,6 @@ internal class LegacyMaterialSourceNode(
                                 previous.size != capture.size
                             ) {
                                 state.frame.value = LegacyBlurFrame(image, capture.position, capture.size)
-                                invalidateDraw()
                             }
                         }
                         if (capture.state === state && capture.generation == generation) failures = 0
@@ -144,6 +148,7 @@ internal class LegacyMaterialSourceNode(
                         }
                     } finally {
                         capture.slot.busy = false
+                        if (isAttached && requests === channel && capturePending) scheduleTail()
                     }
                 }
             } finally {
@@ -162,9 +167,7 @@ internal class LegacyMaterialSourceNode(
         generation++
         requests?.cancel()
         requests = null
-        syncProcessor?.close()
-        syncProcessor = null
-        state.syncRequested = false
+        capturePending = false
         state.frame.value = null
     }
 
@@ -195,35 +198,49 @@ internal class LegacyMaterialSourceNode(
             drawContent()
             return
         }
-        val slot = slots.firstOrNull { !it.busy }
-        if (slot == null) {
+        val slot = slot
+        if (slot.busy) {
+            capturePending = true
+            drawContent()
+            return
+        }
+        capturePending = false
+        val radius = 32.dp.toPx()
+        val regions = state.regions.values.toList()
+        val padding = radius * 3
+        val left = floor(regions.minOf { it.left } - position.x - padding).toInt().coerceIn(0, width)
+        val top = floor(regions.minOf { it.top } - position.y - padding).toInt().coerceIn(0, height)
+        val right = ceil(regions.maxOf { it.right } - position.x + padding).toInt().coerceIn(0, width)
+        val bottom = ceil(regions.maxOf { it.bottom } - position.y + padding).toInt().coerceIn(0, height)
+        val captureWidth = right - left
+        val captureHeight = bottom - top
+        if (captureWidth <= 0 || captureHeight <= 0) {
             drawContent()
             return
         }
         val hardwareFirst = Build.VERSION.SDK_INT < Build.VERSION_CODES.P
         if (hardwareFirst) drawContent()
         slot.busy = true
-        val radius = 32.dp.toPx()
-        val sampleScale = min(1f / 8f, 256f / max(width, height))
+        val sampleScale = min(1f / 8f, 256f / max(captureWidth, captureHeight))
         val sampleSize = IntSize(
-            (width * sampleScale).roundToInt().coerceAtLeast(1),
-            (height * sampleScale).roundToInt().coerceAtLeast(1)
+            (captureWidth * sampleScale).roundToInt().coerceAtLeast(1),
+            (captureHeight * sampleScale).roundToInt().coerceAtLeast(1)
         )
-        val regions = state.regions.values.toList()
         val capturedPosition = position
         val original = drawContext.canvas
         var recording = false
         try {
             val canvas = slot.picture.beginRecording(sampleSize.width, sampleSize.height)
             recording = true
-            canvas.scale(sampleSize.width.toFloat() / width, sampleSize.height.toFloat() / height)
+            canvas.scale(sampleSize.width.toFloat() / captureWidth, sampleSize.height.toFloat() / captureHeight)
+            canvas.translate(-left.toFloat(), -top.toFloat())
             clip.rewind()
             for (region in regions) {
                 clip.addRect(
-                    region.left - position.x - radius * 3,
-                    region.top - position.y - radius * 3,
-                    region.right - position.x + radius * 3,
-                    region.bottom - position.y + radius * 3,
+                    region.left - capturedPosition.x - padding,
+                    region.top - capturedPosition.y - padding,
+                    region.right - capturedPosition.x + padding,
+                    region.bottom - capturedPosition.y + padding,
                     Path.Direction.CW
                 )
             }
@@ -239,29 +256,12 @@ internal class LegacyMaterialSourceNode(
             registry.recording = false
             slot.picture.endRecording()
             recording = false
-            if (state.syncRequested) {
-                state.syncRequested = false
-                generation++
-                val processor = syncProcessor ?: LegacyBlurProcessor(view.context.applicationContext).also {
-                    syncProcessor = it
-                }
-                val image = processor.render(slot.picture, sampleSize, radius * sampleScale)
-                val previous = state.frame.value
-                if (previous == null || previous.image !== image || previous.position != capturedPosition ||
-                    previous.size != IntSize(width, height)
-                ) {
-                    state.frame.value = LegacyBlurFrame(image, capturedPosition, IntSize(width, height))
-                    scheduleTail()
-                }
-                failures = 0
-                slot.busy = false
-            } else {
-                val capture = LegacyCapture(
-                    slot, state, generation, capturedPosition, IntSize(width, height), sampleSize,
-                    radius * sampleScale, regions
-                )
-                if (requests?.trySend(capture)?.isSuccess != true) slot.busy = false
-            }
+            val capture = LegacyCapture(
+                slot, state, generation, capturedPosition, IntSize(width, height),
+                capturedPosition + Offset(left.toFloat(), top.toFloat()),
+                IntSize(captureWidth, captureHeight), sampleSize, radius * sampleScale, regions
+            )
+            if (requests?.trySend(capture)?.isSuccess != true) slot.busy = false
         } catch (_: Exception) {
             failures++
             slot.busy = false

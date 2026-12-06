@@ -42,7 +42,6 @@ internal class LegacyBlurState {
     val frame = mutableStateOf<LegacyBlurFrame?>(null)
     val regions = mutableMapOf<Any, Rect>()
     var requestCapture: (() -> Unit)? = null
-    var syncRequested = false
 }
 
 internal class LegacyBlurRegistry {
@@ -62,14 +61,12 @@ fun Modifier.materialSource(state: HazeState): Modifier {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 if (consumed != Offset.Zero || available != Offset.Zero) {
-                    legacyState.syncRequested = true
                     legacyState.requestCapture?.invoke()
                 }
                 return Offset.Zero
             }
 
             override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                legacyState.syncRequested = true
                 legacyState.requestCapture?.invoke()
                 return Velocity.Zero
             }
@@ -81,7 +78,6 @@ fun Modifier.materialSource(state: HazeState): Modifier {
             awaitPointerEventScope {
                 while (true) {
                     awaitPointerEvent(PointerEventPass.Initial)
-                    legacyState.syncRequested = true
                     legacyState.requestCapture?.invoke()
                 }
             }
@@ -104,6 +100,7 @@ fun Modifier.materialBlur(state: HazeState, style: HazeBlurStyle): Modifier {
         )
     }
 
+    val legacyTint = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
     val registry = LocalLegacyBlurRegistry.current
     val legacyState = remember(registry, state) { registry.stateFor(state) }
     val token = remember(legacyState) { Any() }
@@ -133,7 +130,7 @@ fun Modifier.materialBlur(state: HazeState, style: HazeBlurStyle): Modifier {
                         dstSize = frame.size
                     )
                 }
-                drawRect(if (frame != null) tint else fallback)
+                drawRect(legacyTint)
             }
             drawContent()
         }
