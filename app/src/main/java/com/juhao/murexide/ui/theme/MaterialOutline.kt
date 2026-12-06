@@ -19,13 +19,9 @@ fun Modifier.materialOutline(shape: Shape): Modifier = when (LocalMaterialOutlin
         color = MaterialTheme.colorScheme.surfaceBright,
         shape = shape
     )
-    MaterialOutline.LIQUID -> if (LocalAdvancedMaterialsEnabled.current) {
-        liquidGlassOutline(
-            shape = shape,
-            lightSurface = MaterialTheme.colorScheme.surfaceContainer.luminance() > 0.5f
-        )
-    } else {
-        this
-    }
+    MaterialOutline.LIQUID -> liquidGlassOutline(
+        shape = shape,
+        lightSurface = MaterialTheme.colorScheme.surfaceContainer.luminance() > 0.5f
+    )
     MaterialOutline.NONE -> this
 }
