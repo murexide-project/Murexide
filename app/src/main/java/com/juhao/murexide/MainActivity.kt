@@ -154,57 +154,26 @@ private fun HomeNavigationIcon(
 }
 
 @Composable
-private fun HomeNavigationLabel(
+private fun HomeNavigationText(
     item: NavItem,
-    selected: Boolean,
     compact: Boolean = false,
 ) {
     val liquidGlassEnabled = LocalLiquidGlassEnabled.current
     val inheritedGlassContentColor = LocalContentColor.current
 
-    val visible = compact || selected
-
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(
-            animationSpec = tween(
-                durationMillis = 280,
-                easing = LinearOutSlowInEasing
-            )
-        ) + expandVertically(
-            animationSpec = tween(
-                durationMillis = 280,
-                easing = LinearOutSlowInEasing
-            ),
-            expandFrom = Alignment.Top
-        ),
-        exit = fadeOut(
-            animationSpec = tween(
-                durationMillis = 180,
-                easing = FastOutLinearInEasing
-            )
-        ) + shrinkVertically(
-            animationSpec = tween(
-                durationMillis = 180,
-                easing = FastOutLinearInEasing
-            ),
-            shrinkTowards = Alignment.Top
-        )
-    ) {
-        Text(
-            text = item.title,
-            style = if (compact) {
-                MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp)
-            } else {
-                LocalTextStyle.current
-            },
-            color = if (liquidGlassEnabled) {
-                inheritedGlassContentColor
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            }
-        )
-    }
+    Text(
+        text = item.title,
+        style = if (compact) {
+            MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp)
+        } else {
+            LocalTextStyle.current
+        },
+        color = if (liquidGlassEnabled) {
+            inheritedGlassContentColor
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
+    )
 }
 
 @Composable
@@ -514,7 +483,7 @@ private fun TelegramFloatingNavigationBar(
                                     unreadCount = unreadCount
                                 )
                                 Spacer(modifier = Modifier.height(1.dp))
-                                HomeNavigationLabel(item, selected, compact = true)
+                                HomeNavigationText(item, compact = true)
                             }
                             if (item.route == "mine") {
                                 AccountQuickSwitchMenu(
@@ -685,7 +654,7 @@ fun MainScreen(account: UserAccount) {
                                 }
                             }
                         },
-                        label = { HomeNavigationLabel(item, selected) },
+                        label = { HomeNavigationText(item) },
                         selected = selected,
                         onClick = { navigateTo(item.route) }
                     )
@@ -734,7 +703,7 @@ fun MainScreen(account: UserAccount) {
                                             selected = selected,
                                             unreadCount = unreadCount
                                         )
-                                        HomeNavigationLabel(item, selected, compact = true)
+                                        HomeNavigationText(item, compact = true)
                                     }
                                     if (!overlayPass) {
                                         AccountQuickSwitchMenu(
@@ -751,7 +720,7 @@ fun MainScreen(account: UserAccount) {
                                     selected = selected,
                                     unreadCount = unreadCount
                                 )
-                                HomeNavigationLabel(item, selected, compact = true)
+                                HomeNavigationText(item, compact = true)
                             }
                         }
                     } else {

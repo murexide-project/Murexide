@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.juhao.murexide.ui.components.AppLoadingIndicator
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -45,7 +46,7 @@ internal fun RegionWheelPicker(
                 .height(260.dp),
             contentAlignment = Alignment.Center
         ) {
-            CircularProgressIndicator()
+            AppLoadingIndicator()
         }
         return
     }

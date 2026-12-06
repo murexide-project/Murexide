@@ -159,7 +159,7 @@ private fun TagListPage(
             state.isLoading && state.tags.isEmpty() -> Box(
                 Modifier.fillMaxSize().padding(padding),
                 Alignment.Center
-            ) { CircularProgressIndicator() }
+            ) { AppLoadingIndicator() }
 
             state.tags.isEmpty() && state.error != null -> EmptyPlaceholder(
                 modifier = Modifier.padding(padding),
@@ -197,7 +197,7 @@ private fun TagListPage(
                     item(key = "tags-load-more") {
                         Box(Modifier.fillMaxWidth().height(52.dp), Alignment.Center) {
                             if (state.isLoadingMore) {
-                                CircularProgressIndicator(
+                                AppLoadingIndicator(
                                     Modifier.size(22.dp),
                                     strokeWidth = 2.dp
                                 )
@@ -360,7 +360,7 @@ private fun TagMemberPage(
             state.isLoadingMembers && state.members.isEmpty() -> Box(
                 Modifier.fillMaxSize().padding(padding),
                 Alignment.Center
-            ) { CircularProgressIndicator() }
+            ) { AppLoadingIndicator() }
 
             state.members.isEmpty() -> EmptyPlaceholder(
                 modifier = Modifier.padding(padding),
@@ -389,7 +389,7 @@ private fun TagMemberPage(
                     item(key = "members-load-more") {
                         Box(Modifier.fillMaxWidth().height(52.dp), Alignment.Center) {
                             if (state.isLoadingMoreMembers) {
-                                CircularProgressIndicator(
+                                AppLoadingIndicator(
                                     Modifier.size(22.dp),
                                     strokeWidth = 2.dp
                                 )
@@ -414,7 +414,7 @@ private fun TagMemberRow(
         leadingContent = { Avatar(url = member.avatarUrl, size = 44.dp) },
         trailingContent = {
             if (pending) {
-                CircularProgressIndicator(
+                AppLoadingIndicator(
                     Modifier.size(20.dp),
                     strokeWidth = 2.dp
                 )
@@ -527,7 +527,7 @@ private fun TagEditorDialog(
                 onClick = viewModel::saveDraft
             ) {
                 if (state.isSubmitting) {
-                    CircularProgressIndicator(
+                    AppLoadingIndicator(
                         modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp
                     )

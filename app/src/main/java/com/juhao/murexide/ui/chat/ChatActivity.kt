@@ -29,6 +29,7 @@ import com.juhao.murexide.datastore.SettingsStorage
 import com.juhao.murexide.datastore.UserAccount
 import com.juhao.murexide.data.local.LocalCache
 import com.juhao.murexide.repository.ConversationRepository
+import com.juhao.murexide.ui.components.AppLoadingIndicator
 import com.juhao.murexide.ui.theme.MurexideTheme
 import kotlinx.coroutines.launch
 
@@ -63,7 +64,7 @@ class ChatActivity : ComponentActivity() {
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                ContainedLoadingIndicator()
+                                AppLoadingIndicator()
                                 Spacer(Modifier.height(6.dp))
                                 Text("马上就好...")
                             }

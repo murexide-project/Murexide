@@ -153,7 +153,7 @@ fun StickerPackManagerScreen(
                         Modifier.fillMaxSize().padding(innerPadding),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator()
+                        AppLoadingIndicator()
                     }
                 }
 

@@ -864,7 +864,7 @@ fun ConversationItem(
 fun LoadingScreen(modifier: Modifier = Modifier) = Box(
     modifier = modifier.fillMaxSize(),
     contentAlignment = Alignment.Center
-) { ContainedLoadingIndicator() }
+) { AppLoadingIndicator() }
 
 @Composable
 private fun SearchRow(result: HomeSearchResult, onClick: (HomeSearchResult) -> Unit) {

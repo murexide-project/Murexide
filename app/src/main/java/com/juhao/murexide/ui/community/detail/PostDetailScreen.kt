@@ -395,7 +395,7 @@ fun PostDetailScreen(
                             .padding(innerPadding),
                         contentAlignment = Alignment.Center
                     ) {
-                        ContainedLoadingIndicator()
+                        AppLoadingIndicator()
                     }
                 }
 
@@ -460,7 +460,7 @@ fun PostDetailScreen(
                                         .padding(16.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    ContainedLoadingIndicator(
+                                    AppLoadingIndicator(
                                         modifier = Modifier.size(28.dp)
                                     )
                                 }
@@ -896,7 +896,7 @@ private fun CommentThread(
         }
         if (replyState?.isLoading == true) {
             Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                AppLoadingIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
             }
         } else if (replyState?.error != null || hasMore) {
             TextButton(onClick = onLoadReplies, modifier = Modifier.padding(start = 48.dp)) {
@@ -1083,7 +1083,7 @@ private fun PostShareSheet(
                         .fillMaxWidth()
                         .weight(1f, fill = false),
                     contentAlignment = Alignment.Center
-                ) { CircularProgressIndicator() }
+                ) { AppLoadingIndicator() }
 
                 filtered.isEmpty() -> Box(
                     Modifier
@@ -1169,7 +1169,7 @@ private fun PostShareSheet(
                     modifier = Modifier.weight(1f)
                 ) {
                     if (isSharing) {
-                        CircularProgressIndicator(
+                        AppLoadingIndicator(
                             Modifier.size(18.dp),
                             strokeWidth = 2.dp,
                             color = MaterialTheme.colorScheme.onPrimary

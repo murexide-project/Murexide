@@ -21,6 +21,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.juhao.murexide.R
+import com.juhao.murexide.ui.components.AppLoadingIndicator
 import com.juhao.murexide.ui.settings.switchAccount.SwitchAccountActivity
 
 private enum class LoginMode { PHONE, EMAIL }
@@ -194,7 +195,7 @@ private fun PhoneLoginContent(
             shape = RoundedCornerShape(12.dp)
         ) {
             if (phoneState.isCaptchaLoading || phoneState.isSendingSms) {
-                CircularProgressIndicator(
+                AppLoadingIndicator(
                     modifier = Modifier.size(18.dp),
                     strokeWidth = 2.dp
                 )
@@ -226,7 +227,7 @@ private fun PhoneLoginContent(
         shape = RoundedCornerShape(12.dp)
     ) {
         if (phoneState.isLoggingIn) {
-            CircularProgressIndicator(
+            AppLoadingIndicator(
                 modifier = Modifier.size(24.dp),
                 color = MaterialTheme.colorScheme.onPrimary,
                 strokeWidth = 2.dp
@@ -311,7 +312,7 @@ private fun EmailLoginContent(
         shape = RoundedCornerShape(12.dp)
     ) {
         if (uiState is LoginUiState.Loading) {
-            CircularProgressIndicator(
+            AppLoadingIndicator(
                 modifier = Modifier.size(24.dp),
                 color = MaterialTheme.colorScheme.onPrimary,
                 strokeWidth = 2.dp
@@ -380,7 +381,7 @@ private fun CaptchaDialog(
                 enabled = captchaCode.isNotBlank() && !isSending
             ) {
                 if (isSending) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    AppLoadingIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                 } else {
                     Text("确定")
                 }

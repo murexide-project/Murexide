@@ -1,5 +1,6 @@
 package com.juhao.murexide.ui.conversationdetail
 
+import com.juhao.murexide.ui.components.AppLoadingIndicator
 import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AutoMirroredIcon
 
@@ -74,7 +75,7 @@ fun BotSettingsScreen(
                 scrollBehavior = scrollBehavior,
                 actions = {
                     if (uiState.isSaving) {
-                        CircularProgressIndicator(
+                        AppLoadingIndicator(
                             modifier = Modifier
                                 .size(24.dp)
                                 .padding(end = 4.dp),
@@ -98,7 +99,7 @@ fun BotSettingsScreen(
                     .fillMaxSize()
                     .padding(padding),
                 contentAlignment = Alignment.Center
-            ) { CircularProgressIndicator() }
+            ) { AppLoadingIndicator() }
             return@Scaffold
         }
 
@@ -144,7 +145,7 @@ fun BotSettingsScreen(
                         }
                     )
                     if (uiState.isUploadingAvatar) {
-                        CircularProgressIndicator(
+                        AppLoadingIndicator(
                             progress = { uiState.uploadProgress.coerceIn(0f, 1f) },
                             modifier = Modifier.size(88.dp),
                             strokeWidth = 3.dp

@@ -7,7 +7,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
@@ -25,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.juhao.murexide.data.BotItem
 import com.juhao.murexide.data.InstructionItem
+import com.juhao.murexide.ui.components.AppLoadingIndicator
 import kotlinx.coroutines.launch
 
 @Composable
@@ -40,7 +40,7 @@ fun InstructionPanel(
     ) {
         if (isLoading && bots.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                AppLoadingIndicator(modifier = Modifier.size(24.dp))
             }
             return@Column
         }

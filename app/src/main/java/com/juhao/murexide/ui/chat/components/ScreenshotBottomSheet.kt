@@ -40,6 +40,8 @@ import coil.Coil
 import coil.compose.LocalImageLoader
 import androidx.compose.ui.viewinterop.AndroidView
 import com.juhao.murexide.data.MessageItem
+import com.juhao.murexide.data.MessageDisplayItem
+import com.juhao.murexide.ui.chat.computeDisplayItems
 import com.juhao.murexide.ui.components.Avatar
 import com.juhao.murexide.ui.theme.MurexideTheme
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +69,9 @@ private enum class ScreenshotAction {
 @Composable
 fun ScreenshotBottomSheet(
     messages: List<MessageItem>,
+    chatType: Int,
+    ownerId: String?,
+    adminIds: Set<String>,
     chatName: String,
     chatId: String,
     chatAvatar: String,
@@ -78,6 +83,11 @@ fun ScreenshotBottomSheet(
     var screenshotView by remember { mutableStateOf<View?>(null) }
     var pendingLegacyAction by remember { mutableStateOf<ScreenshotAction?>(null) }
     val settingsStorage = remember { SettingsStorage(context) }
+    val displayItems by rememberUpdatedState(
+        remember(messages, chatType, ownerId, adminIds) {
+            computeDisplayItems(messages.asReversed(), chatType, ownerId, adminIds).asReversed()
+        }
+    )
 
     val hideSenderInfo by settingsStorage.screenshotHideSenderInfoFlow.collectAsState(initial = false)
     val hideMyInfo by settingsStorage.screenshotHideMyInfoFlow.collectAsState(initial = false)
@@ -188,7 +198,7 @@ fun ScreenshotBottomSheet(
                             ) {
                                 MurexideTheme {
                                     ScreenshotContent(
-                                        messages = messages,
+                                        displayItems = displayItems,
                                         chatName = chatName,
                                         chatId = chatId,
                                         chatAvatar = chatAvatar,
@@ -242,7 +252,7 @@ fun ScreenshotBottomSheet(
 
 @Composable
 private fun ScreenshotContent(
-    messages: List<MessageItem>,
+    displayItems: List<MessageDisplayItem>,
     chatName: String,
     chatId: String,
     chatAvatar: String,
@@ -251,6 +261,9 @@ private fun ScreenshotContent(
     hideSessionInfo: Boolean = false,
     hideImages: Boolean = false
 ) {
+    val context = LocalContext.current
+    val settingsStorage = remember(context) { SettingsStorage(context) }
+    val bubbleAvatarTheme by settingsStorage.bubbleAvatarThemeFlow.collectAsState(initial = true)
     val anonymousCache = remember { mutableMapOf<String, String>() }
     var counter by remember { mutableIntStateOf(0) }
     
@@ -309,23 +322,14 @@ private fun ScreenshotContent(
                     .background(MaterialTheme.colorScheme.surface),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                messages.forEachIndexed { index, message ->
-                    val olderMessage = messages.getOrNull(index - 1)
-                    val newerMessage = messages.getOrNull(index + 1)
-
-                    val isFirstFromSender = newerMessage == null ||
-                            newerMessage.contentType == MessageItem.CONTENT_TYPE_TIP ||
-                            newerMessage.senderId != message.senderId
-
-                    val isLastFromSender = olderMessage == null ||
-                            olderMessage.contentType == MessageItem.CONTENT_TYPE_TIP ||
-                            olderMessage.senderId != message.senderId
-
+                displayItems.forEach { item ->
                     MessageBubble(
-                        message = message,
-                        isLastFromSender = isLastFromSender,
-                        isFirstFromSender = isFirstFromSender,
-                        drawAvatar = isFirstFromSender,
+                        message = item.message,
+                        avatarThemeEnabled = bubbleAvatarTheme,
+                        roleLabel = item.roleLabel,
+                        isLastFromSender = item.isLastFromSender,
+                        isFirstFromSender = item.isFirstFromSender,
+                        drawAvatar = item.isFirstFromSender,
                         hideSenderInfo = hideSenderInfo,
                         hideMyInfo = hideMyInfo,
                         hideImages = hideImages,

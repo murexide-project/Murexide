@@ -16,11 +16,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.juhao.murexide.datastore.MaterialOutline
 import com.juhao.murexide.datastore.AdvancedMaterialMode
 import com.juhao.murexide.datastore.SettingsStorage
+import com.juhao.murexide.datastore.LoadingIndicatorStyle
+import com.juhao.murexide.ui.components.LocalLoadingIndicatorStyle
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -121,6 +124,9 @@ fun MurexideTheme(
 
     val themeMode by UiState.themeMode
     val themeColor by UiState.themeColor
+    val loadingIndicatorStyle by settingsStorage.loadingIndicatorStyleFlow.collectAsState(
+        initial = LoadingIndicatorStyle.CONTAINED
+    )
     val advancedMaterialsEnabled by settingsStorage.advancedMaterialsEnabledFlow.collectAsState(
         initial = SettingsStorage.advancedMaterialsEnabledByDefault
     )
@@ -171,8 +177,10 @@ fun MurexideTheme(
     if (!view.isInEditMode) {
         val window = (view.context as Activity).window
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
-        WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = !darkTheme
+        val insetsController = WindowCompat.getInsetsController(window, view)
+        insetsController.isAppearanceLightStatusBars = !darkTheme
+        insetsController.isAppearanceLightNavigationBars = !darkTheme
+        window.navigationBarColor = Color.Transparent.toArgb()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
@@ -184,6 +192,7 @@ fun MurexideTheme(
         content = {
             val backdrop = if (liquidGlassEnabled && windowBackdrop) rememberLayerBackdrop() else null
             CompositionLocalProvider(
+                LocalLoadingIndicatorStyle provides loadingIndicatorStyle,
                 LocalAdvancedMaterialsEnabled provides advancedMaterialsEnabled,
                 LocalMaterialOutline provides materialOutline,
                 LocalLegacyBlurRegistry provides legacyBlurRegistry,

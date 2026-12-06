@@ -98,6 +98,7 @@ fun LiquidBottomTabs(
         glassColor = containerColor,
         backgroundColor = MaterialTheme.colorScheme.background,
     )
+    val accentColor = MaterialTheme.colorScheme.primary
     val tabsBackdrop = rememberLayerBackdrop()
 
     BoxWithConstraints(modifier, contentAlignment = Alignment.CenterStart) {
@@ -220,7 +221,7 @@ fun LiquidBottomTabs(
                     onClick = {},
                     interactive = false,
                 ) {
-                    content(index, currentIndex == index, false)
+                    content(index, false, false)
                 }
             }
         }
@@ -255,7 +256,7 @@ fun LiquidBottomTabs(
                 repeat(tabsCount) { index ->
                     LiquidBottomTab(
                         selected = currentIndex == index,
-                        contentColor = navigationContentColor,
+                        contentColor = accentColor,
                         onClick = {},
                         interactive = false,
                     ) {

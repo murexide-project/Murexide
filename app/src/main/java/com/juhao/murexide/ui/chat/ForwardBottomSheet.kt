@@ -1,5 +1,6 @@
 package com.juhao.murexide.ui.chat
 
+import com.juhao.murexide.ui.components.AppLoadingIndicator
 import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AutoMirroredIcon
 
@@ -29,7 +30,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -144,7 +144,7 @@ fun ForwardBottomSheet(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator()
+                            AppLoadingIndicator()
                         }
                     }
                     state.filteredTargets.isEmpty() -> {
@@ -217,7 +217,7 @@ fun ForwardBottomSheet(
                     }
                 ) {
                     if (state.isSending) {
-                        CircularProgressIndicator(
+                        AppLoadingIndicator(
                             modifier = Modifier.size(24.dp),
                             color = if (fabIsActive) {
                                 MaterialTheme.colorScheme.onPrimary

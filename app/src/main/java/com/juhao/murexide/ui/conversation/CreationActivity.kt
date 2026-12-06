@@ -117,7 +117,7 @@ fun CreationScreen(
                 modifier = Modifier.size(56.dp),
                 content = {
                     if (state.isCreating) {
-                        CircularProgressIndicator(
+                        AppLoadingIndicator(
                             modifier = Modifier.size(24.dp),
                             strokeWidth = 2.dp,
                             color = MaterialTheme.colorScheme.onPrimary

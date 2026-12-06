@@ -169,7 +169,7 @@ fun CreatePostScreen(
                                 enabled = !uploading
                             ) {
                                 if (uploading) {
-                                    CircularProgressIndicator(
+                                    AppLoadingIndicator(
                                         modifier = Modifier.size(18.dp),
                                         strokeWidth = 2.dp
                                     )
@@ -187,7 +187,7 @@ fun CreatePostScreen(
                         elevation = FloatingActionButtonDefaults.bottomAppBarFabElevation()
                     ) {
                         if (uiState.isPublishing) {
-                            CircularProgressIndicator(
+                            AppLoadingIndicator(
                                 modifier = Modifier.size(20.dp),
                                 strokeWidth = 2.dp
                             )

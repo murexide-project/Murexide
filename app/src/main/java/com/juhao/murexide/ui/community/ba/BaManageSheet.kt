@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.juhao.murexide.datastore.AccountStorage
+import com.juhao.murexide.ui.components.AppLoadingIndicator
 import com.juhao.murexide.ui.components.Avatar
 import com.juhao.murexide.ui.icons.AppIcons
 
@@ -196,7 +197,7 @@ fun BaManageSheet(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             if (uiState.isSavingEdit) {
-                                CircularProgressIndicator(
+                                AppLoadingIndicator(
                                     modifier = Modifier.size(18.dp),
                                     strokeWidth = 2.dp,
                                     color = MaterialTheme.colorScheme.onPrimary
@@ -271,7 +272,7 @@ fun BaManageSheet(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             if (uiState.isSavingSettings) {
-                                CircularProgressIndicator(
+                                AppLoadingIndicator(
                                     modifier = Modifier.size(18.dp),
                                     strokeWidth = 2.dp,
                                     color = MaterialTheme.colorScheme.onPrimary
@@ -315,7 +316,7 @@ fun BaManageSheet(
                                     .padding(vertical = 24.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                CircularProgressIndicator(Modifier.size(26.dp))
+                                AppLoadingIndicator(Modifier.size(26.dp))
                             }
                         }
 
@@ -367,7 +368,7 @@ fun BaManageSheet(
                                     modifier = Modifier.align(Alignment.CenterHorizontally)
                                 ) {
                                     if (uiState.isLoadingFollowers) {
-                                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                        AppLoadingIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                                     } else {
                                         Text("加载更多")
                                     }
@@ -397,7 +398,7 @@ fun BaManageSheet(
                             .height(48.dp)
                     ) {
                         if (uiState.isDeleting) {
-                            CircularProgressIndicator(
+                            AppLoadingIndicator(
                                 modifier = Modifier.size(18.dp),
                                 strokeWidth = 2.dp,
                                 color = MaterialTheme.colorScheme.error

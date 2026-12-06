@@ -327,6 +327,7 @@ class MyApplication : Application(), ImageLoaderFactory {
 
     override fun newImageLoader(): ImageLoader {
         return ImageLoader.Builder(this)
+            .allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
             .okHttpClient {
                 NetworkClient.okHttpClient.newBuilder()
                     .addInterceptor { chain ->

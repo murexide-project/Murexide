@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import com.juhao.murexide.datastore.AccountStorage
 import com.juhao.murexide.proto.user.DeviceInfo
 import com.juhao.murexide.repository.AuthRepository
+import com.juhao.murexide.ui.components.AppLoadingIndicator
 import com.juhao.murexide.utils.DeviceIdProvider
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -61,7 +62,7 @@ internal fun OnlineDevicesDialog(onDismiss: () -> Unit) {
                 if (loading) {
                     item {
                         Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                            AppLoadingIndicator(modifier = Modifier.size(24.dp))
                         }
                     }
                 }

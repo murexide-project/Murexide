@@ -23,6 +23,10 @@ enum class MaterialOutline {
     STROKE, LIQUID, NONE
 }
 
+enum class LoadingIndicatorStyle {
+    CONTAINED, CIRCULAR, WAVY
+}
+
 internal data class StartupSettings(
     val appLockEnabled: Boolean,
     val lockOnBackground: Boolean,
@@ -40,6 +44,7 @@ class SettingsStorage(private val context: Context) {
     companion object {
         private val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
         private val THEME_COLOR_KEY = stringPreferencesKey("theme_color")
+        private val LOADING_INDICATOR_STYLE_KEY = stringPreferencesKey("loading_indicator_style")
         private val NOTIFICATION_ENABLED_KEY = booleanPreferencesKey("notification_enabled")
         private val SQUARE_AVATAR_KEY = booleanPreferencesKey("square_avatar")
         private val BIG_SCREEN_KEY = booleanPreferencesKey("big_screen")
@@ -50,6 +55,7 @@ class SettingsStorage(private val context: Context) {
         private val MSG_SHOW_TAGS_KEY = booleanPreferencesKey("msg_show_tags")
         private val BUBBLE_CORNER_RADIUS_KEY = floatPreferencesKey("bubble_corner_radius")
         private val BUBBLE_OPACITY_KEY = floatPreferencesKey("bubble_opacity")
+        private val BUBBLE_AVATAR_THEME_KEY = booleanPreferencesKey("bubble_avatar_theme")
         private val SHOW_BACKGROUND_KEY = booleanPreferencesKey("show_background")
         private val BACKGROUND_OPACITY_KEY = floatPreferencesKey("background_opacity")
         private val SHOW_MY_BUBBLE_AVATAR_KEY = booleanPreferencesKey("show_my_bubble_avatar")
@@ -104,6 +110,15 @@ class SettingsStorage(private val context: Context) {
     suspend fun getThemeColor() = getPreference(THEME_COLOR_KEY, "DYNAMIC")
     suspend fun setThemeColor(mode: String) = setPreference(THEME_COLOR_KEY, mode)
 
+    val loadingIndicatorStyleFlow: Flow<LoadingIndicatorStyle> = dataStore.data.map { preferences ->
+        LoadingIndicatorStyle.entries.firstOrNull {
+            it.name == preferences[LOADING_INDICATOR_STYLE_KEY]
+        } ?: LoadingIndicatorStyle.CONTAINED
+    }
+
+    suspend fun setLoadingIndicatorStyle(style: LoadingIndicatorStyle) =
+        setPreference(LOADING_INDICATOR_STYLE_KEY, style.name)
+
     val squareAvatarFlow = preferenceFlow(SQUARE_AVATAR_KEY, false)
     suspend fun getSquareAvatar() = getPreference(SQUARE_AVATAR_KEY, false)
     suspend fun setSquareAvatar(enabled: Boolean) = setPreference(SQUARE_AVATAR_KEY, enabled)
@@ -149,6 +164,9 @@ class SettingsStorage(private val context: Context) {
     val bubbleOpacityFlow = preferenceFlow(BUBBLE_OPACITY_KEY, 0.9f)
     suspend fun getBubbleOpacity() = getPreference(BUBBLE_OPACITY_KEY, 0.9f)
     suspend fun setBubbleOpacity(opacity: Float) = setPreference(BUBBLE_OPACITY_KEY, opacity)
+
+    val bubbleAvatarThemeFlow = preferenceFlow(BUBBLE_AVATAR_THEME_KEY, true)
+    suspend fun setBubbleAvatarTheme(enabled: Boolean) = setPreference(BUBBLE_AVATAR_THEME_KEY, enabled)
 
     val showBackgroundFlow = preferenceFlow(SHOW_BACKGROUND_KEY, true)
     suspend fun getShowBackground() = getPreference(SHOW_BACKGROUND_KEY, true)

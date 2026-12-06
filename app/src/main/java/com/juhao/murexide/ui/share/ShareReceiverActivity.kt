@@ -30,6 +30,7 @@ import com.juhao.murexide.data.local.LocalCache
 import com.juhao.murexide.datastore.AccountStorage
 import com.juhao.murexide.repository.MessageRepository
 import com.juhao.murexide.ui.chat.ChatActivity
+import com.juhao.murexide.ui.components.AppLoadingIndicator
 import com.juhao.murexide.ui.components.Avatar
 import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AutoMirroredIcon
@@ -324,7 +325,7 @@ private fun ShareTargetItem(
         },
         trailingContent = {
             if (isSending) {
-                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                AppLoadingIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
             }
         },
         colors = ListItemDefaults.colors(
@@ -352,7 +353,7 @@ private fun ShareTargetItem(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CenterLoading() = Box(Modifier.fillMaxSize(), Alignment.Center) {
-    ContainedLoadingIndicator()
+    AppLoadingIndicator()
 }
 
 @Composable

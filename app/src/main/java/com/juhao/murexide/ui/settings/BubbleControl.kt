@@ -33,6 +33,7 @@ fun BubbleControl(
     var bubbleCornerRadius by remember { mutableFloatStateOf(16f) }
     val showMyBubbleAvatar by settingsStorage.showMyBubbleAvatarFlow.collectAsState(initial = true)
     val showMsgTags by settingsStorage.showMsgTagsFlow.collectAsState(initial = true)
+    val bubbleAvatarTheme by settingsStorage.bubbleAvatarThemeFlow.collectAsState(initial = true)
     var bubbleOpacity by remember { mutableFloatStateOf(0.9f) }
 
     LaunchedEffect(Unit) {
@@ -82,7 +83,7 @@ fun BubbleControl(
     val allIds = remember { listOf(
         "header_preview", "bubble_preview",
         "header_bubble",
-        "bubble_corner", "bubble_opacity", "bubble_my_avatar", "bubble_tags"
+        "bubble_corner", "bubble_opacity", "bubble_avatar_theme", "bubble_my_avatar", "bubble_tags"
     ) }
 
     val listState = rememberLazyListState()
@@ -118,6 +119,7 @@ fun BubbleControl(
                         showTags = showMsgTags,
                         showMyBubbleAvatarSetting = showMyBubbleAvatar,
                         bubbleOpacity = bubbleOpacity,
+                        avatarThemeEnabled = bubbleAvatarTheme,
                         bubbleCornerRadius = bubbleCornerRadius,
                         roleLabel = "群主"
                     )
@@ -128,6 +130,7 @@ fun BubbleControl(
                         drawAvatar = true,
                         showMyBubbleAvatarSetting = showMyBubbleAvatar,
                         bubbleOpacity = bubbleOpacity,
+                        avatarThemeEnabled = bubbleAvatarTheme,
                         bubbleCornerRadius = bubbleCornerRadius
                     )
                     MessageBubble(
@@ -137,6 +140,7 @@ fun BubbleControl(
                         drawAvatar = true,
                         showMyBubbleAvatarSetting = showMyBubbleAvatar,
                         bubbleOpacity = bubbleOpacity,
+                        avatarThemeEnabled = bubbleAvatarTheme,
                         bubbleCornerRadius = bubbleCornerRadius
                     )
                 }
@@ -265,6 +269,19 @@ fun BubbleControl(
                         }
                     }
                 }
+            }
+        }
+        item {
+            SettingsGroupSurface(isTop = false, isBottom = false, id = "bubble_avatar_theme", highlightId = highlightId) {
+                SettingsSwitchItem(
+                    icon = AppIcons.Palette,
+                    title = "跟随头像配色",
+                    subtitle = "根据发送者头像颜色，为气泡内部生成独立主题",
+                    checked = bubbleAvatarTheme,
+                    onCheckedChange = { checked ->
+                        scope.launch { settingsStorage.setBubbleAvatarTheme(checked) }
+                    }
+                )
             }
         }
         item {

@@ -23,7 +23,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -61,6 +60,7 @@ import com.juhao.murexide.data.BotBanner
 import com.juhao.murexide.data.BotStoreItem
 import com.juhao.murexide.data.GroupCategoryItem
 import com.juhao.murexide.data.GroupRecommendItem
+import com.juhao.murexide.ui.components.AppLoadingIndicator
 import com.juhao.murexide.ui.components.Avatar
 import com.juhao.murexide.ui.conversationdetail.ConversationDetailActivity
 import com.juhao.murexide.ui.icons.AppIcons
@@ -184,7 +184,7 @@ private fun BotsTabContent(
         when {
             isLoading && bots.isEmpty() && banners.isEmpty() -> {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                    AppLoadingIndicator()
                 }
             }
 
@@ -471,7 +471,7 @@ private fun GroupsTabContent(
             when {
                 isLoading && groups.isEmpty() -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                        AppLoadingIndicator()
                     }
                 }
 

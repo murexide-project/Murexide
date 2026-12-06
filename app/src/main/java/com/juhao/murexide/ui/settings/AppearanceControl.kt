@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -31,11 +32,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.juhao.murexide.datastore.SettingsStorage
+import com.juhao.murexide.datastore.LoadingIndicatorStyle
 import com.juhao.murexide.ui.components.*
 import com.juhao.murexide.ui.theme.*
 import kotlinx.coroutines.launch
@@ -70,6 +73,9 @@ fun AppearanceControl(
     val themeMode by UiState.themeMode
     val themeColor by UiState.themeColor
     val squareAvatar by UiState.squareAvatar
+    val loadingIndicatorStyle by settingsStorage.loadingIndicatorStyleFlow.collectAsState(
+        initial = LoadingIndicatorStyle.CONTAINED
+    )
 
     val advancedMaterialsEnabled by settingsStorage.advancedMaterialsEnabledFlow.collectAsState(
         initial = SettingsStorage.advancedMaterialsEnabledByDefault
@@ -117,8 +123,10 @@ fun AppearanceControl(
             add("header_interface")
             add("appearance_background")
             if (showBackground) add("appearance_background_opacity")
+            add("appearance_loading_indicator")
             add("appearance_square_avatar")
             add("appearance_float_bar")
+            add("appearance_float_top_bar")
             add("appearance_merge_sticky")
         }
     }
@@ -312,6 +320,64 @@ fun AppearanceControl(
                                     "100%",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            SettingsGroupSurface(isTop = false, isBottom = false, id = "appearance_loading_indicator", highlightId = highlightId) {
+                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
+                    Text(
+                        text = "加载圈样式",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .padding(top = 12.dp)
+                            .selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        LoadingIndicatorStyle.entries.forEach { style ->
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .selectable(
+                                        selected = loadingIndicatorStyle == style,
+                                        role = Role.RadioButton,
+                                        onClick = {
+                                            scope.launch { settingsStorage.setLoadingIndicatorStyle(style) }
+                                        }
+                                    )
+                                    .semantics {
+                                        contentDescription = when (style) {
+                                            LoadingIndicatorStyle.CONTAINED -> "容器变形"
+                                            LoadingIndicatorStyle.CIRCULAR -> "圆形进度环"
+                                            LoadingIndicatorStyle.WAVY -> "波浪"
+                                        }
+                                    }
+                                    .padding(top = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clearAndSetSemantics {},
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    AppLoadingIndicator(modifier = Modifier.size(36.dp), style = style)
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Checkbox(
+                                    checked = loadingIndicatorStyle == style,
+                                    onCheckedChange = null,
+                                    modifier = Modifier.size(48.dp)
                                 )
                             }
                         }

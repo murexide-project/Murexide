@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -55,6 +54,7 @@ import com.juhao.murexide.data.mergeForwardTargets
 import com.juhao.murexide.datastore.AccountStorage
 import com.juhao.murexide.repository.ConversationRepository
 import com.juhao.murexide.repository.FriendRepository
+import com.juhao.murexide.ui.components.AppLoadingIndicator
 import com.juhao.murexide.ui.components.Avatar
 import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AutoMirroredIcon
@@ -193,7 +193,7 @@ class InviteBotToGroupActivity : ComponentActivity() {
                 val currentToken = token
                 if (currentToken == null) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                        AppLoadingIndicator()
                     }
                 } else {
                     InviteBotToGroupScreen(
@@ -300,7 +300,7 @@ private fun InviteBotToGroupScreen(
                     }
                 }
                 when {
-                    state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { AppLoadingIndicator() }
                     state.filteredGroups.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(if (state.query.isBlank()) "暂无可邀请的群聊" else "未找到相关群聊", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -326,7 +326,7 @@ private fun InviteBotToGroupScreen(
                     shape = CircleShape
                 ) {
                     if (state.isInviting) {
-                        CircularProgressIndicator(Modifier.size(24.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
+                        AppLoadingIndicator(Modifier.size(24.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
                     } else {
                         Icon(AppIcons.Group, "邀请至所选群聊")
                     }

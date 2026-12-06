@@ -35,6 +35,8 @@ import com.juhao.murexide.network.RecallActor
 import com.juhao.murexide.ui.chat.components.AudioPlaybackManager
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -112,6 +114,8 @@ class ChatViewModel(
         private const val MAX_VOICE_RECORD_SECONDS = 60
     }
 
+    private var sendJob: Job? = null
+    private var sendGeneration = 0L
     private var uploadJob: Job? = null
     private var streamPersistJob: Job? = null
     private var mentionSearchJob: Job? = null
@@ -971,6 +975,36 @@ class ChatViewModel(
         _uiState.update { it.copy(replyTo = null) }
     }
 
+    private fun launchSend(errorPrefix: String = "", block: suspend () -> Unit) {
+        if (_uiState.value.isSending) return
+        val generation = ++sendGeneration
+        _uiState.update { it.copy(isSending = true) }
+        sendJob = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            try {
+                block()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                currentCoroutineContext().ensureActive()
+                _toastMessage.emit(errorPrefix + (error.message ?: "发送失败"))
+            } finally {
+                if (sendGeneration == generation) {
+                    sendJob = null
+                    _uiState.update { it.copy(isSending = false) }
+                }
+            }
+        }
+        sendJob?.start()
+    }
+
+    fun cancelSend() {
+        val job = sendJob ?: return
+        sendGeneration++
+        sendJob = null
+        job.cancel()
+        _uiState.update { it.copy(isSending = false) }
+    }
+
     fun sendMessage(sendTypeOverride: String? = null) {
         val state = _uiState.value
         if (state.editingMessage != null) {
@@ -978,9 +1012,9 @@ class ChatViewModel(
             return
         }
         if (state.inputText.isEmpty() || state.isSending) return
+        val sendToken = activeSendToken
 
-        viewModelScope.launch {
-            _uiState.update { it.copy(isSending = true) }
+        launchSend {
             val obfuscateMessage = sendTypeOverride == "obfuscated"
             val contentType = if (obfuscateMessage) MessageItem.CONTENT_TYPE_MARKDOWN else when (sendTypeOverride ?: state.sendType) {
                 "markdown" -> MessageItem.CONTENT_TYPE_MARKDOWN
@@ -988,9 +1022,8 @@ class ChatViewModel(
                 else -> MessageItem.CONTENT_TYPE_TEXT
             }
             if (chatType == 2 && !state.isAdmin && contentType in state.limitedMsgType) {
-                _uiState.update { it.copy(isSending = false) }
                 _toastMessage.emit("当前群聊不允许发送此消息类型")
-                return@launch
+                return@launchSend
             }
             val mentionedIds = MentionUtils.mentionedUserIds(state.inputText, state.mentions)
 
@@ -1004,44 +1037,41 @@ class ChatViewModel(
                 quoteImageName = state.replyTo?.imageUrl?.toUri()?.lastPathSegment
             )
 
-            repository.sendMessage(
-                token = activeSendToken,
+            val msgId = repository.sendMessage(
+                token = sendToken,
                 chatId = chatId,
                 chatType = chatType,
                 content = content,
                 contentType = contentType,
                 quoteMsgId = state.replyTo?.msgId,
                 commandId = state.pendingCommandId
-            ).onSuccess { msgId ->
-                draftSaveJob?.cancel()
-                draftSaveJob = null
-                accountStorage.clearDraft(chatId, chatType)
-                if (isActiveAccount()) {
-                    addSentMessage(
-                        msgId = msgId,
-                        content = content,
-                        contentType = contentType,
-                        quoteMsgId = state.replyTo?.msgId,
-                        commandId = state.pendingCommandId,
-                        commandName = state.pendingCommandName
-                    )
-                }
-                _uiState.update {
-                    it.copy(
-                        inputText = "",
-                        inputSelectionStart = 0,
-                        inputSelectionEnd = 0,
-                        replyTo = null,
-                        isSending = false,
-                        mentions = emptyList(),
-                        pendingCommandId = null,
-                        pendingCommandName = null,
-                        pendingCommandHint = null
-                    )
-                }
-            }.onFailure { error ->
-                _uiState.update { it.copy(isSending = false) }
-                _toastMessage.emit(error.message ?: "发送失败")
+            ).getOrThrow()
+            currentCoroutineContext().ensureActive()
+            draftSaveJob?.cancel()
+            draftSaveJob = null
+            accountStorage.clearDraft(chatId, chatType)
+            currentCoroutineContext().ensureActive()
+            if (sendToken == token) {
+                addSentMessage(
+                    msgId = msgId,
+                    content = content,
+                    contentType = contentType,
+                    quoteMsgId = state.replyTo?.msgId,
+                    commandId = state.pendingCommandId,
+                    commandName = state.pendingCommandName
+                )
+            }
+            _uiState.update {
+                it.copy(
+                    inputText = "",
+                    inputSelectionStart = 0,
+                    inputSelectionEnd = 0,
+                    replyTo = null,
+                    mentions = emptyList(),
+                    pendingCommandId = null,
+                    pendingCommandName = null,
+                    pendingCommandHint = null
+                )
             }
         }
     }
@@ -1098,8 +1128,7 @@ class ChatViewModel(
             it.copy(
                 isUploading = true,
                 uploadProgress = 0f,
-                uploadImagePath = uri.toString(),
-                isSending = false
+                uploadImagePath = uri.toString()
             )
         }
 
@@ -1182,9 +1211,8 @@ class ChatViewModel(
                         quoteMsgId = state.replyTo?.msgId
                     )
                 }
-                _uiState.update { it.copy(replyTo = null, isSending = false) }
+                _uiState.update { it.copy(replyTo = null) }
             }.onFailure { error ->
-                _uiState.update { it.copy(isSending = false) }
                 _toastMessage.emit("发送失败: ${error.message}")
             }
         }
@@ -1226,9 +1254,8 @@ class ChatViewModel(
                         quoteMsgId = state.replyTo?.msgId
                     )
                 }
-                _uiState.update { it.copy(replyTo = null, isSending = false) }
+                _uiState.update { it.copy(replyTo = null) }
             }.onFailure { error ->
-                _uiState.update { it.copy(isSending = false) }
                 _toastMessage.emit("发送失败: ${error.message}")
             }
         }
@@ -1358,8 +1385,7 @@ class ChatViewModel(
                 it.copy(
                     isUploading = true,
                     uploadProgress = 0f,
-                    uploadImagePath = uri.toString(),
-                    isSending = false
+                    uploadImagePath = uri.toString()
                 )
             }
             try {
@@ -1453,9 +1479,8 @@ class ChatViewModel(
                         quoteMsgId = state.replyTo?.msgId
                     )
                 }
-                _uiState.update { it.copy(replyTo = null, isSending = false) }
+                _uiState.update { it.copy(replyTo = null) }
             }.onFailure { error ->
-                _uiState.update { it.copy(isSending = false) }
                 _toastMessage.emit("发送失败: ${error.message}")
             }
         }
@@ -1469,7 +1494,7 @@ class ChatViewModel(
         uploadJob = viewModelScope.launch {
             previousJob?.join()
             _uiState.update {
-                it.copy(isUploading = true, uploadProgress = 0f, uploadImagePath = uri.toString(), isSending = false)
+                it.copy(isUploading = true, uploadProgress = 0f, uploadImagePath = uri.toString())
             }
             try {
                 SplitFileTransfer.send(
@@ -1503,7 +1528,7 @@ class ChatViewModel(
             } catch (error: Exception) {
                 _toastMessage.emit("文件发送失败: ${error.message}")
             } finally {
-                _uiState.update { it.copy(isUploading = false, uploadImagePath = null, isSending = false) }
+                _uiState.update { it.copy(isUploading = false, uploadImagePath = null) }
             }
         }
     }
@@ -1670,8 +1695,7 @@ class ChatViewModel(
         val message = state.editingMessage ?: return
         if (state.inputText.isBlank() || state.isSending) return
 
-        viewModelScope.launch {
-            _uiState.update { it.copy(isSending = true) }
+        launchSend(errorPrefix = "编辑失败: ") {
             val obfuscateMessage = sendTypeOverride == "obfuscated" || message.isObfuscated
             val contentType = if (obfuscateMessage) MessageItem.CONTENT_TYPE_MARKDOWN else when (sendTypeOverride ?: state.sendType) {
                 "markdown" -> MessageItem.CONTENT_TYPE_MARKDOWN
@@ -1679,9 +1703,8 @@ class ChatViewModel(
                 else -> MessageItem.CONTENT_TYPE_TEXT
             }
             if (chatType == 2 && !state.isAdmin && contentType in state.limitedMsgType) {
-                _uiState.update { it.copy(isSending = false) }
                 _toastMessage.emit("当前群聊不允许发送此消息类型")
-                return@launch
+                return@launchSend
             }
             val newContent = if (obfuscateMessage) {
                 MxMessageCodec.encode(state.inputText, settingsStorage.getMessageObfuscationPlaceholder())
@@ -1695,35 +1718,31 @@ class ChatViewModel(
                 chatType = chatType,
                 content = content,
                 contentType = contentType
-            ).onSuccess {
-                draftSaveJob?.cancel()
-                draftSaveJob = null
-                accountStorage.clearDraft(chatId, chatType)
-                _uiState.update {
-                    it.copy(
-                        isSending = false,
-                        editingMessage = null,
-                        inputText = it.draftText,
-                        draftText = "",
-                        inputSelectionStart = 0,
-                        inputSelectionEnd = 0,
-                        mentions = emptyList(),
-                        sendType = "text"
-                    )
-                }
-                val editedMessage = message.copy(
-                    content = newContent,
-                    contentType = contentType,
-                    isEdited = true
+            ).getOrThrow()
+            currentCoroutineContext().ensureActive()
+            draftSaveJob?.cancel()
+            draftSaveJob = null
+            accountStorage.clearDraft(chatId, chatType)
+            currentCoroutineContext().ensureActive()
+            _uiState.update {
+                it.copy(
+                    editingMessage = null,
+                    inputText = it.draftText,
+                    draftText = "",
+                    inputSelectionStart = 0,
+                    inputSelectionEnd = 0,
+                    mentions = emptyList(),
+                    sendType = "text"
                 )
-                updateEditedMessage(editedMessage)
-                wsManager.publishLocalMessageEdited(editedMessage)
-                _toastMessage.emit("编辑成功")
-            }.onFailure { error ->
-                _uiState.update { it.copy(isSending = false) }
-                _toastMessage.emit("编辑失败: ${error.message}")
-                error.printStackTrace()
             }
+            val editedMessage = message.copy(
+                content = newContent,
+                contentType = contentType,
+                isEdited = true
+            )
+            updateEditedMessage(editedMessage)
+            wsManager.publishLocalMessageEdited(editedMessage)
+            _toastMessage.emit("编辑成功")
         }
     }
 

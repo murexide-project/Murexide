@@ -80,7 +80,7 @@ fun MineScreen(
                         .padding(it),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator()
+                    AppLoadingIndicator()
                 }
             }
 

@@ -39,6 +39,7 @@ val AllSettingsIndex: List<SettingsItemSpec> = listOf(
     SettingsItemSpec("materials_outline_none", 8, "高级材质", "描边样式：无", AppIcons.Opacity),
     SettingsItemSpec("appearance_background", 1, "外观", "显示会话背景", AppIcons.Image),
     SettingsItemSpec("appearance_background_opacity", 1, "外观", "背景不透明度", AppIcons.Image),
+    SettingsItemSpec("appearance_loading_indicator", 1, "外观", "加载圈样式", AppIcons.Refresh),
     SettingsItemSpec("appearance_square_avatar", 1, "外观", "圆角矩形头像", AppIcons.People),
     SettingsItemSpec("appearance_float_bar", 1, "外观", "主页悬浮底栏", AppIcons.BottomBar),
     SettingsItemSpec("appearance_float_top_bar", 1, "外观", "悬浮顶栏", AppIcons.ArrowUpward),
@@ -46,6 +47,7 @@ val AllSettingsIndex: List<SettingsItemSpec> = listOf(
 
     SettingsItemSpec("bubble_corner", 2, "气泡", "气泡圆角", AppIcons.RoundedCorner),
     SettingsItemSpec("bubble_opacity", 2, "气泡", "气泡不透明度", AppIcons.Opacity),
+    SettingsItemSpec("bubble_avatar_theme", 2, "气泡", "跟随头像配色", AppIcons.Palette),
     SettingsItemSpec("bubble_my_avatar", 2, "气泡", "显示我的头像", AppIcons.Face),
     SettingsItemSpec("bubble_tags", 2, "气泡", "显示用户标签", AppIcons.Tag),
 

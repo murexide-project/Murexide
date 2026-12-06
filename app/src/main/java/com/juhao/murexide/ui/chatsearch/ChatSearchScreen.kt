@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.juhao.murexide.data.MessageItem
+import com.juhao.murexide.ui.components.AppLoadingIndicator
 import com.juhao.murexide.ui.components.Avatar
 import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AutoMirroredIcon
@@ -110,7 +111,7 @@ fun ChatSearchScreen(
                                         .padding(16.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    CircularProgressIndicator(Modifier.size(24.dp))
+                                    AppLoadingIndicator(Modifier.size(24.dp))
                                 }
                             }
                         }
@@ -177,7 +178,7 @@ private fun previewText(message: MessageItem): String = when (message.contentTyp
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CenterLoading() = Box(Modifier.fillMaxSize(), Alignment.Center) {
-    ContainedLoadingIndicator()
+    AppLoadingIndicator()
 }
 
 @Composable

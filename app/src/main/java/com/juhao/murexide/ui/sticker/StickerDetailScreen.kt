@@ -211,7 +211,7 @@ fun StickerDetailScreen(
             when {
                 state.isLoading && state.pack == null -> {
                     Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                        AppLoadingIndicator()
                     }
                 }
 
@@ -347,7 +347,7 @@ fun StickerDetailScreen(
                     enabled = stickerNameInput.isNotBlank() && !state.isSubmitting
                 ) {
                     if (state.isSubmitting) {
-                        CircularProgressIndicator(
+                        AppLoadingIndicator(
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp
                         )
@@ -602,7 +602,7 @@ private fun StickerPackHeader(
                     }
                 ) {
                     if (isSubmitting) {
-                        CircularProgressIndicator(
+                        AppLoadingIndicator(
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
                             color = MaterialTheme.colorScheme.onPrimary

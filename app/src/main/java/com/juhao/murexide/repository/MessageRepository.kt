@@ -18,17 +18,49 @@ import com.juhao.murexide.proto.recall_msg_send
 import com.juhao.murexide.proto.recall_msg
 import com.juhao.murexide.proto.button_report_send
 import com.juhao.murexide.proto.button_report
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
+
+private suspend fun <T> Call.executeCancellable(block: (Response) -> T): T =
+    suspendCancellableCoroutine { continuation ->
+        val activeResponse = AtomicReference<Response?>(null)
+        continuation.invokeOnCancellation {
+            cancel()
+            activeResponse.getAndSet(null)?.close()
+        }
+        enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                continuation.resumeWith(Result.failure(e))
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                activeResponse.set(response)
+                if (!continuation.isActive) {
+                    activeResponse.getAndSet(null)?.close()
+                    return
+                }
+                val result = runCatching { response.use(block) }
+                activeResponse.set(null)
+                continuation.resumeWith(result)
+            }
+        })
+    }
 
 @Serializable
 data class EditHistoryResponse(
@@ -335,7 +367,7 @@ class MessageRepository(
                     .header("token", token)
                     .build()
 
-                client.newCall(httpRequest).execute().use { response ->
+                client.newCall(httpRequest).executeCancellable { response ->
                     if (response.isSuccessful) {
                         val responseBody = response.body.bytes()
                         val sendResult = send_message.ADAPTER.decode(responseBody)
@@ -349,6 +381,8 @@ class MessageRepository(
                         Result.failure(Exception("HTTP error: ${response.code}"))
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(e)
             }
@@ -433,7 +467,7 @@ class MessageRepository(
                     .header("token", token)
                     .build()
 
-                client.newCall(httpRequest).execute().use { response ->
+                client.newCall(httpRequest).executeCancellable { response ->
                     if (response.isSuccessful) {
                         val responseBody = response.body.bytes()
                         val editResult = edit_message.ADAPTER.decode(responseBody)
@@ -447,6 +481,8 @@ class MessageRepository(
                         Result.failure(Exception("HTTP error: ${response.code}"))
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result.failure(e)
             }

@@ -1,5 +1,6 @@
 package com.juhao.murexide.ui.community.myposts
 
+import com.juhao.murexide.ui.components.AppLoadingIndicator
 import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AutoMirroredIcon
 
@@ -76,7 +77,7 @@ fun MyPostsScreen(
             when {
                 uiState.isLoading && uiState.posts.isEmpty() -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        ContainedLoadingIndicator()
+                        AppLoadingIndicator()
                     }
                 }
 
@@ -114,7 +115,7 @@ fun MyPostsScreen(
                                     Modifier.fillMaxWidth().padding(16.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    CircularProgressIndicator(
+                                    AppLoadingIndicator(
                                         modifier = Modifier.size(28.dp),
                                         strokeWidth = 2.dp
                                     )

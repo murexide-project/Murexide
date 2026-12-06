@@ -215,6 +215,7 @@ private fun ChatComposer(
                 )
             },
             onSendClick = { viewModel.sendMessage() },
+            onCancelSend = viewModel::cancelSend,
             onSendWithType = { type -> viewModel.sendMessage(type) },
             onAddAlbumClick = onAddAlbumClick,
             onAddFileClick = onAddFileClick,
@@ -497,6 +498,7 @@ fun ChatScreen(
     val settingsStorage = remember { SettingsStorage(context) }
     val bubbleCornerRadius by settingsStorage.bubbleCornerRadiusFlow.collectAsState(initial = 18f)
     val bubbleOpacity by settingsStorage.bubbleOpacityFlow.collectAsState(initial = 0.9f)
+    val bubbleAvatarTheme by settingsStorage.bubbleAvatarThemeFlow.collectAsState(initial = true)
     val showMyBubbleAvatarSetting by settingsStorage.showMyBubbleAvatarFlow.collectAsState(initial = true)
     val showMsgTagsSetting by settingsStorage.showMsgTagsFlow.collectAsState(initial = false)
     val swipeToReplyEnabled by settingsStorage.swipeToReplyEnabledFlow.collectAsState(initial = true)
@@ -846,6 +848,9 @@ fun ChatScreen(
 
         ScreenshotBottomSheet(
             messages = orderedSelected,
+            chatType = chatType,
+            ownerId = uiState.ownerId,
+            adminIds = uiState.adminIds,
             chatName = chatName,
             chatId = chatId,
             chatAvatar = chatAvatar,
@@ -1764,7 +1769,7 @@ fun ChatScreen(
                         .fillMaxSize()
                         .padding(top = innerPadding.calculateTopPadding() + 24.dp)
                 ) {
-                    ContainedLoadingIndicator(
+                    AppLoadingIndicator(
                         modifier = Modifier
                             .align(Alignment.CenterHorizontally)
                             .padding(top = 16.dp)
@@ -1845,6 +1850,7 @@ fun ChatScreen(
                             showTags = showMsgTagsSetting,
                             showMyBubbleAvatarSetting = showMyBubbleAvatarSetting,
                             bubbleOpacity = bubbleOpacity,
+                            avatarThemeEnabled = bubbleAvatarTheme,
                             bubbleCornerRadius = bubbleCornerRadius,
                             isSelectionMode = selectionMode,
                             isSelected = message in selectedMessages,
@@ -1974,7 +1980,7 @@ fun ChatScreen(
                                     .padding(16.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                ContainedLoadingIndicator()
+                                AppLoadingIndicator()
                             }
                         }
                     }

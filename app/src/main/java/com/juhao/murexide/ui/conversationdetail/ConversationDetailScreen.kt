@@ -321,7 +321,7 @@ fun ConversationDetailScreen(
                     detail == null && state.isLoading -> Box(
                         Modifier.fillMaxSize().padding(padding),
                         Alignment.Center
-                    ) { CircularProgressIndicator() }
+                    ) { AppLoadingIndicator() }
 
                     detail == null || state.error != null -> EmptyPlaceholder(
                         modifier = Modifier.padding(padding),
@@ -411,7 +411,7 @@ fun ConversationDetailScreen(
                     enabled = !state.isLeaving,
                     onClick = viewModel::deleteChat
                 ) {
-                    if (state.isLeaving) CircularProgressIndicator(
+                    if (state.isLeaving) AppLoadingIndicator(
                         Modifier.size(18.dp),
                         strokeWidth = 2.dp
                     )
@@ -432,7 +432,7 @@ fun ConversationDetailScreen(
             title = { Text("正在设置背景") },
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                    AppLoadingIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(12.dp))
                     Text("上传并保存中…")
                 }
@@ -854,7 +854,7 @@ private fun LazyListScope.memberTabItems(
                         contentAlignment = Alignment.Center
                     ) {
                         if (isLoadingMoreMembers) {
-                            CircularProgressIndicator(
+                            AppLoadingIndicator(
                                 modifier = Modifier.size(24.dp),
                                 strokeWidth = 2.dp
                             )
@@ -1244,7 +1244,7 @@ private fun DetailInfoCard(
                                 .padding(vertical = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            AppLoadingIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                         }
                         createdBoards.isEmpty() -> Text(
                             text = if (hasLoadedCreatedBoards) "暂无创建的板块" else "加载失败，点击重试",
@@ -1379,7 +1379,7 @@ private fun ReportDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         if (state.isUploadingImage) {
-                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            AppLoadingIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(8.dp))
                             Text("上传中…")
                         } else {
@@ -1435,7 +1435,7 @@ private fun ReportDialog(
                         state.content.isNotBlank()
             ) {
                 if (state.isSubmitting) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    AppLoadingIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 } else {
                     Text("提交")
                 }
@@ -1486,7 +1486,7 @@ private fun ShareLinkSheet(
             Spacer(Modifier.height(20.dp))
             when {
                 shareState.isLoading -> {
-                    CircularProgressIndicator(Modifier.size(40.dp), strokeWidth = 3.dp)
+                    AppLoadingIndicator(Modifier.size(40.dp), strokeWidth = 3.dp)
                     Spacer(Modifier.height(12.dp))
                     Text(
                         "正在创建分享链接…",
@@ -1848,7 +1848,7 @@ private fun TelegramAction(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            if (loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+            if (loading) AppLoadingIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
             else {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(icon, null, modifier = Modifier.size(24.dp), tint = actionColor)
@@ -2253,7 +2253,7 @@ private fun AutoLoadingRow(loading: Boolean) {
         contentAlignment = Alignment.Center
     ) {
         if (loading) {
-            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+            AppLoadingIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
         } else {
             Text(
                 "继续下滑加载更多",
@@ -2265,7 +2265,7 @@ private fun AutoLoadingRow(loading: Boolean) {
 
 @Composable
 private fun LoadingContent() =
-    Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+    Box(Modifier.fillMaxSize(), Alignment.Center) { AppLoadingIndicator() }
 
 @Composable
 private fun EmptyContent(text: String) = Box(Modifier.fillMaxSize(), Alignment.Center) {
@@ -2313,7 +2313,7 @@ private fun BotManagementDialogs(
                             .fillMaxWidth()
                             .height(120.dp),
                         contentAlignment = Alignment.Center
-                    ) { CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp) }
+                    ) { AppLoadingIndicator(Modifier.size(28.dp), strokeWidth = 2.dp) }
                 } else {
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         permission.items.forEach { item ->
@@ -2336,7 +2336,7 @@ private fun BotManagementDialogs(
                     onClick = onSavePermission
                 ) {
                     if (isSavingPermission) {
-                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        AppLoadingIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     } else {
                         Text("保存")
                     }
@@ -2430,7 +2430,7 @@ private fun BotSettingsDialog(
                         .height(140.dp),
                     Alignment.Center
                 ) {
-                    CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
+                    AppLoadingIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
                 }
                 items.isEmpty() -> Text("该机器人暂无需要设置的项")
                 else -> Column(
@@ -2460,7 +2460,7 @@ private fun BotSettingsDialog(
                 }
             ) {
                 if (isSaving) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    AppLoadingIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 } else {
                     Text("保存")
                 }

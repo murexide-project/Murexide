@@ -41,6 +41,7 @@ import com.juhao.murexide.data.ExpressionItem
 import com.juhao.murexide.data.StickerItem
 import com.juhao.murexide.data.StickerPack
 import com.juhao.murexide.data.resolveStickerUrl
+import com.juhao.murexide.ui.components.AppLoadingIndicator
 import com.juhao.murexide.ui.icons.AppIcons
 import kotlinx.coroutines.launch
 
@@ -50,7 +51,10 @@ private val PanelMinHeight = 280.dp
 private fun rememberStaticImageLoader(): ImageLoader {
     val context = LocalContext.current
     return remember(context) {
-        ImageLoader.Builder(context).components { }.build()
+        ImageLoader.Builder(context)
+            .allowHardware(android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S)
+            .components { }
+            .build()
     }
 }
 
@@ -229,7 +233,7 @@ fun EmojiPanel(
             when {
                 isLoading && expressions.isEmpty() && stickerPacks.isEmpty() && page == 1 -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        AppLoadingIndicator(modifier = Modifier.size(24.dp))
                     }
                 }
 

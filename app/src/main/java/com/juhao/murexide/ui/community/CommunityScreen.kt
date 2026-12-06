@@ -360,7 +360,7 @@ fun CommunityScreen(
                 Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator()
+                AppLoadingIndicator()
             }
 
             searchState.error != null && searchState.results.isEmpty() -> EmptyPlaceholder(
@@ -411,7 +411,7 @@ fun CommunityScreen(
                                 .padding(vertical = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator(Modifier.size(28.dp))
+                            AppLoadingIndicator(Modifier.size(28.dp))
                         }
                     }
                 }
@@ -551,7 +551,7 @@ fun ManageContent(
                     Modifier.fillMaxWidth().padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(Modifier.size(28.dp))
+                    AppLoadingIndicator(Modifier.size(28.dp))
                 }
             }
 
@@ -687,7 +687,7 @@ fun CreateBaDialog(
                 enabled = name.isNotBlank() && !isCreating && !isUploadingAvatar
             ) {
                 if (isCreating) {
-                    CircularProgressIndicator(
+                    AppLoadingIndicator(
                         modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp
                     )
@@ -720,7 +720,7 @@ fun BaList(
             modifier = Modifier.fillMaxSize().padding(contentPadding),
             contentAlignment = Alignment.Center
         ) {
-            CircularProgressIndicator()
+            AppLoadingIndicator()
         }
     } else if (baList.isEmpty()) {
         Box(
@@ -812,7 +812,7 @@ fun PostsList(
                     .padding(contentPadding),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator()
+                AppLoadingIndicator()
             }
         } else if (posts.isEmpty()) {
             Box(
@@ -870,7 +870,7 @@ fun PostsList(
                                 .padding(vertical = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator(Modifier.size(32.dp))
+                            AppLoadingIndicator(Modifier.size(32.dp))
                         }
                     }
                 }

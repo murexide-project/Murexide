@@ -66,6 +66,7 @@ import coil.request.videoFrameMillis
 import com.juhao.murexide.data.MessageButton
 import com.juhao.murexide.data.MessageItem
 import com.juhao.murexide.data.resolveStickerMessageUrl
+import com.juhao.murexide.datastore.LoadingIndicatorStyle
 import com.juhao.murexide.ui.components.*
 import com.juhao.murexide.ui.theme.UiState
 import com.juhao.murexide.ui.theme.usesDarkTheme
@@ -138,7 +139,8 @@ fun MessageBubble(
     anonymousNameProvider: ((String) -> String)? = null,
     roleLabel: String? = null,
     isHighlighted: Boolean = false,
-    onCreateExpression: (String) -> Unit = {}
+    onCreateExpression: (String) -> Unit = {},
+    avatarThemeEnabled: Boolean = false
 ) {
     val clipboardManager = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -345,7 +347,9 @@ fun MessageBubble(
                         clipboardManager = clipboardManager,
                         scope = scope,
                         context = context,
-                        onCreateExpression = onCreateExpression
+                        onCreateExpression = onCreateExpression,
+                        avatarThemeEnabled = avatarThemeEnabled,
+                        isDay = !usesDarkTheme(themeMode, isSystemDark)
                     )
                 }
             }
@@ -442,7 +446,9 @@ private fun MessageBubbleBody(
     clipboardManager: androidx.compose.ui.platform.Clipboard,
     scope: kotlinx.coroutines.CoroutineScope,
     context: android.content.Context,
-    onCreateExpression: (String) -> Unit = {}
+    onCreateExpression: (String) -> Unit = {},
+    avatarThemeEnabled: Boolean = false,
+    isDay: Boolean = false
 ) {
     Row(
         modifier = Modifier
@@ -492,174 +498,180 @@ private fun MessageBubbleBody(
         val hasQuote = message.quoteMsgText != null
         val footerInLayout = message.isObfuscated && !message.isRecalled
 
-        Box(modifier = Modifier.weight(1f, fill = false)) {
-            val cardColor = if (isMine)
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = bubbleOpacity)
-            else
-                incomingBubbleColor
-
-            val cardShape = RoundedCornerShape(
-                topStart = if (!isLastFromSender) (bubbleCornerRadius / 4).dp else bubbleCornerRadius.dp,
-                topEnd = bubbleCornerRadius.dp,
-                bottomStart = if (isFirstFromSender && (hideCard && !isFileContent))
-                    bubbleCornerRadius.dp
-                else if (isFirstFromSender)
-                    0.dp
+        AvatarBubbleTheme(
+            avatarUrl = message.senderAvatar,
+            enabled = avatarThemeEnabled && !hideSenderInfo,
+            isDay = isDay
+        ) {
+            Box(modifier = Modifier.weight(1f, fill = false)) {
+                val cardColor = if (isMine)
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = bubbleOpacity)
                 else
-                    (bubbleCornerRadius / 4).dp,
-                bottomEnd = bubbleCornerRadius.dp
-            )
+                    incomingBubbleColor
 
-            Row(verticalAlignment = Alignment.Bottom) {
-                if (isFirstFromSender && (!hideCard || isFileContent)) {
-                    Spacer(Modifier.size(4.dp))
-                    QuarterCircleCorner(
-                        color = cardColor,
-                        isMine = if (layoutDirection == View.LAYOUT_DIRECTION_RTL) !isMine else isMine,
-                        defaultLayoutDirection = defaultLayoutDirection
-                    )
-                } else {
-                    Spacer(Modifier.size(12.dp))
-                }
+                val cardShape = RoundedCornerShape(
+                    topStart = if (!isLastFromSender) (bubbleCornerRadius / 4).dp else bubbleCornerRadius.dp,
+                    topEnd = bubbleCornerRadius.dp,
+                    bottomStart = if (isFirstFromSender && (hideCard && !isFileContent))
+                        bubbleCornerRadius.dp
+                    else if (isFirstFromSender)
+                        0.dp
+                    else
+                        (bubbleCornerRadius / 4).dp,
+                    bottomEnd = bubbleCornerRadius.dp
+                )
 
-                Card(
-                    shape = cardShape,
-                    colors = CardDefaults.cardColors(containerColor = cardColor),
-                    modifier = Modifier.weight(1f, fill = false)
-                ) {
-                    CompositionLocalProvider(LocalLayoutDirection provides defaultLayoutDirection) {
-                        Box {
-                            Column(modifier = Modifier.padding(if (hideCard) 0.dp else 8.dp)) {
-                                val displayName = if (hideSenderInfo && anonymousNameProvider != null) {
-                                    anonymousNameProvider(message.senderId)
-                                } else {
-                                    message.senderName
-                                }
+                Row(verticalAlignment = Alignment.Bottom) {
+                    if (isFirstFromSender && (!hideCard || isFileContent)) {
+                        Spacer(Modifier.size(4.dp))
+                        QuarterCircleCorner(
+                            color = cardColor,
+                            isMine = if (layoutDirection == View.LAYOUT_DIRECTION_RTL) !isMine else isMine,
+                            defaultLayoutDirection = defaultLayoutDirection
+                        )
+                    } else {
+                        Spacer(Modifier.size(12.dp))
+                    }
+
+                    Card(
+                        shape = cardShape,
+                        colors = CardDefaults.cardColors(containerColor = cardColor),
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
+                        CompositionLocalProvider(LocalLayoutDirection provides defaultLayoutDirection) {
+                            Box {
+                                Column(modifier = Modifier.padding(if (hideCard) 0.dp else 8.dp)) {
+                                    val displayName = if (hideSenderInfo && anonymousNameProvider != null) {
+                                        anonymousNameProvider(message.senderId)
+                                    } else {
+                                        message.senderName
+                                    }
     
-                                if (!hideCard && !isMine && isLastFromSender) {
-                                    SenderHeader(
-                                        displayName = displayName,
-                                        roleLabel = roleLabel,
-                                        message = message,
-                                        showTags = showTags,
-                                        hideSenderInfo = hideSenderInfo
-                                    )
-                                }
+                                    if (!hideCard && !isMine && isLastFromSender) {
+                                        SenderHeader(
+                                            displayName = displayName,
+                                            roleLabel = roleLabel,
+                                            message = message,
+                                            showTags = showTags,
+                                            hideSenderInfo = hideSenderInfo
+                                        )
+                                    }
     
-                                message.cmdName?.let {
-                                    Text(
-                                        text = "/$it",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                                    )
-                                }
+                                    message.cmdName?.let {
+                                        Text(
+                                            text = "/$it",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                        )
+                                    }
     
-                                if (hasQuote && !hideCard) {
-                                    QuoteCard(
-                                        message = message,
-                                        hideSenderInfo = hideSenderInfo,
-                                        hideImages = hideImages,
-                                        onQuoteClick = onQuoteClick
-                                    )
-                                }
+                                    if (hasQuote && !hideCard) {
+                                        QuoteCard(
+                                            message = message,
+                                            hideSenderInfo = hideSenderInfo,
+                                            hideImages = hideImages,
+                                            onQuoteClick = onQuoteClick
+                                        )
+                                    }
     
-                                CompositionLocalProvider(LocalLayoutDirection provides defaultLayoutDirection) {
-                                    MessageMenu(
-                                        message = message,
-                                        showMenu = showMenu,
-                                        showMenuChanged = showMenuChanged,
-                                        isMine = isMine,
-                                        isAdmin = isAdmin,
-                                        onRecall = onRecall,
-                                        onEdit = onEdit,
-                                        onReply = onReply,
-                                        onForward = onForward,
-                                        onRepeat = onRepeat,
-                                        onEditIconClick = onEditIconClick,
-                                        clipboardManager = clipboardManager,
-                                        scope = scope,
-                                        context = context,
-                                        onCreateExpression = onCreateExpression
-                                    )
+                                    CompositionLocalProvider(LocalLayoutDirection provides defaultLayoutDirection) {
+                                        MessageMenu(
+                                            message = message,
+                                            showMenu = showMenu,
+                                            showMenuChanged = showMenuChanged,
+                                            isMine = isMine,
+                                            isAdmin = isAdmin,
+                                            onRecall = onRecall,
+                                            onEdit = onEdit,
+                                            onReply = onReply,
+                                            onForward = onForward,
+                                            onRepeat = onRepeat,
+                                            onEditIconClick = onEditIconClick,
+                                            clipboardManager = clipboardManager,
+                                            scope = scope,
+                                            context = context,
+                                            onCreateExpression = onCreateExpression
+                                        )
     
-                                    MessageContentRouter(
-                                        message = message,
-                                        isMine = isMine,
-                                        isSelected = isSelected,
-                                        isSelectionMode = isSelectionMode,
-                                        onLongPress = onLongPress,
-                                        onImageClick = onImageClick,
-                                        onMarkdownImageClick = onMarkdownImageClick,
-                                        onDownloadClick = onDownloadClick,
-                                        downloadProgress = downloadProgress,
-                                        isDownloaded = isDownloaded,
-                                        hideImages = hideImages,
-                                        timestampDisplay = timestampDisplay,
-                                        incomingAttachmentBackgroundColor = incomingAttachmentBackgroundColor,
-                                        context = context,
-                                        bubbleCornerRadius = bubbleCornerRadius,
-                                        bubbleOpacity = bubbleOpacity,
-                                        incomingBubbleColor = incomingBubbleColor,
-                                        onA2uiAction = { button -> onButtonClick(message, button) },
-                                        onSelectionClick = { onClickInSelectionMode(message) }
-                                    )
+                                        MessageContentRouter(
+                                            message = message,
+                                            isMine = isMine,
+                                            isSelected = isSelected,
+                                            isSelectionMode = isSelectionMode,
+                                            onLongPress = onLongPress,
+                                            onImageClick = onImageClick,
+                                            onMarkdownImageClick = onMarkdownImageClick,
+                                            onDownloadClick = onDownloadClick,
+                                            downloadProgress = downloadProgress,
+                                            isDownloaded = isDownloaded,
+                                            hideImages = hideImages,
+                                            timestampDisplay = timestampDisplay,
+                                            incomingAttachmentBackgroundColor = incomingAttachmentBackgroundColor,
+                                            context = context,
+                                            bubbleCornerRadius = bubbleCornerRadius,
+                                            bubbleOpacity = bubbleOpacity,
+                                            incomingBubbleColor = incomingBubbleColor,
+                                            onA2uiAction = { button -> onButtonClick(message, button) },
+                                            onSelectionClick = { onClickInSelectionMode(message) }
+                                        )
     
-                                    if (!message.isRecalled && message.buttons.isNotEmpty()) {
-                                        MessageButtons(
-                                            buttons = message.buttons,
+                                        if (!message.isRecalled && message.buttons.isNotEmpty()) {
+                                            MessageButtons(
+                                                buttons = message.buttons,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(
+                                                        top = if (hideCard) 4.dp else 6.dp,
+                                                        start = if (hideCard) 8.dp else 0.dp,
+                                                        end = if (hideCard) 8.dp else 0.dp,
+                                                        bottom = if (hideCard) 4.dp else 0.dp
+                                                    ),
+                                                onButtonClick = { button -> onButtonClick(message, button) }
+                                            )
+                                        }
+                                    }
+                                    if (footerInLayout) {
+                                        MessageFooter(
+                                            timestampDisplay = timestampDisplay,
+                                            isEdited = message.isEdited,
+                                            isRecalled = message.isRecalled,
+                                            isObfuscated = message.isObfuscated,
                                             modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(
-                                                    top = if (hideCard) 4.dp else 6.dp,
-                                                    start = if (hideCard) 8.dp else 0.dp,
-                                                    end = if (hideCard) 8.dp else 0.dp,
-                                                    bottom = if (hideCard) 4.dp else 0.dp
-                                                ),
-                                            onButtonClick = { button -> onButtonClick(message, button) }
+                                                .align(Alignment.End)
+                                                .padding(top = 4.dp)
                                         )
                                     }
                                 }
-                                if (footerInLayout) {
+
+                                if (!footerInLayout) {
                                     MessageFooter(
                                         timestampDisplay = timestampDisplay,
                                         isEdited = message.isEdited,
                                         isRecalled = message.isRecalled,
                                         isObfuscated = message.isObfuscated,
                                         modifier = Modifier
-                                            .align(Alignment.End)
-                                            .padding(top = 4.dp)
+                                            .align(Alignment.BottomEnd)
+                                            .padding(4.dp)
+                                            .then(
+                                                if (hideCard) Modifier.background(cardColor.copy(alpha = 0.6f), RoundedCornerShape(24.dp)) else Modifier
+                                            )
+                                            .padding(horizontal = 4.dp, vertical = 2.dp)
                                     )
                                 }
                             }
-
-                            if (!footerInLayout) {
-                                MessageFooter(
-                                    timestampDisplay = timestampDisplay,
-                                    isEdited = message.isEdited,
-                                    isRecalled = message.isRecalled,
-                                    isObfuscated = message.isObfuscated,
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .padding(4.dp)
-                                        .then(
-                                            if (hideCard) Modifier.background(cardColor.copy(alpha = 0.6f), RoundedCornerShape(24.dp)) else Modifier
-                                        )
-                                        .padding(horizontal = 4.dp, vertical = 2.dp)
-                                )
-                            }
                         }
                     }
-                }
 
-                if (hideCard && hasQuote) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    QuoteCard(
-                        message = message,
-                        hideSenderInfo = hideSenderInfo,
-                        hideImages = hideImages,
-                        onQuoteClick = onQuoteClick,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
+                    if (hideCard && hasQuote) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        QuoteCard(
+                            message = message,
+                            hideSenderInfo = hideSenderInfo,
+                            hideImages = hideImages,
+                            onQuoteClick = onQuoteClick,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                    }
                 }
             }
         }
@@ -1362,7 +1374,7 @@ private fun FileContent(
                             label = "rotation"
                         )
 
-                    CircularProgressIndicator(
+                    AppLoadingIndicator(
                         progress = { animatedProgress.coerceIn(0.01f, 1f) },
                         modifier = Modifier
                             .fillMaxSize()
@@ -1370,7 +1382,8 @@ private fun FileContent(
                             .graphicsLayer { rotationZ = rotation },
                         color = MaterialTheme.colorScheme.onPrimary,
                         trackColor = MaterialTheme.colorScheme.primary,
-                        strokeWidth = 3.dp
+                        strokeWidth = 3.dp,
+                        style = LoadingIndicatorStyle.CIRCULAR
                     )
                 }
 
@@ -1510,7 +1523,7 @@ private fun MessageFooter(
                 imageVector = AppIcons.Key,
                 contentDescription = "已还原混淆消息",
                 modifier = Modifier.padding(end = 4.dp).size(12.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
             )
         }
         Text(
@@ -1518,7 +1531,7 @@ private fun MessageFooter(
             fontSize = 10.sp,
             lineHeight = 16.sp,
             maxLines = 1,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
         )
         if (isEdited && !isRecalled) {
             Text(
@@ -1526,7 +1539,7 @@ private fun MessageFooter(
                 fontSize = 10.sp,
                 lineHeight = 16.sp,
                 maxLines = 1,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                 modifier = Modifier.padding(start = 4.dp)
             )
         }

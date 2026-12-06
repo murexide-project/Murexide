@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.juhao.murexide.data.BaDetail
+import com.juhao.murexide.ui.components.AppLoadingIndicator
 import com.juhao.murexide.ui.community.PostCard
 import com.juhao.murexide.ui.community.detail.PostDetailActivity
 import com.juhao.murexide.ui.components.Avatar
@@ -183,7 +184,7 @@ fun BaDetailScreen(
                             .padding(top = padding.calculateTopPadding()),
                         contentAlignment = Alignment.Center
                     ) {
-                        ContainedLoadingIndicator()
+                        AppLoadingIndicator()
                     }
                 }
 
@@ -278,7 +279,7 @@ fun BaDetailScreen(
                                     Modifier.fillMaxWidth().padding(16.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    ContainedLoadingIndicator(modifier = Modifier.size(28.dp))
+                                    AppLoadingIndicator(modifier = Modifier.size(28.dp))
                                 }
                             }
                         }

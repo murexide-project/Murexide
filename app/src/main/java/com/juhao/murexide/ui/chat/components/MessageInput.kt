@@ -37,7 +37,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -51,8 +50,10 @@ import androidx.compose.ui.window.PopupProperties
 import com.juhao.murexide.R
 import com.juhao.murexide.data.MentionToken
 import com.juhao.murexide.data.MessageItem
+import com.juhao.murexide.datastore.LoadingIndicatorStyle
 import com.juhao.murexide.datastore.SettingsStorage
 import com.juhao.murexide.datastore.UserAccount
+import com.juhao.murexide.ui.components.AppLoadingIndicator
 import com.juhao.murexide.ui.components.Avatar
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -104,6 +105,7 @@ fun MessageInput(
     isSending: Boolean = false,
     onTextChange: (String, List<MentionToken>, Int, Int) -> Unit,
     onSendClick: () -> Unit,
+    onCancelSend: () -> Unit,
     onSendWithType: (String) -> Unit,
     onAddAlbumClick: () -> Unit,
     onAddFileClick: () -> Unit,
@@ -260,7 +262,7 @@ fun MessageInput(
         )
 
         AnimatedContent(
-            targetState = inputText.isNotEmpty(),
+            targetState = inputText.isNotEmpty() || isSending,
             transitionSpec = {
                 fadeIn(animationSpec = tween(200)) togetherWith
                         fadeOut(animationSpec = tween(200))
@@ -272,6 +274,7 @@ fun MessageInput(
                     isSending = isSending,
                     limitedMsgType = limitedMsgType,
                     onSendClick = onSendClick,
+                    onCancelSend = onCancelSend,
                     onSendWithType = onSendWithType
                 )
             } else {
@@ -308,6 +311,7 @@ private fun FormatSendButton(
     isSending: Boolean,
     limitedMsgType: List<Int>,
     onSendClick: () -> Unit,
+    onCancelSend: () -> Unit,
     onSendWithType: (String) -> Unit
 ) {
     var isPressed by remember { mutableStateOf(false) }
@@ -315,8 +319,18 @@ private fun FormatSendButton(
     var selectedType by remember { mutableStateOf<String?>(null) }
     var dragOrigin by remember { mutableStateOf(Offset.Zero) }
 
+    val currentIsSending by rememberUpdatedState(isSending)
     val currentOnSendClick by rememberUpdatedState(onSendClick)
+    val currentOnCancelSend by rememberUpdatedState(onCancelSend)
     val currentOnSendWithType by rememberUpdatedState(onSendWithType)
+
+    LaunchedEffect(isSending) {
+        if (isSending) {
+            isPressed = false
+            showFormatPicker = false
+            selectedType = null
+        }
+    }
     val hapticFeedback = LocalHapticFeedback.current
     val density = LocalDensity.current
     val optionWidthPx = with(density) { SendFormatOptionWidth.toPx() }
@@ -359,16 +373,15 @@ private fun FormatSendButton(
                 )
                 .semantics {
                     role = Role.Button
-                    contentDescription = "发送"
+                    contentDescription = if (isSending) "取消发送" else "发送"
                     stateDescription = if (!isSending) {
                         "长按并滑动可取消或选择消息格式"
                     } else {
-                        "发送中"
+                        "发送中，点击取消"
                     }
-                    if (isSending) disabled()
-                    onClick(label = "发送") {
-                        if (!isSending) onSendClick()
-                        !isSending
+                    onClick(label = if (isSending) "取消发送" else "发送") {
+                        if (isSending) onCancelSend() else onSendClick()
+                        true
                     }
                     customActions = if (!isSending) {
                         SendFormatOptions.mapNotNull { option ->
@@ -386,10 +399,10 @@ private fun FormatSendButton(
                         emptyList()
                     }
                 }
-                .pointerInput(Unit) {
+                .pointerInput(isSending) {
                     detectTapGestures(
                         onPress = {
-                            if (!isSending) {
+                            if (!currentIsSending) {
                                 isPressed = true
                                 val released = tryAwaitRelease()
                                 isPressed = false
@@ -397,17 +410,17 @@ private fun FormatSendButton(
                                 if (showFormatPicker) {
                                     val formatToSend = selectedType
                                     showFormatPicker = false
-                                    if (released && formatToSend != null) {
+                                    if (released && !currentIsSending && formatToSend != null) {
                                         currentOnSendWithType(formatToSend)
                                     }
                                 }
                             }
                         },
                         onTap = {
-                            if (!isSending) currentOnSendClick()
+                            if (currentIsSending) currentOnCancelSend() else currentOnSendClick()
                         },
                         onLongPress = { pressPosition ->
-                            if (!isSending) {
+                            if (!currentIsSending) {
                                 selectedType = defaultType
                                 dragOrigin = pressPosition
                                 showFormatPicker = true
@@ -420,7 +433,7 @@ private fun FormatSendButton(
                     awaitPointerEventScope {
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
-                            if (!showFormatPicker) continue
+                            if (currentIsSending || !showFormatPicker) continue
 
                             val pointer = event.changes.firstOrNull { it.pressed } ?: continue
                             val rawIndex = sendFormatOptionIndex(
@@ -442,8 +455,19 @@ private fun FormatSendButton(
             contentAlignment = Alignment.Center
         ) {
             if (isSending) {
-                ContainedLoadingIndicator(
-                    modifier = Modifier.size(20.dp)
+                AppLoadingIndicator(
+                    modifier = Modifier
+                        .size(SendButtonSize - 6.dp)
+                        .clearAndSetSemantics { },
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    strokeWidth = 2.dp,
+                    style = LoadingIndicatorStyle.CIRCULAR
+                )
+                Icon(
+                    imageVector = AppIcons.Close,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(18.dp)
                 )
             } else {
                 AutoMirroredIcon(
@@ -454,7 +478,7 @@ private fun FormatSendButton(
             }
         }
 
-        if (showFormatPicker) {
+        if (showFormatPicker && !isSending) {
             Popup(
                 alignment = Alignment.TopEnd,
                 offset = IntOffset(x = 0, y = -pickerOffsetPx),

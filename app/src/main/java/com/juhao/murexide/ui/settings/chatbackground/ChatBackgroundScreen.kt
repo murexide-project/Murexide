@@ -98,7 +98,7 @@ fun ChatBackgroundScreen(
                 state.isLoading && state.list.isEmpty() -> Box(
                     Modifier.fillMaxSize().padding(padding),
                     Alignment.Center
-                ) { CircularProgressIndicator() }
+                ) { AppLoadingIndicator() }
 
                 state.error != null -> EmptyPlaceholder(
                     modifier = Modifier.padding(padding),

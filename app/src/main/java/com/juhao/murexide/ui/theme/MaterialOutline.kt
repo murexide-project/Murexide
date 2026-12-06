@@ -6,11 +6,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import com.juhao.murexide.datastore.MaterialOutline
-import com.kyant.backdrop.backdrops.emptyBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.highlight.Highlight
 
 val LocalMaterialOutline = staticCompositionLocalOf { MaterialOutline.STROKE }
 
@@ -22,13 +20,9 @@ fun Modifier.materialOutline(shape: Shape): Modifier = when (LocalMaterialOutlin
         shape = shape
     )
     MaterialOutline.LIQUID -> if (LocalAdvancedMaterialsEnabled.current) {
-        drawBackdrop(
-            backdrop = emptyBackdrop(),
-            shape = { shape },
-            effects = {},
-            highlight = { Highlight.Default },
-            shadow = null,
-            onDrawBackdrop = {}
+        liquidGlassOutline(
+            shape = shape,
+            lightSurface = MaterialTheme.colorScheme.surfaceContainer.luminance() > 0.5f
         )
     } else {
         this

@@ -15,6 +15,7 @@ add_subdirectory("${LITEHTML_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/litehtml" EXCLUDE
 if(TARGET litehtml)
     target_compile_options(litehtml PRIVATE
         -Os
+        -flto=thin
         -fvisibility=hidden
         -ffunction-sections
         -fdata-sections
@@ -29,12 +30,17 @@ target_compile_options(murexide_litehtml PRIVATE
     -Wextra
     -Wpedantic
     -Os
+    -flto=thin
     -fvisibility=hidden
     -ffunction-sections
     -fdata-sections
 )
 target_link_options(murexide_litehtml PRIVATE
+    -flto=thin
     -Wl,--gc-sections
+    -Wl,--icf=all
+    -Wl,--exclude-libs,ALL
+    -Wl,-O2
     -Wl,--strip-all
 )
 target_link_libraries(murexide_litehtml PRIVATE litehtml log android)

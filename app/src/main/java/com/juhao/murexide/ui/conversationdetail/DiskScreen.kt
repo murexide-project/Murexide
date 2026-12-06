@@ -164,7 +164,7 @@ fun DiskScreen(
             when {
                 state.isLoading && state.files.isEmpty() -> Box(
                     Modifier.fillMaxSize().padding(padding), Alignment.Center
-                ) { CircularProgressIndicator() }
+                ) { AppLoadingIndicator() }
                 state.files.isEmpty() -> EmptyPlaceholder(
                     modifier = Modifier.fillMaxSize().padding(padding),
                     icon = AppIcons.Inbox,

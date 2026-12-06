@@ -18,6 +18,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.juhao.murexide.ui.components.AppLoadingIndicator
 import com.juhao.murexide.ui.components.Avatar
 import com.juhao.murexide.ui.components.CustomItemCell
 import com.juhao.murexide.ui.components.SettingsGroupHeader
@@ -83,7 +84,7 @@ fun GroupSettingsScreen(
                 scrollBehavior = scrollBehavior,
                 actions = {
                     if (uiState.isSaving) {
-                        CircularProgressIndicator(
+                        AppLoadingIndicator(
                             modifier = Modifier
                                 .size(24.dp)
                                 .padding(end = 4.dp),
@@ -105,7 +106,7 @@ fun GroupSettingsScreen(
                     .padding(padding),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator()
+                AppLoadingIndicator()
             }
             return@Scaffold
         }
@@ -131,7 +132,7 @@ fun GroupSettingsScreen(
                         }
                     )
                     if (uiState.isUploadingAvatar) {
-                        CircularProgressIndicator(
+                        AppLoadingIndicator(
                             progress = { uiState.uploadProgress.coerceIn(0f, 1f) },
                             modifier = Modifier.size(88.dp),
                             strokeWidth = 3.dp
@@ -304,7 +305,7 @@ fun GroupSettingsScreen(
                     }
                 ) {
                     if (uiState.isSavingMsgTypeLimit) {
-                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        AppLoadingIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     } else {
                         Text("保存")
                     }
@@ -350,7 +351,7 @@ fun GroupSettingsScreen(
                     }
                 ) {
                     if (uiState.isSavingGroupCode) {
-                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        AppLoadingIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     } else {
                         Text("保存")
                     }

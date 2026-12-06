@@ -81,7 +81,12 @@ android {
                     "META-INF/LICENSE*",
                     "META-INF/NOTICE*",
                     "META-INF/AL2.0",
-                    "META-INF/LGPL2.1"
+                    "META-INF/LGPL2.1",
+                    "META-INF/androidx/**",
+                    "META-INF/*.md",
+                    "kotlin/**",
+                    "DebugProbesKt.bin",
+                    "kotlin-tooling-metadata.json"
                 )
             )
         }
@@ -99,7 +104,17 @@ android {
 
 wire {
     kotlin {
-        javaInterop = true
+        javaInterop = false
+    }
+}
+
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    compilerOptions {
+        freeCompilerArgs.addAll(
+            "-Xno-param-assertions",
+            "-Xno-call-assertions",
+            "-Xno-receiver-assertions"
+        )
     }
 }
 

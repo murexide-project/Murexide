@@ -13,7 +13,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
@@ -27,6 +26,7 @@ import com.juhao.murexide.MainActivity
 import com.juhao.murexide.datastore.AccountStorage
 import com.juhao.murexide.datastore.SettingsStorage
 import com.juhao.murexide.repository.ShareRepository
+import com.juhao.murexide.ui.components.AppLoadingIndicator
 import com.juhao.murexide.ui.chat.ChatActivity
 import com.juhao.murexide.ui.community.ba.BaDetailActivity
 import com.juhao.murexide.ui.theme.MurexideTheme
@@ -63,12 +63,12 @@ class ConversationDetailActivity : ComponentActivity() {
                     account == null -> Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
-                    ) { CircularProgressIndicator() }
+                    ) { AppLoadingIndicator() }
 
                     state is DetailState.Resolving -> Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
-                    ) { CircularProgressIndicator() }
+                    ) { AppLoadingIndicator() }
 
                     state is DetailState.Error -> Box(
                         modifier = Modifier.fillMaxSize(),

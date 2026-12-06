@@ -113,7 +113,7 @@ fun UpdateControl(
                         ) {
                             Spacer(modifier = Modifier.height(8.dp))
                             if (loading) {
-                                ContainedLoadingIndicator(Modifier.size(64.dp))
+                                AppLoadingIndicator(Modifier.size(64.dp))
                             } else {
                                 Surface(
                                     modifier = Modifier.size(64.dp),

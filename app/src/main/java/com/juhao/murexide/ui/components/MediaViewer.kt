@@ -501,7 +501,7 @@ private fun ZoomableImagePage(
                         contentScale = ContentScale.Fit
                     )
                 } else {
-                    CircularProgressIndicator(color = Color.White)
+                    AppLoadingIndicator(color = Color.White)
                 }
             }
             is AsyncImagePainter.State.Error -> {

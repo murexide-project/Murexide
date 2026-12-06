@@ -154,7 +154,7 @@ fun EditProfileScreen(
                 enabled = canSave
             ) {
                 if (isSaving) {
-                    CircularProgressIndicator(
+                    AppLoadingIndicator(
                         modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp
                     )
@@ -175,7 +175,7 @@ fun EditProfileScreen(
                         .padding(paddingValues),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator()
+                    AppLoadingIndicator()
                 }
             }
 
