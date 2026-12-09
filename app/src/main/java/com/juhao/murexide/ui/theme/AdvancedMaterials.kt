@@ -123,11 +123,12 @@ fun Modifier.materialBlur(state: HazeState, style: HazeBlurStyle): Modifier {
             legacyState.requestCapture?.invoke()
         }
     }.drawWithContent {
+        val frame = legacyState.frame.value
+        val origin = position.value
         if (!registry.recording) {
-            val frame = legacyState.frame.value
             clipRect {
                 if (frame != null) {
-                    val offset = frame.position - position.value
+                    val offset = frame.position - origin
                     drawImage(
                         image = frame.image,
                         dstOffset = IntOffset(offset.x.roundToInt(), offset.y.roundToInt()),
@@ -136,7 +137,7 @@ fun Modifier.materialBlur(state: HazeState, style: HazeBlurStyle): Modifier {
                 }
                 drawRect(legacyTint)
             }
-            drawContent()
         }
+        drawContent()
     }
 }

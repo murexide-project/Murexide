@@ -2,7 +2,6 @@ package com.juhao.murexide.ui.theme
 
 import android.graphics.Path
 import android.graphics.Picture
-import android.os.Build
 import android.view.View
 import androidx.compose.runtime.snapshots.SnapshotStateObserver
 import androidx.compose.ui.Modifier
@@ -10,6 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.node.DrawModifierNode
@@ -180,29 +180,16 @@ internal class LegacyMaterialSourceNode(
     }
 
     override fun ContentDrawScope.draw() {
-        if (registry.recording || state.regions.isEmpty() || failures >= 3) {
-            drawContent()
-            return
-        }
+        drawContent()
+        if (registry.recording || !drawContext.canvas.nativeCanvas.isHardwareAccelerated ||
+            state.regions.isEmpty() || failures >= 3
+        ) return
         val view = requireView()
-        if (!view.isShown || view.windowVisibility != View.VISIBLE) {
-            drawContent()
-            return
-        }
+        if (!view.isShown || view.windowVisibility != View.VISIBLE) return
         val width = size.width.roundToInt()
         val height = size.height.roundToInt()
-        if (width <= 0 || height <= 0) {
-            drawContent()
-            return
-        }
-        val slot = slots.firstOrNull { !it.busy }
-        if (slot == null) {
-            drawContent()
-            return
-        }
-        val hardwareFirst = Build.VERSION.SDK_INT < Build.VERSION_CODES.P
-        if (hardwareFirst) drawContent()
-        slot.busy = true
+        if (width <= 0 || height <= 0) return
+        val slot = slots.firstOrNull { !it.busy } ?: return
         val radius = 32.dp.toPx()
         val sampleScale = min(1f / 8f, 256f / max(width, height))
         val sampleSize = IntSize(
@@ -212,33 +199,35 @@ internal class LegacyMaterialSourceNode(
         val regions = state.regions.values.toList()
         val capturedPosition = position
         val original = drawContext.canvas
-        var recording = false
+        val wasRecording = registry.recording
+        slot.busy = true
         try {
             val canvas = slot.picture.beginRecording(sampleSize.width, sampleSize.height)
-            recording = true
-            canvas.scale(sampleSize.width.toFloat() / width, sampleSize.height.toFloat() / height)
-            clip.rewind()
-            for (region in regions) {
-                clip.addRect(
-                    region.left - position.x - radius * 3,
-                    region.top - position.y - radius * 3,
-                    region.right - position.x + radius * 3,
-                    region.bottom - position.y + radius * 3,
-                    Path.Direction.CW
-                )
+            try {
+                canvas.scale(sampleSize.width.toFloat() / width, sampleSize.height.toFloat() / height)
+                clip.rewind()
+                for (region in regions) {
+                    clip.addRect(
+                        region.left - capturedPosition.x - radius * 3,
+                        region.top - capturedPosition.y - radius * 3,
+                        region.right - capturedPosition.x + radius * 3,
+                        region.bottom - capturedPosition.y + radius * 3,
+                        Path.Direction.CW
+                    )
+                }
+                canvas.clipPath(clip)
+                registry.recording = true
+                drawContext.canvas = Canvas(canvas)
+                pictureReads.observeReads(this@LegacyMaterialSourceNode, { node ->
+                    if (node.isAttached) node.invalidateDraw()
+                }) {
+                    drawContent()
+                }
+            } finally {
+                drawContext.canvas = original
+                registry.recording = wasRecording
+                slot.picture.endRecording()
             }
-            canvas.clipPath(clip)
-            registry.recording = true
-            drawContext.canvas = Canvas(canvas)
-            pictureReads.observeReads(this@LegacyMaterialSourceNode, { node ->
-                if (node.isAttached) node.invalidateDraw()
-            }) {
-                drawContent()
-            }
-            drawContext.canvas = original
-            registry.recording = false
-            slot.picture.endRecording()
-            recording = false
             if (state.syncRequested) {
                 state.syncRequested = false
                 generation++
@@ -266,11 +255,6 @@ internal class LegacyMaterialSourceNode(
             failures++
             slot.busy = false
             if (failures >= 3) state.frame.value = null
-        } finally {
-            drawContext.canvas = original
-            registry.recording = false
-            if (recording) slot.picture.endRecording()
-            if (!hardwareFirst) drawContent()
         }
     }
 }

@@ -25,7 +25,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,33 +56,9 @@ import com.mikepenz.markdown.model.markdownAnnotatorConfig
 import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.parser.MarkdownParser
 import java.util.Collections
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
 import androidx.core.net.toUri
-
-private const val MARKDOWN_SEGMENT_BATCH_SIZE = 6
-
-private data class PreparedMarkdownSegments(
-    val source: String,
-    val segments: List<MarkdownSegment>
-)
-
-private fun prepareMarkdownSegments(markdown: String): List<MarkdownSegment> {
-    val normalizedMarkdown = MarkdownRendererCache.getNormalizedMarkdown(markdown)
-    val segments = MarkdownRendererCache.getSegments(normalizedMarkdown)
-    segments.filterIsInstance<MarkdownSegment.Text>().forEach { segment ->
-        MarkdownRendererCache.getTaskRuns(segment.content).forEach { run ->
-            when (run) {
-                is TaskRun.Markdown -> MarkdownRendererCache.getMarkdownRenderBlocks(run.content)
-                    .forEach { block -> MarkdownRendererCache.getLatexSegments(block) }
-                is TaskRun.Task -> MarkdownRendererCache.getLatexSegments(run.content)
-            }
-        }
-    }
-    return segments
-}
 
 @Composable
 fun MarkdownText(
@@ -104,60 +79,13 @@ fun MarkdownText(
     } else {
         rememberStreamingMarkdown(markdown)
     }
-    var preparedMarkdown by remember { mutableStateOf<PreparedMarkdownSegments?>(null) }
-    var visibleSegmentCount by remember { mutableStateOf(0) }
-
-    LaunchedEffect(displayMarkdown, persistRenderState) {
-        val retainedCount = if (persistRenderState) 0 else visibleSegmentCount
-        if (persistRenderState) {
-            preparedMarkdown = null
-            visibleSegmentCount = 0
-        }
-        val preparedSegments = withContext(Dispatchers.Default) {
-            try {
-                prepareMarkdownSegments(displayMarkdown)
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                listOf(MarkdownSegment.Text(displayMarkdown))
-            }
-        }
-        preparedMarkdown = PreparedMarkdownSegments(displayMarkdown, preparedSegments)
-        if (preparedSegments.isEmpty()) {
-            visibleSegmentCount = 0
-        } else {
-            val initialCount = retainedCount.coerceIn(0, preparedSegments.size)
-            if (initialCount == 0) {
-                withFrameNanos { }
-                visibleSegmentCount = minOf(MARKDOWN_SEGMENT_BATCH_SIZE, preparedSegments.size)
-            } else {
-                visibleSegmentCount = initialCount
-            }
-            while (visibleSegmentCount < preparedSegments.size) {
-                withFrameNanos { }
-                visibleSegmentCount = (visibleSegmentCount + MARKDOWN_SEGMENT_BATCH_SIZE)
-                    .coerceAtMost(preparedSegments.size)
-            }
-        }
-    }
-
-    val activePrepared = preparedMarkdown?.takeIf {
-        !persistRenderState || it.source == displayMarkdown
-    }
-    val allSegments = activePrepared?.segments.orEmpty()
-    val segments = allSegments.take(visibleSegmentCount.coerceAtMost(allSegments.size))
+    val normalizedMarkdown = MarkdownRendererCache.getNormalizedMarkdown(displayMarkdown)
+    val segments = MarkdownRendererCache.getSegments(normalizedMarkdown)
 
     Column(
         modifier = modifier.background(backgroundColor),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (activePrepared == null && displayMarkdown.isNotBlank()) {
-            Text(
-                text = "…",
-                color = textColor.copy(alpha = 0.45f),
-                style = MaterialTheme.typography.bodyMedium
-            )
-        }
         segments.forEach { segment ->
             when (segment) {
                 is MarkdownSegment.Text -> {
