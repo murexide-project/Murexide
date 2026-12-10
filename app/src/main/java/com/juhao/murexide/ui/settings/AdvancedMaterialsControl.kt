@@ -117,22 +117,19 @@ fun AdvancedMaterialsControl(
         }
         item { SettingsGroupHeader("高级材质") }
         item {
-            SettingsGroupSurface(
+            SettingsSwitchItem(
+                icon = AppIcons.Opacity,
+                title = "启用高级材质",
+                subtitle = "关闭后使用半透明遮罩，Android 12 及以上默认开启",
+                checked = enabled,
+                onCheckedChange = { value ->
+                    scope.launch { storage.setAdvancedMaterialsEnabled(value) }
+                },
                 isTop = true,
                 isBottom = true,
                 id = "materials_enabled",
                 highlightId = highlightId
-            ) {
-                SettingsSwitchItem(
-                    icon = AppIcons.Opacity,
-                    title = "启用高级材质",
-                    subtitle = "关闭后使用半透明遮罩，Android 12 及以上默认开启",
-                    checked = enabled,
-                    onCheckedChange = { value ->
-                        scope.launch { storage.setAdvancedMaterialsEnabled(value) }
-                    }
-                )
-            }
+            )
         }
         if (enabled) {
             item { SettingsGroupHeader("材质模式") }

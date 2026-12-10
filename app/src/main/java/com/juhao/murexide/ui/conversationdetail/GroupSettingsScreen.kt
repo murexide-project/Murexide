@@ -174,78 +174,78 @@ fun GroupSettingsScreen(
             }
 
             SettingsGroupHeader("群聊设置")
-            SettingsGroupSurface(isTop = true, isBottom = false) {
-                SettingsSwitchItem(
-                    icon = AppIcons.HowToReg,
-                    title = "进群免审核",
-                    subtitle = "开启后新成员无需验证直接进群",
-                    checked = uiState.directJoin,
-                    onCheckedChange = viewModel::toggleDirectJoin
-                )
-            }
-            SettingsGroupSurface(isTop = false, isBottom = false) {
-                SettingsSwitchItem(
-                    icon = AppIcons.History,
-                    title = "新成员可见历史消息",
-                    checked = uiState.historyMsg,
-                    onCheckedChange = viewModel::toggleHistoryMsg
-                )
-            }
-            SettingsGroupSurface(isTop = false, isBottom = false) {
-                SettingsSwitchItem(
-                    icon = AppIcons.Lock,
-                    title = "群聊私有",
-                    subtitle = "开启后需要验证才能加入",
-                    checked = uiState.isPrivate,
-                    onCheckedChange = viewModel::togglePrivate
-                )
-            }
-            SettingsGroupSurface(isTop = false, isBottom = true) {
-                SettingsSwitchItem(
-                    icon = AppIcons.VisibilityOff,
-                    title = "隐藏群成员",
-                    checked = uiState.hideGroupMembers,
-                    onCheckedChange = viewModel::toggleHideMembers
-                )
-            }
+            SettingsSwitchItem(
+                icon = AppIcons.HowToReg,
+                title = "进群免审核",
+                subtitle = "开启后新成员无需验证直接进群",
+                checked = uiState.directJoin,
+                onCheckedChange = viewModel::toggleDirectJoin,
+                isTop = true,
+                isBottom = false
+            )
+            SettingsSwitchItem(
+                icon = AppIcons.History,
+                title = "新成员可见历史消息",
+                checked = uiState.historyMsg,
+                onCheckedChange = viewModel::toggleHistoryMsg,
+                isTop = false,
+                isBottom = false
+            )
+            SettingsSwitchItem(
+                icon = AppIcons.Lock,
+                title = "群聊私有",
+                subtitle = "开启后需要验证才能加入",
+                checked = uiState.isPrivate,
+                onCheckedChange = viewModel::togglePrivate,
+                isTop = false,
+                isBottom = false
+            )
+            SettingsSwitchItem(
+                icon = AppIcons.VisibilityOff,
+                title = "隐藏群成员",
+                checked = uiState.hideGroupMembers,
+                onCheckedChange = viewModel::toggleHideMembers,
+                isTop = false,
+                isBottom = true
+            )
 
             if (uiState.isOwner) {
                 SettingsGroupHeader("群云盘")
-                SettingsGroupSurface(isTop = true, isBottom = true) {
-                    SettingsSwitchItem(
-                        icon = AppIcons.Folder,
-                        title = "禁止成员上传到群云盘",
-                        subtitle = "开启后仅群主可上传文件",
-                        checked = uiState.denyMembersUploadToGroupDisk,
-                        isEnabled = !uiState.isSavingDenyUpload,
-                        onCheckedChange = viewModel::toggleDenyMembersUploadToGroupDisk
-                    )
-                }
+                SettingsSwitchItem(
+                    icon = AppIcons.Folder,
+                    title = "禁止成员上传到群云盘",
+                    subtitle = "开启后仅群主可上传文件",
+                    checked = uiState.denyMembersUploadToGroupDisk,
+                    isEnabled = !uiState.isSavingDenyUpload,
+                    onCheckedChange = viewModel::toggleDenyMembersUploadToGroupDisk,
+                    isTop = true,
+                    isBottom = true
+                )
             }
 
             if (uiState.canManage) {
                 SettingsGroupHeader("高级设置")
-                SettingsGroupSurface(isTop = true, isBottom = !uiState.isOwner) {
-                    SettingsItem(
-                        icon = AppIcons.TextFields,
-                        title = "消息类型限制",
-                        subtitle = if (uiState.limitedMsgType.isEmpty()) {
-                            "未限制消息类型"
-                        } else {
-                            "已限制 ${uiState.limitedMsgType.size} 种消息类型"
-                        },
-                        onClick = { showMsgTypeDialog = true }
-                    )
-                }
+                SettingsItem(
+                    icon = AppIcons.TextFields,
+                    title = "消息类型限制",
+                    subtitle = if (uiState.limitedMsgType.isEmpty()) {
+                        "未限制消息类型"
+                    } else {
+                        "已限制 ${uiState.limitedMsgType.size} 种消息类型"
+                    },
+                    isTop = true,
+                    isBottom = !uiState.isOwner,
+                    onClick = { showMsgTypeDialog = true }
+                )
                 if (uiState.isOwner) {
-                    SettingsGroupSurface(isTop = false, isBottom = true) {
-                        SettingsItem(
-                            icon = AppIcons.Key,
-                            title = "群口令",
-                            subtitle = uiState.groupCode.ifBlank { "设置后可用口令搜索加入群聊" },
-                            onClick = { showGroupCodeDialog = true }
-                        )
-                    }
+                    SettingsItem(
+                        icon = AppIcons.Key,
+                        title = "群口令",
+                        subtitle = uiState.groupCode.ifBlank { "设置后可用口令搜索加入群聊" },
+                        isTop = false,
+                        isBottom = true,
+                        onClick = { showGroupCodeDialog = true }
+                    )
                 }
             }
 

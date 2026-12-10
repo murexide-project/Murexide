@@ -212,31 +212,31 @@ private fun MineContent(
         )
 
         SettingsGroupHeader("账号信息")
-        SettingsGroupSurface(isTop = true, isBottom = false) {
-            InfoItem(
-                icon = AppIcons.Phone,
-                title = "手机号",
-                value = displayPhone,
-                endIcon = if (isPhoneVisible) AppIcons.Visibility else AppIcons.VisibilityOff,
-                onClick = { isPhoneVisible = !isPhoneVisible }
-            )
-        }
-        SettingsGroupSurface(isTop = false, isBottom = false) {
-            InfoItem(
-                icon = AppIcons.Email,
-                title = "邮箱",
-                value = displayEmail,
-                endIcon = if (isEmailVisible) AppIcons.Visibility else AppIcons.VisibilityOff,
-                onClick = { isEmailVisible = !isEmailVisible }
-            )
-        }
-        SettingsGroupSurface(isTop = false, isBottom = true) {
-            InfoItem(
-                icon = AppIcons.CardGiftcard,
-                title = "邀请码",
-                value = userInfo.invitationCode.ifEmpty { "未设置" }
-            )
-        }
+        InfoItem(
+            icon = AppIcons.Phone,
+            title = "手机号",
+            value = displayPhone,
+            endIcon = if (isPhoneVisible) AppIcons.Visibility else AppIcons.VisibilityOff,
+            isTop = true,
+            isBottom = false,
+            onClick = { isPhoneVisible = !isPhoneVisible }
+        )
+        InfoItem(
+            icon = AppIcons.Email,
+            title = "邮箱",
+            value = displayEmail,
+            endIcon = if (isEmailVisible) AppIcons.Visibility else AppIcons.VisibilityOff,
+            isTop = false,
+            isBottom = false,
+            onClick = { isEmailVisible = !isEmailVisible }
+        )
+        InfoItem(
+            icon = AppIcons.CardGiftcard,
+            title = "邀请码",
+            value = userInfo.invitationCode.ifEmpty { "未设置" },
+            isTop = false,
+            isBottom = true
+        )
 
         Spacer(modifier = Modifier.height(innerPadding.calculateBottomPadding()))
     }
@@ -523,13 +523,17 @@ private fun InfoItem(
     title: String,
     value: String,
     endIcon: ImageVector? = null,
+    isTop: Boolean = false,
+    isBottom: Boolean = false,
     onClick: () -> Unit = {}
 ) {
-    SettingsItemCell(
+    SettingsItem(
         icon = icon,
         endIcon = endIcon,
         title = title,
         subtitle = value,
+        isTop = isTop,
+        isBottom = isBottom,
         onClick = onClick
     )
 }

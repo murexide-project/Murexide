@@ -90,8 +90,8 @@ fun UpdateControl(
         )
     ) {
         item {
-            SettingsGroupSurface(isTop = true, isBottom = true, id = "update_status", highlightId = highlightId) {
-                if (updateEnabled) {
+            if (updateEnabled) {
+                SettingsGroupSurface(isTop = true, isBottom = true, id = "update_status", highlightId = highlightId) {
                     Surface(
                         color = cardBgColor,
                         contentColor = cardTextColor,
@@ -155,48 +155,57 @@ fun UpdateControl(
                             }
                         }
                     }
-                } else {
-                    SettingsItemCell(
-                        icon = AppIcons.Info,
-                        title = "开发版本，更新不可用",
-                        subtitle = "获取更新请自行关注通知"
-                    )
                 }
+            } else {
+                SettingsItem(
+                    endIcon = null,
+                    icon = AppIcons.Info,
+                    title = "开发版本，更新不可用",
+                    subtitle = "获取更新请自行关注通知",
+                    isTop = true,
+                    isBottom = true,
+                    id = "update_status",
+                    highlightId = highlightId
+                )
             }
         }
 
         item { SettingsGroupHeader("更新操作") }
         item {
-            SettingsGroupSurface(isTop = true, isBottom = false, id = "update_channel", highlightId = highlightId) {
-                SettingsDropdownItem(
-                    icon = AppIcons.List,
-                    title = "更新频道",
-                    subtitle = if (updateChannel == "stable") "仅检查正式版本" else "检查预发布版本",
-                    options = listOf(
-                        "stable" to "仅正式版",
-                        "preRelease" to "正式版 + 预发布版"
-                    ),
-                    selectedValue = updateChannel,
-                    onOptionSelected = { selected ->
-                        updateChannel = selected
-                        scope.launch { settingsStorage.setUpdateChannel(selected) }
-                    }
-                )
-            }
+            SettingsDropdownItem(
+                icon = AppIcons.List,
+                title = "更新频道",
+                subtitle = if (updateChannel == "stable") "仅检查正式版本" else "检查预发布版本",
+                options = listOf(
+                    "stable" to "仅正式版",
+                    "preRelease" to "正式版 + 预发布版"
+                ),
+                selectedValue = updateChannel,
+                onOptionSelected = { selected ->
+                    updateChannel = selected
+                    scope.launch { settingsStorage.setUpdateChannel(selected) }
+                },
+                isTop = true,
+                isBottom = false,
+                id = "update_channel",
+                highlightId = highlightId
+            )
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = true, id = "update_qq", highlightId = highlightId) {
-                SettingsItem(
-                    icon = AppIcons.Download,
-                    title = "前往交流群更新",
-                    subtitle = "如果你无法检测更新或难以访问 Github，可点此直接进群下载",
-                    onClick = {
-                        context.startActivity(
-                            Intent(Intent.ACTION_VIEW, "yunhu://chat-add?id=476660997&type=group".toUri())
-                        )
-                    }
-                )
-            }
+            SettingsItem(
+                icon = AppIcons.Download,
+                title = "前往交流群更新",
+                subtitle = "如果你无法检测更新或难以访问 Github，可点此直接进群下载",
+                isTop = false,
+                isBottom = true,
+                id = "update_qq",
+                highlightId = highlightId,
+                onClick = {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, "yunhu://chat-add?id=476660997&type=group".toUri())
+                    )
+                }
+            )
         }
     }
 }

@@ -523,22 +523,22 @@ fun ManageContent(
         }
 
         item {
-            SettingsGroupSurface(isTop = true, isBottom = false) {
-                SettingsItem(
-                    icon = AppIcons.Article,
-                    title = "我的文章",
-                    subtitle = "查看我发布的全部文章",
-                    onClick = onMyPostsClick
-                )
-            }
+            SettingsItem(
+                icon = AppIcons.Article,
+                title = "我的文章",
+                subtitle = "查看我发布的全部文章",
+                isTop = true,
+                isBottom = false,
+                onClick = onMyPostsClick
+            )
 
-            SettingsGroupSurface(isTop = false, isBottom = true) {
-                SettingsItem(
-                    icon = AppIcons.Add,
-                    title = "新建分区",
-                    onClick = onCreateBaClick
-                )
-            }
+            SettingsItem(
+                icon = AppIcons.Add,
+                title = "新建分区",
+                isTop = false,
+                isBottom = true,
+                onClick = onCreateBaClick
+            )
         }
 
         item {

@@ -40,37 +40,41 @@ fun SplitFileControl(
     ) {
         item { SettingsGroupHeader("大文件传输") }
         item {
-            SettingsGroupSurface(isTop = true, isBottom = false, id = "split_enabled", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.FolderZip,
-                    title = "分块文件上传",
-                    subtitle = "开启后，超过 5 MiB 的文件使用分块发送",
-                    checked = enabled,
-                    onCheckedChange = {
-                        enabled = it
-                        SplitFileSettings.setEnabled(context, it)
-                    }
-                )
-            }
+            SettingsSwitchItem(
+                icon = AppIcons.FolderZip,
+                title = "分块文件上传",
+                subtitle = "开启后，超过 5 MiB 的文件使用分块发送",
+                checked = enabled,
+                onCheckedChange = {
+                    enabled = it
+                    SplitFileSettings.setEnabled(context, it)
+                },
+                isTop = true,
+                isBottom = false,
+                id = "split_enabled",
+                highlightId = highlightId
+            )
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = false, id = "split_protocol", highlightId = highlightId) {
-                SettingsDropdownItem(
-                    icon = AppIcons.List,
-                    title = "分块上传协议",
-                    subtitle = if (protocol == SplitFileSettings.CANARY) "发送 .splitfiles 清单文件，兼容 Yhchat_MD3" else "发送文本清单和分块消息，兼容 yh-laoda v2",
-                    options = listOf(SplitFileSettings.CANARY to "Canary (.splitfiles)", SplitFileSettings.RICKKOBE to "Yunhu-rickkobe"),
-                    selectedValue = protocol,
-                    onOptionSelected = {
-                        protocol = it
-                        SplitFileSettings.setProtocol(context, it)
-                        if (it == SplitFileSettings.RICKKOBE && chunk > 32f) {
-                            chunk = 32f
-                            SplitFileSettings.setChunkMb(context, 32)
-                        }
+            SettingsDropdownItem(
+                icon = AppIcons.List,
+                title = "分块上传协议",
+                subtitle = if (protocol == SplitFileSettings.CANARY) "发送 .splitfiles 清单文件，兼容 Yhchat_MD3" else "发送文本清单和分块消息，兼容 yh-laoda v2",
+                options = listOf(SplitFileSettings.CANARY to "Canary (.splitfiles)", SplitFileSettings.RICKKOBE to "Yunhu-rickkobe"),
+                selectedValue = protocol,
+                onOptionSelected = {
+                    protocol = it
+                    SplitFileSettings.setProtocol(context, it)
+                    if (it == SplitFileSettings.RICKKOBE && chunk > 32f) {
+                        chunk = 32f
+                        SplitFileSettings.setChunkMb(context, 32)
                     }
-                )
-            }
+                },
+                isTop = false,
+                isBottom = false,
+                id = "split_protocol",
+                highlightId = highlightId
+            )
         }
         item {
             SettingsGroupSurface(isTop = false, isBottom = true, id = "split_chunk", highlightId = highlightId) {

@@ -161,157 +161,179 @@ fun ActionControl(
         item { SettingsGroupHeader("行为") }
 
         item {
-            SettingsGroupSurface(isTop = true, isBottom = false, id = "action_notification", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.Notifications,
-                    title = "消息通知",
-                    subtitle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        if (notificationEnabled) "已允许消息通知" else "已关闭消息通知，点击跳转设置"
-                    } else {
-                        "开启或关闭消息通知"
-                    },
-                    checked = notificationEnabled,
-                    onCheckedChange = { onNotificationToggle(it) }
-                )
-            }
+            SettingsSwitchItem(
+                icon = AppIcons.Notifications,
+                title = "消息通知",
+                subtitle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    if (notificationEnabled) "已允许消息通知" else "已关闭消息通知，点击跳转设置"
+                } else {
+                    "开启或关闭消息通知"
+                },
+                checked = notificationEnabled,
+                onCheckedChange = { onNotificationToggle(it) },
+                isTop = true,
+                isBottom = false,
+                id = "action_notification",
+                highlightId = highlightId
+            )
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = false, id = "action_cache", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.SaveAlt,
-                    title = "本地缓存",
-                    subtitle = if (cacheEnabled) "已开启，会话和消息会缓存在本地" else "已关闭，退出后不保留本地数据",
-                    checked = cacheEnabled,
-                    onCheckedChange = { checked ->
-                        scope.launch {
-                            settingsStorage.setCacheEnabled(checked)
-                            if (!checked) {
-                                LocalCache.currentAccountId()?.let { LocalCache.purgeAccount(it) }
-                            }
+            SettingsSwitchItem(
+                icon = AppIcons.SaveAlt,
+                title = "本地缓存",
+                subtitle = if (cacheEnabled) "已开启，会话和消息会缓存在本地" else "已关闭，退出后不保留本地数据",
+                checked = cacheEnabled,
+                onCheckedChange = { checked ->
+                    scope.launch {
+                        settingsStorage.setCacheEnabled(checked)
+                        if (!checked) {
+                            LocalCache.currentAccountId()?.let { LocalCache.purgeAccount(it) }
                         }
                     }
-                )
-            }
+                },
+                isTop = false,
+                isBottom = false,
+                id = "action_cache",
+                highlightId = highlightId
+            )
         }
         if (legacyStoragePermission) {
             item {
-                SettingsGroupSurface(isTop = false, isBottom = false, id = "action_storage", highlightId = highlightId) {
-                    SettingsItem(
-                        icon = AppIcons.FolderZip,
-                        title = "存储权限",
-                        subtitle = if (storagePermissionGranted) "已允许，下载保存到 Download/Murexide"
-                        else "未允许，点击申请存储权限",
-                        isEnabled = !storagePermissionGranted,
-                        onClick = ::requestStoragePermission
-                    )
-                }
-            }
-        }
-        item {
-            SettingsGroupSurface(isTop = false, isBottom = false, id = "action_big_screen", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.LaptopChromebook,
-                    title = "大屏模式",
-                    subtitle = "在大屏幕下使用大屏模式",
-                    checked = bigScreen,
-                    onCheckedChange = { checked ->
-                        bigScreen = checked
-                        scope.launch { settingsStorage.setBigScreen(checked) }
-                    }
-                )
-            }
-        }
-        item {
-            SettingsGroupSurface(isTop = false, isBottom = false, id = "action_enter_send", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.Keyboard,
-                    title = "按回车键发送",
-                    subtitle = "开启后按回车键直接发送，Shift+回车换行",
-                    checked = enterKeyToSend,
-                    onCheckedChange = { checked ->
-                        scope.launch { settingsStorage.setEnterKeyToSend(checked) }
-                    }
-                )
-            }
-        }
-        item {
-            SettingsGroupSurface(isTop = false, isBottom = false, id = "action_swipe_reply", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.FormatQuote,
-                    title = "左滑引用消息",
-                    subtitle = "开启后向左滑动消息即可引用",
-                    checked = swipeToReplyEnabled,
-                    onCheckedChange = { checked ->
-                        scope.launch { settingsStorage.setSwipeToReplyEnabled(checked) }
-                    }
-                )
-            }
-        }
-        item {
-            SettingsGroupSurface(isTop = false, isBottom = false, id = "action_obfuscation_placeholder", highlightId = highlightId) {
                 SettingsItem(
-                    icon = AppIcons.Edit,
-                    title = "混淆消息占位文本",
-                    subtitle = messageObfuscationPlaceholder,
-                    onClick = {
-                        placeholderDraft = messageObfuscationPlaceholder
-                        showPlaceholderDialog = true
-                    }
+                    icon = AppIcons.FolderZip,
+                    title = "存储权限",
+                    subtitle = if (storagePermissionGranted) "已允许，下载保存到 Download/Murexide"
+                    else "未允许，点击申请存储权限",
+                    isEnabled = !storagePermissionGranted,
+                    isTop = false,
+                    isBottom = false,
+                    id = "action_storage",
+                    highlightId = highlightId,
+                    onClick = ::requestStoragePermission
                 )
             }
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = false, id = "action_app_lock", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.Lock,
-                    title = "应用锁",
-                    subtitle = if (appLockEnabled) "已开启，启动或回到前台需验证密码" else "开启后启动应用需要输入密码",
-                    checked = appLockEnabled,
-                    onCheckedChange = { checked ->
-                        if (checked) showSetPinDialog = true else showDisableLockConfirm = true
-                    }
-                )
-            }
+            SettingsSwitchItem(
+                icon = AppIcons.LaptopChromebook,
+                title = "大屏模式",
+                subtitle = "在大屏幕下使用大屏模式",
+                checked = bigScreen,
+                onCheckedChange = { checked ->
+                    bigScreen = checked
+                    scope.launch { settingsStorage.setBigScreen(checked) }
+                },
+                isTop = false,
+                isBottom = false,
+                id = "action_big_screen",
+                highlightId = highlightId
+            )
+        }
+        item {
+            SettingsSwitchItem(
+                icon = AppIcons.Keyboard,
+                title = "按回车键发送",
+                subtitle = "开启后按回车键直接发送，Shift+回车换行",
+                checked = enterKeyToSend,
+                onCheckedChange = { checked ->
+                    scope.launch { settingsStorage.setEnterKeyToSend(checked) }
+                },
+                isTop = false,
+                isBottom = false,
+                id = "action_enter_send",
+                highlightId = highlightId
+            )
+        }
+        item {
+            SettingsSwitchItem(
+                icon = AppIcons.FormatQuote,
+                title = "左滑引用消息",
+                subtitle = "开启后向左滑动消息即可引用",
+                checked = swipeToReplyEnabled,
+                onCheckedChange = { checked ->
+                    scope.launch { settingsStorage.setSwipeToReplyEnabled(checked) }
+                },
+                isTop = false,
+                isBottom = false,
+                id = "action_swipe_reply",
+                highlightId = highlightId
+            )
+        }
+        item {
+            SettingsItem(
+                icon = AppIcons.Edit,
+                title = "混淆消息占位文本",
+                subtitle = messageObfuscationPlaceholder,
+                isTop = false,
+                isBottom = false,
+                id = "action_obfuscation_placeholder",
+                highlightId = highlightId,
+                onClick = {
+                    placeholderDraft = messageObfuscationPlaceholder
+                    showPlaceholderDialog = true
+                }
+            )
+        }
+        item {
+            SettingsSwitchItem(
+                icon = AppIcons.Lock,
+                title = "应用锁",
+                subtitle = if (appLockEnabled) "已开启，启动或回到前台需验证密码" else "开启后启动应用需要输入密码",
+                checked = appLockEnabled,
+                onCheckedChange = { checked ->
+                    if (checked) showSetPinDialog = true else showDisableLockConfirm = true
+                },
+                isTop = false,
+                isBottom = false,
+                id = "action_app_lock",
+                highlightId = highlightId
+            )
         }
         if (appLockEnabled) {
             item {
-                SettingsGroupSurface(isTop = false, isBottom = false, id = "action_lock_background", highlightId = highlightId) {
-                    SettingsSwitchItem(
-                        icon = AppIcons.Lock,
-                        title = "切到后台后重新锁定",
-                        subtitle = "关闭后仅在冷启动时验证密码",
-                        checked = lockOnBackground,
-                        onCheckedChange = { checked ->
-                            scope.launch {
-                                settingsStorage.setAppLockLockOnBackground(checked)
-                                refreshAppLock()
-                            }
+                SettingsSwitchItem(
+                    icon = AppIcons.Lock,
+                    title = "切到后台后重新锁定",
+                    subtitle = "关闭后仅在冷启动时验证密码",
+                    checked = lockOnBackground,
+                    onCheckedChange = { checked ->
+                        scope.launch {
+                            settingsStorage.setAppLockLockOnBackground(checked)
+                            refreshAppLock()
                         }
-                    )
-                }
+                    },
+                    isTop = false,
+                    isBottom = false,
+                    id = "action_lock_background",
+                    highlightId = highlightId
+                )
             }
             item {
-                SettingsGroupSurface(isTop = false, isBottom = false, id = "action_change_pin", highlightId = highlightId) {
-                    SettingsItem(
-                        icon = AppIcons.Edit,
-                        title = "修改应用锁密码",
-                        onClick = { showSetPinDialog = true }
-                    )
-                }
+                SettingsItem(
+                    icon = AppIcons.Edit,
+                    title = "修改应用锁密码",
+                    isTop = false,
+                    isBottom = false,
+                    id = "action_change_pin",
+                    highlightId = highlightId,
+                    onClick = { showSetPinDialog = true }
+                )
             }
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = true, id = "action_screenshot", highlightId = highlightId) {
-                SettingsItem(
-                    icon = AppIcons.Screenshot,
-                    title = "截图设置",
-                    onClick = {
-                        context.startActivity(
-                            Intent(context, SettingsActivity::class.java).putExtra("page", 6)
-                        )
-                    }
-                )
-            }
+            SettingsItem(
+                icon = AppIcons.Screenshot,
+                title = "截图设置",
+                isTop = false,
+                isBottom = true,
+                id = "action_screenshot",
+                highlightId = highlightId,
+                onClick = {
+                    context.startActivity(
+                        Intent(context, SettingsActivity::class.java).putExtra("page", 6)
+                    )
+                }
+            )
         }
     }
 

@@ -283,85 +283,87 @@ fun AboutScreen(
             }
 
             SettingsGroupHeader("贡献者")
-            SettingsGroupSurface(isTop = true, isBottom = false) {
-                SettingsItem(
-                    icon = AppIcons.Person,
-                    title = "贡献者",
-                    subtitle = "查看对此项目做出贡献的用户",
-                    onClick = {
-                        context.startActivity(
-                            Intent(
-                                Intent.ACTION_VIEW,
-                                "https://github.com/murexide-project/Murexide/graphs/contributors".toUri()
-                            )
+            SettingsItem(
+                icon = AppIcons.Person,
+                title = "贡献者",
+                subtitle = "查看对此项目做出贡献的用户",
+                isTop = true,
+                isBottom = false,
+                onClick = {
+                    context.startActivity(
+                        Intent(
+                            Intent.ACTION_VIEW,
+                            "https://github.com/murexide-project/Murexide/graphs/contributors".toUri()
                         )
-                    }
-                )
-            }
-            SettingsGroupSurface(isTop = false, isBottom = true) {
-                SettingsItemCell(
-                    icon = AppIcons.Code,
-                    title = "编程语言",
-                    subtitle = "Kotlin, Jetpack Compose",
-                    onClick = { }
-                )
-            }
+                    )
+                }
+            )
+            SettingsItem(
+                endIcon = null,
+                icon = AppIcons.Code,
+                title = "编程语言",
+                subtitle = "Kotlin, Jetpack Compose",
+                isTop = false,
+                isBottom = true,
+                onClick = { }
+            )
 
             SettingsGroupHeader("许可证")
-            SettingsGroupSurface(isTop = true, isBottom = true) {
-                SettingsItemCell(
-                    icon = AppIcons.Book,
-                    title = "许可证",
-                    subtitle = "GNU General Public License v3.0",
-                    onClick = { }
-                )
-            }
+            SettingsItem(
+                endIcon = null,
+                icon = AppIcons.Book,
+                title = "许可证",
+                subtitle = "GNU General Public License v3.0",
+                isTop = true,
+                isBottom = true,
+                onClick = { }
+            )
 
             SettingsGroupHeader("相关链接")
-            SettingsGroupSurface(isTop = true, isBottom = false) {
-                SettingsItem(
-                    icon = AppIcons.Code,
-                    title = "GitHub",
-                    subtitle = "访问项目源码",
-                    onClick = {
-                        context.startActivity(
-                            Intent(
-                                Intent.ACTION_VIEW,
-                                "https://github.com/murexide-project/Murexide".toUri()
-                            )
+            SettingsItem(
+                icon = AppIcons.Code,
+                title = "GitHub",
+                subtitle = "访问项目源码",
+                isTop = true,
+                isBottom = false,
+                onClick = {
+                    context.startActivity(
+                        Intent(
+                            Intent.ACTION_VIEW,
+                            "https://github.com/murexide-project/Murexide".toUri()
                         )
-                    }
-                )
-            }
-            SettingsGroupSurface(isTop = false, isBottom = false) {
-                SettingsItem(
-                    icon = AppIcons.BugReport,
-                    title = "问题反馈",
-                    subtitle = "提交 Issue",
-                    onClick = {
-                        context.startActivity(
-                            Intent(
-                                Intent.ACTION_VIEW,
-                                "https://github.com/murexide-project/Murexide/issues".toUri()
-                            )
+                    )
+                }
+            )
+            SettingsItem(
+                icon = AppIcons.BugReport,
+                title = "问题反馈",
+                subtitle = "提交 Issue",
+                isTop = false,
+                isBottom = false,
+                onClick = {
+                    context.startActivity(
+                        Intent(
+                            Intent.ACTION_VIEW,
+                            "https://github.com/murexide-project/Murexide/issues".toUri()
                         )
-                    }
-                )
-            }
-            SettingsGroupSurface(isTop = false, isBottom = true) {
-                SettingsItem(
-                    icon = AppIcons.People,
-                    title = "交流群",
-                    onClick = {
-                        context.startActivity(
-                            Intent(
-                                Intent.ACTION_VIEW,
-                                "yunhu://chat-add?id=476660997&type=group".toUri()
-                            )
+                    )
+                }
+            )
+            SettingsItem(
+                icon = AppIcons.People,
+                title = "交流群",
+                isTop = false,
+                isBottom = true,
+                onClick = {
+                    context.startActivity(
+                        Intent(
+                            Intent.ACTION_VIEW,
+                            "yunhu://chat-add?id=476660997&type=group".toUri()
                         )
-                    }
-                )
-            }
+                    )
+                }
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
         }

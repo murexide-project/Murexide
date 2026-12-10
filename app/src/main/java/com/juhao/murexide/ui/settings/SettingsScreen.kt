@@ -210,22 +210,22 @@ fun SettingsScreen(
                         SettingsGroupHeader(group)
                     }
                     itemsIndexed(items, key = { _, it -> it.id }) { index, item ->
-                        SettingsGroupSurface(isTop = index == 0, isBottom = index == items.size - 1) {
-                            SettingsItem(
-                                icon = item.icon,
-                                title = item.title,
-                                onClick = {
-                                    searchScope.launch {
-                                        searchBarState.animateToCollapsed()
-                                    }
-                                    context.startActivity(
-                                        Intent(context, SettingsActivity::class.java)
-                                            .putExtra("page", item.page)
-                                            .putExtra("highlight_id", item.id)
-                                    )
+                        SettingsItem(
+                            icon = item.icon,
+                            title = item.title,
+                            isTop = index == 0,
+                            isBottom = index == items.size - 1,
+                            onClick = {
+                                searchScope.launch {
+                                    searchBarState.animateToCollapsed()
                                 }
-                            )
-                        }
+                                context.startActivity(
+                                    Intent(context, SettingsActivity::class.java)
+                                        .putExtra("page", item.page)
+                                        .putExtra("highlight_id", item.id)
+                                )
+                            }
+                        )
                     }
                 }
             }
@@ -313,111 +313,111 @@ private fun SettingsHomeScreen(
 
             item { SettingsGroupHeader("个性化") }
             item {
-                SettingsGroupSurface(isTop = true, isBottom = false) {
-                    SettingsItem(
-                        icon = AppIcons.Style,
-                        title = "应用外观",
-                        subtitle = "主题模式、主题颜色、高级材质等",
-                        onClick = { onOpenPage(1) }
-                    )
-                }
+                SettingsItem(
+                    icon = AppIcons.Style,
+                    title = "应用外观",
+                    subtitle = "主题模式、主题颜色、高级材质等",
+                    isTop = true,
+                    isBottom = false,
+                    onClick = { onOpenPage(1) }
+                )
             }
             item {
-                SettingsGroupSurface(isTop = false, isBottom = true) {
-                    SettingsItem(
-                        icon = AppIcons.ChatBubble,
-                        title = "消息气泡",
-                        subtitle = "自定义气泡透明度、圆角大小、控件显示等",
-                        onClick = { onOpenPage(2) }
-                    )
-                }
+                SettingsItem(
+                    icon = AppIcons.ChatBubble,
+                    title = "消息气泡",
+                    subtitle = "自定义气泡透明度、圆角大小、控件显示等",
+                    isTop = false,
+                    isBottom = true,
+                    onClick = { onOpenPage(2) }
+                )
             }
 
             item { SettingsGroupHeader("功能") }
             item {
-                SettingsGroupSurface(isTop = true, isBottom = false) {
-                    SettingsItem(
-                        icon = AppIcons.DragClick,
-                        title = "行为",
-                        subtitle = "大屏模式、截图、通知等",
-                        onClick = { onOpenPage(3) }
-                    )
-                }
+                SettingsItem(
+                    icon = AppIcons.DragClick,
+                    title = "行为",
+                    subtitle = "大屏模式、截图、通知等",
+                    isTop = true,
+                    isBottom = false,
+                    onClick = { onOpenPage(3) }
+                )
             }
             item {
-                SettingsGroupSurface(isTop = false, isBottom = false) {
-                    SettingsItem(
-                        icon = AppIcons.FolderZip,
-                        title = "分块文件传输",
-                        subtitle = "大文件分块上传、协议选择、下载还原",
-                        onClick = { onOpenPage(9) }
-                    )
-                }
+                SettingsItem(
+                    icon = AppIcons.FolderZip,
+                    title = "分块文件传输",
+                    subtitle = "大文件分块上传、协议选择、下载还原",
+                    isTop = false,
+                    isBottom = false,
+                    onClick = { onOpenPage(9) }
+                )
             }
             item {
-                SettingsGroupSurface(isTop = false, isBottom = false) {
-                    SettingsItem(
-                        icon = AppIcons.Link,
-                        title = "WebSocket",
-                        subtitle = "连接状态、自动重连开关",
-                        trailingContent = {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(
-                                        if (connected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.error
-                                    )
-                            )
-                        },
-                        onClick = { onOpenPage(5) }
-                    )
-                }
+                SettingsItem(
+                    icon = AppIcons.Link,
+                    title = "WebSocket",
+                    subtitle = "连接状态、自动重连开关",
+                    trailingContent = {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(
+                                    if (connected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.error
+                                )
+                        )
+                    },
+                    isTop = false,
+                    isBottom = false,
+                    onClick = { onOpenPage(5) }
+                )
             }
             item {
-                SettingsGroupSurface(isTop = false, isBottom = true) {
-                    SettingsItem(
-                        icon = AppIcons.Image,
-                        title = "聊天背景",
-                        subtitle = "为聊天设置背景图",
-                        onClick = {
-                            context.startActivity(Intent(context, ChatBackgroundActivity::class.java))
-                        }
-                    )
-                }
+                SettingsItem(
+                    icon = AppIcons.Image,
+                    title = "聊天背景",
+                    subtitle = "为聊天设置背景图",
+                    isTop = false,
+                    isBottom = true,
+                    onClick = {
+                        context.startActivity(Intent(context, ChatBackgroundActivity::class.java))
+                    }
+                )
             }
 
             item { SettingsGroupHeader("应用") }
             item {
-                SettingsGroupSurface(isTop = true, isBottom = false) {
-                    SettingsItem(
-                        icon = AppIcons.Build,
-                        title = "插件",
-                        subtitle = "导入 zip 扩展应用功能",
-                        onClick = { PluginManagerActivity.start(context) }
-                    )
-                }
+                SettingsItem(
+                    icon = AppIcons.Build,
+                    title = "插件",
+                    subtitle = "导入 zip 扩展应用功能",
+                    isTop = true,
+                    isBottom = false,
+                    onClick = { PluginManagerActivity.start(context) }
+                )
             }
             item {
-                SettingsGroupSurface(isTop = false, isBottom = false) {
-                    SettingsItem(
-                        icon = AppIcons.Update,
-                        title = "更新",
-                        subtitle = "检查更新、更新频道",
-                        onClick = { onOpenPage(4) }
-                    )
-                }
+                SettingsItem(
+                    icon = AppIcons.Update,
+                    title = "更新",
+                    subtitle = "检查更新、更新频道",
+                    isTop = false,
+                    isBottom = false,
+                    onClick = { onOpenPage(4) }
+                )
             }
             item {
-                SettingsGroupSurface(isTop = false, isBottom = true) {
-                    SettingsItem(
-                        icon = AppIcons.Person,
-                        title = "账号",
-                        subtitle = "切换账号、提取 Token、退出登录",
-                        onClick = { onOpenPage(7) }
-                    )
-                }
+                SettingsItem(
+                    icon = AppIcons.Person,
+                    title = "账号",
+                    subtitle = "切换账号、提取 Token、退出登录",
+                    isTop = false,
+                    isBottom = true,
+                    onClick = { onOpenPage(7) }
+                )
             }
             if (pluginFunctions.isNotEmpty()) {
                 item { SettingsGroupHeader("额外功能") }
@@ -425,17 +425,14 @@ private fun SettingsHomeScreen(
                     pluginFunctions,
                     key = { _, it -> "plugin_fn_${it.id}" }
                 ) { index, entry ->
-                    SettingsGroupSurface(
+                    SettingsItem(
+                        icon = resolvePluginIcon(entry.icon),
+                        title = entry.title,
+                        subtitle = entry.subtitle,
                         isTop = index == 0,
-                        isBottom = index == pluginFunctions.lastIndex
-                    ) {
-                        SettingsItem(
-                            icon = resolvePluginIcon(entry.icon),
-                            title = entry.title,
-                            subtitle = entry.subtitle,
-                            onClick = { PluginFunctionActivity.start(context, entry.id) }
-                        )
-                    }
+                        isBottom = index == pluginFunctions.lastIndex,
+                        onClick = { PluginFunctionActivity.start(context, entry.id) }
+                    )
                 }
             }
         }

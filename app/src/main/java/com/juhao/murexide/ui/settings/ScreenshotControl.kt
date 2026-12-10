@@ -54,60 +54,68 @@ fun ScreenshotControl(
     ) {
         item { SettingsGroupHeader("隐私") }
         item {
-            SettingsGroupSurface(isTop = true, isBottom = false, id = "screenshot_sender", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.Person,
-                    title = "隐藏发送者信息",
-                    subtitle = "隐藏消息发送者的名称和头像",
-                    checked = hideSenderInfo,
-                    onCheckedChange = { checked ->
-                        hideSenderInfo = checked
-                        scope.launch { settingsStorage.setScreenshotHideSenderInfo(checked) }
-                    }
-                )
-            }
+            SettingsSwitchItem(
+                icon = AppIcons.Person,
+                title = "隐藏发送者信息",
+                subtitle = "隐藏消息发送者的名称和头像",
+                checked = hideSenderInfo,
+                onCheckedChange = { checked ->
+                    hideSenderInfo = checked
+                    scope.launch { settingsStorage.setScreenshotHideSenderInfo(checked) }
+                },
+                isTop = true,
+                isBottom = false,
+                id = "screenshot_sender",
+                highlightId = highlightId
+            )
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = false, id = "screenshot_my_info", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.PersonOutline,
-                    title = "信息发送方匿名化",
-                    subtitle = "我的信息也显示为对方",
-                    checked = hideMyInfo,
-                    onCheckedChange = { checked ->
-                        hideMyInfo = checked
-                        scope.launch { settingsStorage.setScreenshotHideMyInfo(checked) }
-                    }
-                )
-            }
+            SettingsSwitchItem(
+                icon = AppIcons.PersonOutline,
+                title = "信息发送方匿名化",
+                subtitle = "我的信息也显示为对方",
+                checked = hideMyInfo,
+                onCheckedChange = { checked ->
+                    hideMyInfo = checked
+                    scope.launch { settingsStorage.setScreenshotHideMyInfo(checked) }
+                },
+                isTop = false,
+                isBottom = false,
+                id = "screenshot_my_info",
+                highlightId = highlightId
+            )
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = false, id = "screenshot_session", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.ChatBubble,
-                    title = "隐藏会话信息",
-                    subtitle = "隐藏会话名称和会话头像",
-                    checked = hideSessionInfo,
-                    onCheckedChange = { checked ->
-                        hideSessionInfo = checked
-                        scope.launch { settingsStorage.setScreenshotHideSessionInfo(checked) }
-                    }
-                )
-            }
+            SettingsSwitchItem(
+                icon = AppIcons.ChatBubble,
+                title = "隐藏会话信息",
+                subtitle = "隐藏会话名称和会话头像",
+                checked = hideSessionInfo,
+                onCheckedChange = { checked ->
+                    hideSessionInfo = checked
+                    scope.launch { settingsStorage.setScreenshotHideSessionInfo(checked) }
+                },
+                isTop = false,
+                isBottom = false,
+                id = "screenshot_session",
+                highlightId = highlightId
+            )
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = true, id = "screenshot_images", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.Image,
-                    title = "隐藏图片及表情包",
-                    subtitle = "截图中的图片和表情包将被遮挡",
-                    checked = hideImages,
-                    onCheckedChange = { checked ->
-                        hideImages = checked
-                        scope.launch { settingsStorage.setScreenshotHideImages(checked) }
-                    }
-                )
-            }
+            SettingsSwitchItem(
+                icon = AppIcons.Image,
+                title = "隐藏图片及表情包",
+                subtitle = "截图中的图片和表情包将被遮挡",
+                checked = hideImages,
+                onCheckedChange = { checked ->
+                    hideImages = checked
+                    scope.launch { settingsStorage.setScreenshotHideImages(checked) }
+                },
+                isTop = false,
+                isBottom = true,
+                id = "screenshot_images",
+                highlightId = highlightId
+            )
         }
     }
 }

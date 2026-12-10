@@ -105,43 +105,49 @@ fun WebSocketControl(
 
         item { SettingsGroupHeader("WebSocket") }
         item {
-            SettingsGroupSurface(isTop = true, isBottom = false, id = "ws_enable", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.Link,
-                    title = "启用 WebSocket",
-                    subtitle = "关闭后将不再连接，重启应用生效",
-                    checked = wsEnabled,
-                    onCheckedChange = { enabled ->
-                        wsEnabled = enabled
-                        scope.launch { settingsStorage.setWsEnabled(enabled) }
-                    }
-                )
-            }
+            SettingsSwitchItem(
+                icon = AppIcons.Link,
+                title = "启用 WebSocket",
+                subtitle = "关闭后将不再连接，重启应用生效",
+                checked = wsEnabled,
+                onCheckedChange = { enabled ->
+                    wsEnabled = enabled
+                    scope.launch { settingsStorage.setWsEnabled(enabled) }
+                },
+                isTop = true,
+                isBottom = false,
+                id = "ws_enable",
+                highlightId = highlightId
+            )
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = false, id = "ws_battery", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.BatteryPlus,
-                    title = "忽略电池优化",
-                    subtitle = "忽略电池优化以减少后台被杀概率",
-                    checked = batteryOptimizationIgnored,
-                    isEnabled = !batteryOptimizationIgnored,
-                    onCheckedChange = { enabled ->
-                        requestIgnoreBatteryOptimizations(context, enabled)
-                    }
-                )
-            }
+            SettingsSwitchItem(
+                icon = AppIcons.BatteryPlus,
+                title = "忽略电池优化",
+                subtitle = "忽略电池优化以减少后台被杀概率",
+                checked = batteryOptimizationIgnored,
+                isEnabled = !batteryOptimizationIgnored,
+                onCheckedChange = { enabled ->
+                    requestIgnoreBatteryOptimizations(context, enabled)
+                },
+                isTop = false,
+                isBottom = false,
+                id = "ws_battery",
+                highlightId = highlightId
+            )
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = true, id = "ws_reconnect", highlightId = highlightId) {
-                SettingsItem(
-                    icon = AppIcons.Refresh,
-                    title = "重启连接",
-                    isEnabled = wsEnabled,
-                    subtitle = "立即断开并重新建立 WebSocket 连接",
-                    onClick = { wsManager.manualReconnect() }
-                )
-            }
+            SettingsItem(
+                icon = AppIcons.Refresh,
+                title = "重启连接",
+                isEnabled = wsEnabled,
+                subtitle = "立即断开并重新建立 WebSocket 连接",
+                isTop = false,
+                isBottom = true,
+                id = "ws_reconnect",
+                highlightId = highlightId,
+                onClick = { wsManager.manualReconnect() }
+            )
         }
     }
 }

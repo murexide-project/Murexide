@@ -27,7 +27,7 @@ import com.juhao.murexide.ui.components.Avatar
 import com.juhao.murexide.ui.components.CustomItemCell
 import com.juhao.murexide.ui.components.SettingsGroupHeader
 import com.juhao.murexide.ui.components.SettingsGroupSurface
-import com.juhao.murexide.ui.components.SettingsItemCell
+import com.juhao.murexide.ui.components.SettingsItem
 import com.juhao.murexide.ui.components.SettingsSwitchItem
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -185,15 +185,15 @@ fun BotSettingsScreen(
                     )
                 }
             }
-            SettingsGroupSurface(isTop = false, isBottom = true) {
-                SettingsSwitchItem(
-                    icon = AppIcons.Lock,
-                    title = "私有机器人",
-                    subtitle = "开启后不在机器人商店展示",
-                    checked = uiState.isPrivate,
-                    onCheckedChange = viewModel::togglePrivate
-                )
-            }
+            SettingsSwitchItem(
+                icon = AppIcons.Lock,
+                title = "私有机器人",
+                subtitle = "开启后不在机器人商店展示",
+                checked = uiState.isPrivate,
+                onCheckedChange = viewModel::togglePrivate,
+                isTop = false,
+                isBottom = true
+            )
 
             SettingsGroupHeader("消息订阅")
             SettingsGroupSurface(isTop = true, isBottom = false) {
@@ -248,40 +248,42 @@ fun BotSettingsScreen(
             }
 
             SettingsGroupHeader("Token")
-            SettingsGroupSurface(isTop = true, isBottom = false) {
-                SettingsItemCell(
-                    icon = AppIcons.Key,
-                    endIcon = if (uiState.tokenVisible) AppIcons.VisibilityOff else AppIcons.Visibility,
-                    title = if (uiState.tokenVisible) uiState.botToken else maskToken(uiState.botToken),
-                    subtitle = "点击显示 / 隐藏",
-                    onClick = viewModel::toggleTokenVisible
-                )
-            }
-            SettingsGroupSurface(isTop = false, isBottom = false) {
-                SettingsItemCell(
-                    icon = AppIcons.ContentCopy,
-                    title = "复制 Token",
-                    isEnabled = uiState.botToken.isNotEmpty(),
-                    onClick = {
-                        scope.launch {
-                            clipboard.setClipEntry(
-                                ClipEntry(ClipData.newPlainText("bot token", uiState.botToken))
-                            )
-                            Toast.makeText(context, "已复制", Toast.LENGTH_SHORT).show()
-                        }
+            SettingsItem(
+                icon = AppIcons.Key,
+                endIcon = if (uiState.tokenVisible) AppIcons.VisibilityOff else AppIcons.Visibility,
+                title = if (uiState.tokenVisible) uiState.botToken else maskToken(uiState.botToken),
+                subtitle = "点击显示 / 隐藏",
+                isTop = true,
+                isBottom = false,
+                onClick = viewModel::toggleTokenVisible
+            )
+            SettingsItem(
+                endIcon = null,
+                icon = AppIcons.ContentCopy,
+                title = "复制 Token",
+                isEnabled = uiState.botToken.isNotEmpty(),
+                isTop = false,
+                isBottom = false,
+                onClick = {
+                    scope.launch {
+                        clipboard.setClipEntry(
+                            ClipEntry(ClipData.newPlainText("bot token", uiState.botToken))
+                        )
+                        Toast.makeText(context, "已复制", Toast.LENGTH_SHORT).show()
                     }
-                )
-            }
-            SettingsGroupSurface(isTop = false, isBottom = true) {
-                SettingsItemCell(
-                    icon = AppIcons.Refresh,
-                    title = if (uiState.isResettingToken) "重置中…" else "重置 Token",
-                    subtitle = "旧 Token 将立即失效",
-                    isDestructive = true,
-                    isEnabled = !uiState.isResettingToken,
-                    onClick = { viewModel.showResetConfirm(true) }
-                )
-            }
+                }
+            )
+            SettingsItem(
+                endIcon = null,
+                icon = AppIcons.Refresh,
+                title = if (uiState.isResettingToken) "重置中…" else "重置 Token",
+                subtitle = "旧 Token 将立即失效",
+                isDestructive = true,
+                isEnabled = !uiState.isResettingToken,
+                isTop = false,
+                isBottom = true,
+                onClick = { viewModel.showResetConfirm(true) }
+            )
 
             Spacer(Modifier.height(24.dp))
         }

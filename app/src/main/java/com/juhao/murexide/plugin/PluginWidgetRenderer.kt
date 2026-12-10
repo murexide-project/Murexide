@@ -29,7 +29,6 @@ import coil.Coil
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.juhao.murexide.ui.components.SettingsGroupSurface
-import com.juhao.murexide.ui.components.SettingsItem
 import com.juhao.murexide.ui.icons.AppIcons
 import java.io.File
 import kotlin.math.round
@@ -330,18 +329,37 @@ fun PluginWidgetRenderer(
                     onSurfaceVariant = color ?: scheme.onSurfaceVariant
                 )
             ) {
-                SettingsGroupSurface(isTop = true, isBottom = true, onClick = onEvent) {
+                SettingsGroupSurface(
+                    isTop = true,
+                    isBottom = true,
+                    enabled = enabled,
+                    onClick = onEvent,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    leadingContent = widget.icon?.let { iconName ->
+                        {
+                            Icon(
+                                imageVector = iconOf(iconName),
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                ) {
                     Column {
-                        SettingsItem(
-                            title = PluginExecutor.interpolate(widget.title ?: widget.content.orEmpty(), env, pluginId),
-                            subtitle = widget.subtitle?.let { PluginExecutor.interpolate(it, env, pluginId) },
-                            icon = widget.icon?.let(::iconOf),
-                            isEnabled = enabled,
-                            onClick = onEvent
+                        Text(
+                            text = PluginExecutor.interpolate(widget.title ?: widget.content.orEmpty(), env, pluginId),
+                            style = MaterialTheme.typography.titleMedium
                         )
+                        widget.subtitle?.let { subtitle ->
+                            Text(
+                                text = PluginExecutor.interpolate(subtitle, env, pluginId),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         if (widget.children.isNotEmpty()) {
                             Column(
-                                modifier = Modifier.padding(12.dp).alpha(if (enabled) 1f else 0.38f),
+                                modifier = Modifier.padding(top = 12.dp).alpha(if (enabled) 1f else 0.38f),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 widget.children.forEach { child ->

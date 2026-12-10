@@ -272,43 +272,49 @@ fun BubbleControl(
             }
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = false, id = "bubble_avatar_theme", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.Palette,
-                    title = "跟随头像配色",
-                    subtitle = "根据发送者头像颜色，为气泡内部生成独立主题",
-                    checked = bubbleAvatarTheme,
-                    onCheckedChange = { checked ->
-                        scope.launch { settingsStorage.setBubbleAvatarTheme(checked) }
-                    }
-                )
-            }
+            SettingsSwitchItem(
+                icon = AppIcons.Palette,
+                title = "跟随头像配色",
+                subtitle = "根据发送者头像颜色，为气泡内部生成独立主题",
+                checked = bubbleAvatarTheme,
+                onCheckedChange = { checked ->
+                    scope.launch { settingsStorage.setBubbleAvatarTheme(checked) }
+                },
+                isTop = false,
+                isBottom = false,
+                id = "bubble_avatar_theme",
+                highlightId = highlightId
+            )
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = false, id = "bubble_my_avatar", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.Face,
-                    title = "显示我的头像",
-                    subtitle = "在我发送的消息气泡旁显示我的头像",
-                    checked = showMyBubbleAvatar,
-                    onCheckedChange = { checked ->
-                        scope.launch { settingsStorage.setShowMyBubbleAvatar(checked) }
-                    }
-                )
-            }
+            SettingsSwitchItem(
+                icon = AppIcons.Face,
+                title = "显示我的头像",
+                subtitle = "在我发送的消息气泡旁显示我的头像",
+                checked = showMyBubbleAvatar,
+                onCheckedChange = { checked ->
+                    scope.launch { settingsStorage.setShowMyBubbleAvatar(checked) }
+                },
+                isTop = false,
+                isBottom = false,
+                id = "bubble_my_avatar",
+                highlightId = highlightId
+            )
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = true, id = "bubble_tags", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.Tag,
-                    title = "显示用户标签",
-                    subtitle = "在发送者名称旁显示Ta的标签",
-                    checked = showMsgTags,
-                    onCheckedChange = { checked ->
-                        scope.launch { settingsStorage.setShowMsgTags(checked) }
-                    }
-                )
-            }
+            SettingsSwitchItem(
+                icon = AppIcons.Tag,
+                title = "显示用户标签",
+                subtitle = "在发送者名称旁显示Ta的标签",
+                checked = showMsgTags,
+                onCheckedChange = { checked ->
+                    scope.launch { settingsStorage.setShowMsgTags(checked) }
+                },
+                isTop = false,
+                isBottom = true,
+                id = "bubble_tags",
+                highlightId = highlightId
+            )
         }
     }
 }

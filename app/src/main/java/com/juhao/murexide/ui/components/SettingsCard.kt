@@ -56,12 +56,18 @@ fun SettingsGroupHeader(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsGroupSurface(
     isTop: Boolean = false,
     isBottom: Boolean = false,
     id: String? = null,
     highlightId: String? = null,
+    enabled: Boolean = true,
+    leadingContent: (@Composable () -> Unit)? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
+    supportingContent: (@Composable () -> Unit)? = null,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     onClick: () -> Unit = {},
     content: @Composable () -> Unit
 ) {
@@ -88,14 +94,28 @@ fun SettingsGroupSurface(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 1.dp)
     ) {
-        Surface(
-            shape = shape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        SegmentedListItem(
+            onClick = onClick,
             modifier = Modifier.fillMaxWidth(),
-            onClick = onClick
-        ) {
-            content()
-        }
+            enabled = enabled,
+            verticalAlignment = Alignment.CenterVertically,
+            shapes = ListItemShapes(
+                shape = shape,
+                pressedShape = shape,
+                focusedShape = shape,
+                hoveredShape = shape,
+                draggedShape = shape,
+                selectedShape = shape
+            ),
+            colors = ListItemDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            ),
+            leadingContent = leadingContent,
+            trailingContent = trailingContent,
+            supportingContent = supportingContent,
+            contentPadding = contentPadding,
+            content = content
+        )
         if (alpha > 0.01f) {
             Box(
                 modifier = Modifier
@@ -109,26 +129,6 @@ fun SettingsGroupSurface(
 }
 
 @Composable
-fun SettingsCustomItem(
-    onClick: (() -> Unit)? = null,
-    content: @Composable () -> Unit
-) {
-    if (onClick != null) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-        ) {
-            content()
-        }
-    } else {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            content()
-        }
-    }
-}
-
-@Composable
 fun SettingsItem(
     icon: ImageVector? = null,
     title: String,
@@ -136,105 +136,51 @@ fun SettingsItem(
     isEnabled: Boolean = true,
     isDestructive: Boolean = false,
     trailingContent: (@Composable () -> Unit)? = null,
+    endIcon: ImageVector? = AppIcons.NavigateNext,
+    isTop: Boolean = false,
+    isBottom: Boolean = false,
+    id: String? = null,
+    highlightId: String? = null,
     onClick: () -> Unit = {}
 ) {
-    SettingsCustomItem(onClick = { if (isEnabled) onClick() }) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .alpha(if (isEnabled) 1f else 0.38f),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(Modifier.width(16.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (isDestructive) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.onSurface
-                )
-                if (subtitle != null) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+    SettingsGroupSurface(
+        isTop = isTop,
+        isBottom = isBottom,
+        id = id,
+        highlightId = highlightId,
+        enabled = isEnabled,
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        leadingContent = icon?.let { image ->
+            { Icon(imageVector = image, contentDescription = null, modifier = Modifier.size(24.dp)) }
+        },
+        supportingContent = subtitle?.let { text ->
+            { Text(text = text, style = MaterialTheme.typography.bodySmall) }
+        },
+        trailingContent = if (trailingContent != null || endIcon != null) {
+            {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    trailingContent?.invoke()
+                    if (trailingContent != null && endIcon != null) Spacer(Modifier.width(4.dp))
+                    endIcon?.let { image ->
+                        AutoMirroredIcon(
+                            image,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = LocalContentColor.current.copy(alpha = 0.5f)
+                        )
+                    }
                 }
             }
-            if (trailingContent != null) {
-                trailingContent()
-                Spacer(Modifier.width(4.dp))
-            }
-            AutoMirroredIcon(
-                AppIcons.NavigateNext,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-            )
-        }
-    }
-}
-
-@Composable
-fun SettingsItemCell(
-    icon: ImageVector? = null,
-    title: String,
-    subtitle: String? = null,
-    isEnabled: Boolean = true,
-    isDestructive: Boolean = false,
-    endIcon: ImageVector? = null,
-    onClick: () -> Unit = {}
-) {
-    SettingsCustomItem(onClick = { if (isEnabled) onClick() }) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .alpha(if (isEnabled) 1f else 0.38f),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(Modifier.width(16.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (isDestructive) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.onSurface
-                )
-                if (subtitle != null) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            if (endIcon != null) {
-                Icon(
-                    imageVector = endIcon,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                )
-            }
-        }
+        } else null
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (isDestructive) {
+                MaterialTheme.colorScheme.error.copy(alpha = if (isEnabled) 1f else 0.38f)
+            } else LocalContentColor.current
+        )
     }
 }
 
@@ -246,48 +192,32 @@ fun SettingsSwitchItem(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     isEnabled: Boolean = true,
-    isDestructive: Boolean = false
+    isDestructive: Boolean = false,
+    isTop: Boolean = false,
+    isBottom: Boolean = false,
+    id: String? = null,
+    highlightId: String? = null
 ) {
-    SettingsCustomItem(onClick = { if (isEnabled) onCheckedChange(!checked) }) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
-                .alpha(if (isEnabled) 1f else 0.38f),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(Modifier.width(16.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (isDestructive) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.onSurface
-                )
-                if (subtitle != null) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            Spacer(Modifier.width(8.dp))
+    SettingsItem(
+        endIcon = null,
+        icon = icon,
+        title = title,
+        subtitle = subtitle,
+        isEnabled = isEnabled,
+        isDestructive = isDestructive,
+        isTop = isTop,
+        isBottom = isBottom,
+        id = id,
+        highlightId = highlightId,
+        onClick = { onCheckedChange(!checked) },
+        trailingContent = {
             StyledSwitch(
                 checked = checked,
                 onCheckedChange = null,
                 enabled = isEnabled
             )
         }
-    }
+    )
 }
 
 @Composable
@@ -298,73 +228,58 @@ fun SettingsDropdownItem(
     options: List<Pair<String, String>>,
     selectedValue: String,
     onOptionSelected: (String) -> Unit,
-    isEnabled: Boolean = true
+    isEnabled: Boolean = true,
+    isTop: Boolean = false,
+    isBottom: Boolean = false,
+    id: String? = null,
+    highlightId: String? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
     val selectedLabel = options.firstOrNull { it.first == selectedValue }?.second ?: selectedValue
 
-    SettingsCustomItem(onClick = { if (isEnabled) expanded = true }) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .alpha(if (isEnabled) 1f else 0.38f),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(Modifier.width(16.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                if (subtitle != null) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+    SettingsItem(
+        endIcon = null,
+        icon = icon,
+        title = title,
+        subtitle = subtitle,
+        isEnabled = isEnabled,
+        isDestructive = false,
+        isTop = isTop,
+        isBottom = isBottom,
+        id = id,
+        highlightId = highlightId,
+        onClick = { expanded = true },
+        trailingContent = {
+            Box {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(text = selectedLabel, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        imageVector = AppIcons.KeyboardArrowDown,
+                        contentDescription = "选择",
+                        modifier = Modifier.size(20.dp)
                     )
                 }
-            }
-            Text(
-                text = selectedLabel,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.width(4.dp))
-            Icon(
-                imageVector = AppIcons.KeyboardArrowDown,
-                contentDescription = "选择",
-                modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false }
-            ) {
-                options.forEach { (value, label) ->
-                    DropdownMenuItem(
-                        text = { Text(label) },
-                        onClick = {
-                            onOptionSelected(value)
-                            expanded = false
-                        },
-                        trailingIcon = if (selectedValue == value) {
-                            { Icon(AppIcons.Check, contentDescription = "已选中") }
-                        } else null
-                    )
+                DropdownMenu(
+                    expanded = expanded && isEnabled,
+                    onDismissRequest = { expanded = false }
+                ) {
+                    options.forEach { (value, label) ->
+                        DropdownMenuItem(
+                            text = { Text(label) },
+                            onClick = {
+                                onOptionSelected(value)
+                                expanded = false
+                            },
+                            trailingIcon = if (selectedValue == value) {
+                                { Icon(AppIcons.Check, contentDescription = "已选中") }
+                            } else null
+                        )
+                    }
                 }
             }
         }
-    }
+    )
 }
 
 @Composable

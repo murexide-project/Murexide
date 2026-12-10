@@ -187,69 +187,79 @@ fun AccountControl(
 
         item { SettingsGroupHeader("账号") }
         item {
-            SettingsGroupSurface(isTop = true, isBottom = false, id = "account_switch", highlightId = highlightId) {
+            SettingsItem(
+                icon = AppIcons.People,
+                title = "切换账号",
+                isTop = true,
+                isBottom = false,
+                id = "account_switch",
+                highlightId = highlightId,
+                onClick = {
+                    context.startActivity(Intent(context, SwitchAccountActivity::class.java))
+                }
+            )
+        }
+        securityActions.forEach { action ->
+            item(key = action.id) {
                 SettingsItem(
-                    icon = AppIcons.People,
-                    title = "切换账号",
+                    icon = if (action == AccountSecurityAction.Password) AppIcons.Lock else AppIcons.Edit,
+                    title = action.title,
+                    subtitle = when (action) {
+                        AccountSecurityAction.Email -> currentUserInfo?.email
+                        AccountSecurityAction.Phone -> currentUserInfo?.phone?.ifBlank { "未绑定手机号" }
+                        else -> null
+                    },
+                    isTop = false,
+                    isBottom = false,
+                    id = action.id,
+                    highlightId = highlightId,
                     onClick = {
-                        context.startActivity(Intent(context, SwitchAccountActivity::class.java))
+                        when {
+                            action == AccountSecurityAction.Password && currentUserInfo == null ->
+                                Toast.makeText(context, "暂未获取账号信息，请稍后重试", Toast.LENGTH_SHORT).show()
+                            action == AccountSecurityAction.Password && currentUserInfo?.email?.isBlank() == true ->
+                                Toast.makeText(context, "请先绑定邮箱后再修改密码", Toast.LENGTH_SHORT).show()
+                            else -> securityAction = action
+                        }
                     }
                 )
             }
         }
-        securityActions.forEach { action ->
-            item(key = action.id) {
-                SettingsGroupSurface(isTop = false, isBottom = false, id = action.id, highlightId = highlightId) {
-                    SettingsItem(
-                        icon = if (action == AccountSecurityAction.Password) AppIcons.Lock else AppIcons.Edit,
-                        title = action.title,
-                        subtitle = when (action) {
-                            AccountSecurityAction.Email -> currentUserInfo?.email
-                            AccountSecurityAction.Phone -> currentUserInfo?.phone?.ifBlank { "未绑定手机号" }
-                            else -> null
-                        },
-                        onClick = {
-                            when {
-                                action == AccountSecurityAction.Password && currentUserInfo == null ->
-                                    Toast.makeText(context, "暂未获取账号信息，请稍后重试", Toast.LENGTH_SHORT).show()
-                                action == AccountSecurityAction.Password && currentUserInfo?.email?.isBlank() == true ->
-                                    Toast.makeText(context, "请先绑定邮箱后再修改密码", Toast.LENGTH_SHORT).show()
-                                else -> securityAction = action
-                            }
-                        }
-                    )
-                }
-            }
-        }
         item(key = "account_devices") {
-            SettingsGroupSurface(isTop = false, isBottom = false, id = "account_devices", highlightId = highlightId) {
-                SettingsItem(
-                    icon = AppIcons.LaptopChromebook,
-                    title = "在线设备",
-                    onClick = { showOnlineDevicesDialog = true }
-                )
-            }
+            SettingsItem(
+                icon = AppIcons.LaptopChromebook,
+                title = "在线设备",
+                isTop = false,
+                isBottom = false,
+                id = "account_devices",
+                highlightId = highlightId,
+                onClick = { showOnlineDevicesDialog = true }
+            )
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = false, id = "account_token", highlightId = highlightId) {
-                SettingsItem(
-                    icon = AppIcons.Key,
-                    title = "提取账号 Token",
-                    subtitle = "提取当前账号的 Token 至剪贴板",
-                    isDestructive = true,
-                    onClick = { showGetTokenDialog = true }
-                )
-            }
+            SettingsItem(
+                icon = AppIcons.Key,
+                title = "提取账号 Token",
+                subtitle = "提取当前账号的 Token 至剪贴板",
+                isDestructive = true,
+                isTop = false,
+                isBottom = false,
+                id = "account_token",
+                highlightId = highlightId,
+                onClick = { showGetTokenDialog = true }
+            )
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = true, id = "account_logout", highlightId = highlightId) {
-                SettingsItem(
-                    icon = AppIcons.Logout,
-                    title = "退出登录",
-                    isDestructive = true,
-                    onClick = { showLogoutDialog = true }
-                )
-            }
+            SettingsItem(
+                icon = AppIcons.Logout,
+                title = "退出登录",
+                isDestructive = true,
+                isTop = false,
+                isBottom = true,
+                id = "account_logout",
+                highlightId = highlightId,
+                onClick = { showLogoutDialog = true }
+            )
         }
     }
 }

@@ -933,7 +933,7 @@ private fun MessageContentRouter(
             textMeasurer.measure(
                 text = AnnotatedString(timeText),
                 style = timeTextStyle
-            ).size.width + with(density) { 8.dp.roundToPx() }
+            ).size.width + with(density) { 16.dp.roundToPx() }
         }
     }
     

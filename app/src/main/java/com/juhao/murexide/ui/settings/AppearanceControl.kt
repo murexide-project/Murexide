@@ -172,49 +172,49 @@ fun AppearanceControl(
         }
         item {
             SettingsGroupSurface(isTop = true, isBottom = false, id = "appearance_theme_mode", highlightId = highlightId) {
-                SettingsCustomItem {
-                    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = AppIcons.WbSunny,
-                                contentDescription = null,
-                                modifier = Modifier.size(24.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.width(16.dp))
-                            Text(
-                                text = "主题模式",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        ThemeModeButtonGroup(
-                            selectedMode = themeMode,
-                            onModeSelected = { value ->
-                                UiState.themeMode.value = value
-                                scope.launch { settingsStorage.setThemeMode(value) }
-                            }
+                Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = AppIcons.WbSunny,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Text(
+                            text = "主题模式",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
-                }
-            }
-        }
-        if (isDark) {
-            item {
-                SettingsGroupSurface(isTop = false, isBottom = false, id = "appearance_oled", highlightId = highlightId) {
-                    SettingsSwitchItem(
-                        icon = AppIcons.Contrast,
-                        title = "纯黑模式",
-                        subtitle = "使用纯黑背景，适合 OLED 屏幕",
-                        checked = themeMode == "oled",
-                        onCheckedChange = { enabled ->
-                            val value = if (enabled) "oled" else "dark"
+                    Spacer(modifier = Modifier.height(12.dp))
+                    ThemeModeButtonGroup(
+                        selectedMode = themeMode,
+                        onModeSelected = { value ->
                             UiState.themeMode.value = value
                             scope.launch { settingsStorage.setThemeMode(value) }
                         }
                     )
                 }
+            }
+        }
+        if (isDark) {
+            item {
+                SettingsSwitchItem(
+                    icon = AppIcons.Contrast,
+                    title = "纯黑模式",
+                    subtitle = "使用纯黑背景，适合 OLED 屏幕",
+                    checked = themeMode == "oled",
+                    onCheckedChange = { enabled ->
+                        val value = if (enabled) "oled" else "dark"
+                        UiState.themeMode.value = value
+                        scope.launch { settingsStorage.setThemeMode(value) }
+                    },
+                    isTop = false,
+                    isBottom = false,
+                    id = "appearance_oled",
+                    highlightId = highlightId
+                )
             }
         }
         item {
@@ -231,38 +231,42 @@ fun AppearanceControl(
             }
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = true, id = "appearance_advanced_materials", highlightId = highlightId) {
-                SettingsItem(
-                    icon = AppIcons.Opacity,
-                    title = "高级材质",
-                    subtitle = when {
-                        !advancedMaterialsEnabled -> "已关闭 · 半透明遮罩"
-                        materialMode == AdvancedMaterialMode.LIQUID -> "已开启 · 液态玻璃"
-                        else -> "已开启 · 毛玻璃（模糊）"
-                    },
-                    onClick = {
-                        context.startActivity(
-                            Intent(context, SettingsActivity::class.java).putExtra("page", 8)
-                        )
-                    }
-                )
-            }
+            SettingsItem(
+                icon = AppIcons.Opacity,
+                title = "高级材质",
+                subtitle = when {
+                    !advancedMaterialsEnabled -> "已关闭 · 半透明遮罩"
+                    materialMode == AdvancedMaterialMode.LIQUID -> "已开启 · 液态玻璃"
+                    else -> "已开启 · 毛玻璃（模糊）"
+                },
+                isTop = false,
+                isBottom = true,
+                id = "appearance_advanced_materials",
+                highlightId = highlightId,
+                onClick = {
+                    context.startActivity(
+                        Intent(context, SettingsActivity::class.java).putExtra("page", 8)
+                    )
+                }
+            )
         }
 
         // 界面
         item { SettingsGroupHeader("界面") }
         item {
-            SettingsGroupSurface(isTop = true, isBottom = false, id = "appearance_background", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.Image,
-                    title = "显示会话背景",
-                    subtitle = "在会话页面显示设定的背景",
-                    checked = showBackground,
-                    onCheckedChange = { checked ->
-                        scope.launch { settingsStorage.setShowBackground(checked) }
-                    }
-                )
-            }
+            SettingsSwitchItem(
+                icon = AppIcons.Image,
+                title = "显示会话背景",
+                subtitle = "在会话页面显示设定的背景",
+                checked = showBackground,
+                onCheckedChange = { checked ->
+                    scope.launch { settingsStorage.setShowBackground(checked) }
+                },
+                isTop = true,
+                isBottom = false,
+                id = "appearance_background",
+                highlightId = highlightId
+            )
         }
         if (showBackground) {
             item {
@@ -386,57 +390,65 @@ fun AppearanceControl(
             }
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = false, id = "appearance_square_avatar", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.People,
-                    title = "圆角矩形头像",
-                    subtitle = "将好友和群组头像显示为圆角矩形",
-                    checked = squareAvatar,
-                    onCheckedChange = { checked ->
-                        UiState.squareAvatar.value = checked
-                        scope.launch { settingsStorage.setSquareAvatar(checked) }
-                    }
-                )
-            }
+            SettingsSwitchItem(
+                icon = AppIcons.People,
+                title = "圆角矩形头像",
+                subtitle = "将好友和群组头像显示为圆角矩形",
+                checked = squareAvatar,
+                onCheckedChange = { checked ->
+                    UiState.squareAvatar.value = checked
+                    scope.launch { settingsStorage.setSquareAvatar(checked) }
+                },
+                isTop = false,
+                isBottom = false,
+                id = "appearance_square_avatar",
+                highlightId = highlightId
+            )
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = false, id = "appearance_float_bar", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.BottomBar,
-                    title = "主页悬浮底栏",
-                    subtitle = "开启悬浮底栏可同时显示玻璃效果",
-                    checked = floatBottomBarEnabled,
-                    onCheckedChange = { checked ->
-                        scope.launch { settingsStorage.setFloatBottomBar(checked) }
-                    }
-                )
-            }
+            SettingsSwitchItem(
+                icon = AppIcons.BottomBar,
+                title = "主页悬浮底栏",
+                subtitle = "开启悬浮底栏可同时显示玻璃效果",
+                checked = floatBottomBarEnabled,
+                onCheckedChange = { checked ->
+                    scope.launch { settingsStorage.setFloatBottomBar(checked) }
+                },
+                isTop = false,
+                isBottom = false,
+                id = "appearance_float_bar",
+                highlightId = highlightId
+            )
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = false, id = "appearance_float_top_bar", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.ArrowUpward,
-                    title = "悬浮顶栏",
-                    subtitle = "开启后部分页面顶栏可使用悬浮玻璃栏",
-                    checked = floatingTopBarEnabled,
-                    onCheckedChange = { checked ->
-                        scope.launch { settingsStorage.setFloatingTopBar(checked) }
-                    }
-                )
-            }
+            SettingsSwitchItem(
+                icon = AppIcons.ArrowUpward,
+                title = "悬浮顶栏",
+                subtitle = "开启后部分页面顶栏可使用悬浮玻璃栏",
+                checked = floatingTopBarEnabled,
+                onCheckedChange = { checked ->
+                    scope.launch { settingsStorage.setFloatingTopBar(checked) }
+                },
+                isTop = false,
+                isBottom = false,
+                id = "appearance_float_top_bar",
+                highlightId = highlightId
+            )
         }
         item {
-            SettingsGroupSurface(isTop = false, isBottom = true, id = "appearance_merge_sticky", highlightId = highlightId) {
-                SettingsSwitchItem(
-                    icon = AppIcons.Keep,
-                    title = "合并置顶会话",
-                    subtitle = "开启后置顶会话将合并至会话列表中而不是单独显示置顶栏",
-                    checked = mergeStickyEnabled,
-                    onCheckedChange = { checked ->
-                        scope.launch { settingsStorage.setMergeSticky(checked) }
-                    }
-                )
-            }
+            SettingsSwitchItem(
+                icon = AppIcons.Keep,
+                title = "合并置顶会话",
+                subtitle = "开启后置顶会话将合并至会话列表中而不是单独显示置顶栏",
+                checked = mergeStickyEnabled,
+                onCheckedChange = { checked ->
+                    scope.launch { settingsStorage.setMergeSticky(checked) }
+                },
+                isTop = false,
+                isBottom = true,
+                id = "appearance_merge_sticky",
+                highlightId = highlightId
+            )
         }
     }
 }
