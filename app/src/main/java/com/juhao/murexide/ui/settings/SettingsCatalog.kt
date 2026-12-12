@@ -62,6 +62,7 @@ val AllSettingsIndex: List<SettingsItemSpec> = listOf(
     SettingsItemSpec("action_big_screen", 3, "行为", "大屏模式", AppIcons.LaptopChromebook),
     SettingsItemSpec("action_enter_send", 3, "行为", "按回车键发送", AppIcons.Keyboard),
     SettingsItemSpec("action_swipe_reply", 3, "行为", "左滑引用消息", AppIcons.FormatQuote),
+    SettingsItemSpec("action_blocked_users", 3, "行为", "屏蔽用户", AppIcons.Person),
     SettingsItemSpec("action_obfuscation_placeholder", 3, "行为", "混淆消息占位文本", AppIcons.Edit),
     SettingsItemSpec("action_app_lock", 3, "行为", "应用锁", AppIcons.Lock),
     SettingsItemSpec("action_lock_background", 3, "行为", "切到后台后重新锁定", AppIcons.Lock),

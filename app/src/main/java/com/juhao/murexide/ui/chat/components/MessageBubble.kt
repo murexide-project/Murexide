@@ -142,6 +142,14 @@ fun MessageBubble(
     onCreateExpression: (String) -> Unit = {},
     avatarThemeEnabled: Boolean = false
 ) {
+    val blockedUserIds by UiState.blockedUserIds
+    if (message.senderId.isNotBlank() && message.senderId in blockedUserIds) {
+        Box(modifier = modifier.fillMaxWidth()) {
+            TipContent(content = "被拒收的消息")
+        }
+        return
+    }
+
     var showDetails by remember(message.msgId) { mutableStateOf(false) }
     val clipboardManager = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -906,6 +914,16 @@ private fun MessageMenu(
             )
         }
 
+        if (message.isEdited) {
+            DropdownMenuItem(
+                text = { Text("编辑历史") },
+                onClick = { onEditIconClick(message.msgId) },
+                leadingIcon = {
+                    Icon(AppIcons.History, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
+            )
+        }
+        
         DropdownMenuItem(
             text = { Text("消息详情") },
             onClick = {
@@ -916,16 +934,6 @@ private fun MessageMenu(
                 Icon(AppIcons.Info, contentDescription = null, modifier = Modifier.size(18.dp))
             }
         )
-
-        if (message.isEdited) {
-            DropdownMenuItem(
-                text = { Text("编辑历史") },
-                onClick = { onEditIconClick(message.msgId) },
-                leadingIcon = {
-                    Icon(AppIcons.History, contentDescription = null, modifier = Modifier.size(18.dp))
-                }
-            )
-        }
     }
 }
 

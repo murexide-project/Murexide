@@ -110,6 +110,7 @@ class MyApplication : Application(), ImageLoaderFactory {
         UiState.themeMode.value = startup.themeMode
         UiState.themeColor.value = startup.themeColor
         UiState.squareAvatar.value = startup.squareAvatar
+        UiState.blockedUserIds.value = startup.blockedUserIds
 
         LocalCache.initialize(this, applicationScope, startup.cacheEnabled)
         NotificationHelper.createNotificationChannel(this)
@@ -119,6 +120,11 @@ class MyApplication : Application(), ImageLoaderFactory {
         registerActivityLifecycleCallbacks(PluginActivityCallbacks())
         AppForegroundState.init(this)
         observeAvatarSetting()
+        applicationScope.launch {
+            settingsStorage.blockedUserIdsFlow.collect { userIds ->
+                UiState.blockedUserIds.value = userIds
+            }
+        }
         initWebSocket()
         registerActivityLifecycleCallbacks(activityLifecycleCallbacks)
         observePluginEvents()

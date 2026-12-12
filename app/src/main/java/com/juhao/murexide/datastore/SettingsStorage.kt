@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -33,7 +34,8 @@ internal data class StartupSettings(
     val cacheEnabled: Boolean,
     val themeMode: String,
     val themeColor: String,
-    val squareAvatar: Boolean
+    val squareAvatar: Boolean,
+    val blockedUserIds: Set<String>
 )
 
 class SettingsStorage(private val context: Context) {
@@ -77,6 +79,7 @@ class SettingsStorage(private val context: Context) {
         private val APP_LOCK_LOCK_ON_BACKGROUND_KEY = booleanPreferencesKey("app_lock_lock_on_background")
         private val ENTER_KEY_TO_SEND_KEY = booleanPreferencesKey("enter_key_to_send")
         private val MESSAGE_OBFUSCATION_PLACEHOLDER_KEY = stringPreferencesKey("message_encryption_placeholder")
+        private val BLOCKED_USER_IDS_KEY = stringSetPreferencesKey("blocked_user_ids")
         private val SWIPE_TO_REPLY_ENABLED_KEY = booleanPreferencesKey("swipe_to_reply_enabled")
         private val FLOATING_TOP_BAR_KEY = booleanPreferencesKey("floating_top_bar_key")
     }
@@ -89,7 +92,8 @@ class SettingsStorage(private val context: Context) {
             cacheEnabled = preferences[CACHE_ENABLED_KEY] ?: true,
             themeMode = preferences[THEME_MODE_KEY] ?: "system",
             themeColor = preferences[THEME_COLOR_KEY] ?: "DYNAMIC",
-            squareAvatar = preferences[SQUARE_AVATAR_KEY] ?: false
+            squareAvatar = preferences[SQUARE_AVATAR_KEY] ?: false,
+            blockedUserIds = preferences[BLOCKED_USER_IDS_KEY] ?: emptySet()
         )
     }
 
@@ -285,6 +289,12 @@ class SettingsStorage(private val context: Context) {
     suspend fun getMessageObfuscationPlaceholder() = messageObfuscationPlaceholderFlow.first()
     suspend fun setMessageObfuscationPlaceholder(text: String) =
         setPreference(MESSAGE_OBFUSCATION_PLACEHOLDER_KEY, text.ifBlank { "请使用 MX 客户端查看此消息" })
+
+    val blockedUserIdsFlow = preferenceFlow(BLOCKED_USER_IDS_KEY, emptySet<String>())
+    suspend fun setBlockedUserIds(userIds: Set<String>) = setPreference(
+        BLOCKED_USER_IDS_KEY,
+        userIds.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    )
 
     val swipeToReplyEnabledFlow = preferenceFlow(SWIPE_TO_REPLY_ENABLED_KEY, true)
     suspend fun getSwipeToReplyEnabled() = getPreference(SWIPE_TO_REPLY_ENABLED_KEY, true)

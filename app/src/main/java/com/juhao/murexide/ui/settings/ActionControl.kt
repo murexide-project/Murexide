@@ -33,6 +33,7 @@ import com.juhao.murexide.MyApplication
 import com.juhao.murexide.data.local.LocalCache
 import com.juhao.murexide.datastore.SettingsStorage
 import com.juhao.murexide.ui.components.*
+import com.juhao.murexide.ui.theme.UiState
 import com.juhao.murexide.utils.hasLegacyWritePermission
 import kotlinx.coroutines.launch
 
@@ -75,6 +76,10 @@ fun ActionControl(
     val messageObfuscationPlaceholder by settingsStorage.messageObfuscationPlaceholderFlow.collectAsState(
         initial = "请使用 MX 客户端查看此消息"
     )
+    val blockedUserIds by UiState.blockedUserIds
+    var blockedUserIdsDraft by remember { mutableStateOf("") }
+    var showBlockedUsersDialog by remember { mutableStateOf(false) }
+    var savingBlockedUsers by remember { mutableStateOf(false) }
     var placeholderDraft by remember { mutableStateOf("") }
     var showPlaceholderDialog by remember { mutableStateOf(false) }
     val swipeToReplyEnabled by settingsStorage.swipeToReplyEnabledFlow.collectAsState(initial = true)
@@ -132,6 +137,7 @@ fun ActionControl(
             add("action_big_screen")
             add("action_enter_send")
             add("action_swipe_reply")
+            add("action_blocked_users")
             add("action_obfuscation_placeholder")
             add("action_app_lock")
             if (appLockEnabled) {
@@ -261,6 +267,22 @@ fun ActionControl(
         }
         item {
             SettingsItem(
+                icon = AppIcons.Person,
+                title = "屏蔽用户",
+                subtitle = if (blockedUserIds.isEmpty()) "添加用户 ID，将其消息显示为被拒收的消息"
+                else "已屏蔽 ${blockedUserIds.size} 个用户",
+                isTop = false,
+                isBottom = false,
+                id = "action_blocked_users",
+                highlightId = highlightId,
+                onClick = {
+                    blockedUserIdsDraft = blockedUserIds.sorted().joinToString("\n")
+                    showBlockedUsersDialog = true
+                }
+            )
+        }
+        item {
+            SettingsItem(
                 icon = AppIcons.Edit,
                 title = "混淆消息占位文本",
                 subtitle = messageObfuscationPlaceholder,
@@ -335,6 +357,58 @@ fun ActionControl(
                 }
             )
         }
+    }
+
+    if (showBlockedUsersDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!savingBlockedUsers) showBlockedUsersDialog = false },
+            icon = { Icon(AppIcons.Person, contentDescription = null) },
+            title = { Text("屏蔽用户") },
+            text = {
+                Column {
+                    Text("每行填写一个用户 ID。保存后，对应用户的消息会显示为“被拒收的消息”。删除 ID 后保存即可解除屏蔽。")
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = blockedUserIdsDraft,
+                        onValueChange = { blockedUserIdsDraft = it },
+                        enabled = !savingBlockedUsers,
+                        label = { Text("用户 ID") },
+                        minLines = 3,
+                        maxLines = 8,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !savingBlockedUsers,
+                    onClick = {
+                        savingBlockedUsers = true
+                        scope.launch {
+                            try {
+                                val userIds = blockedUserIdsDraft.lineSequence()
+                                    .map { it.trim() }
+                                    .filter { it.isNotEmpty() }
+                                    .toSet()
+                                settingsStorage.setBlockedUserIds(userIds)
+                                UiState.blockedUserIds.value = userIds
+                                showBlockedUsersDialog = false
+                            } catch (error: java.io.IOException) {
+                                Toast.makeText(context, "保存失败，请重试", Toast.LENGTH_SHORT).show()
+                            } finally {
+                                savingBlockedUsers = false
+                            }
+                        }
+                    }
+                ) { Text("保存") }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !savingBlockedUsers,
+                    onClick = { showBlockedUsersDialog = false }
+                ) { Text("取消") }
+            }
+        )
     }
 
     if (showPlaceholderDialog) {

@@ -8,6 +8,7 @@ object UiState {
     var themeMode = mutableStateOf("system")
     var themeColor = mutableStateOf("DYNAMIC")
     var squareAvatar = mutableStateOf(false)
+    val blockedUserIds = mutableStateOf<Set<String>>(emptySet())
 }
 
 object UiCache {
