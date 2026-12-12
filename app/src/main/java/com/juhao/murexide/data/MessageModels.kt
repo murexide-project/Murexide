@@ -78,6 +78,21 @@ data class MessageItem(
     val readableContent: String
         get() = restoredContent ?: content
 
+    fun getDisplayText(): String = when (contentType) {
+        CONTENT_TYPE_TEXT -> "文本消息"
+        CONTENT_TYPE_IMAGE -> "图片消息"
+        CONTENT_TYPE_MARKDOWN -> "Markdown消息"
+        CONTENT_TYPE_FILE -> "文件消息"
+        CONTENT_TYPE_POST -> "文章消息"
+        CONTENT_TYPE_STICKER -> "表情消息"
+        CONTENT_TYPE_HTML -> "HTML消息"
+        CONTENT_TYPE_TIP -> "提示消息"
+        CONTENT_TYPE_VIDEO -> "视频消息"
+        CONTENT_TYPE_AUDIO -> "语音消息"
+        CONTENT_TYPE_A2UI -> "A2UI消息"
+        else -> "未知消息（$contentType）"
+    }
+
     fun getDisplayContent(): String {
         if (isRecalled) return "此消息已被撤回"
         restoredContent?.let { return it }

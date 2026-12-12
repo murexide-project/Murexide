@@ -50,6 +50,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur as blurBackground
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
@@ -505,6 +507,13 @@ fun ChatScreen(
 
     val showBackground by settingsStorage.showBackgroundFlow.collectAsState(initial = true)
     val backgroundOpacity by settingsStorage.backgroundOpacityFlow.collectAsState(initial = 0.5f)
+    val backgroundBlur by settingsStorage.backgroundBlurFlow.collectAsState(initial = 0f)
+    val backgroundBlurPx = with(LocalDensity.current) { backgroundBlur.dp.toPx() }
+    val legacyBackgroundBlurPx = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        backgroundBlurPx
+    } else {
+        0f
+    }
 
     val hazeState = remember { HazeState() }
     val liquidGlassEnabled = LocalLiquidGlassEnabled.current
@@ -1742,12 +1751,15 @@ fun ChatScreen(
             ) {
                 uiState.backgroundUrl?.takeIf { showBackground && it.isNotEmpty() }
                     ?.let { bgUrl ->
-                        val bgRequest = remember(bgUrl) {
+                        val bgRequest = remember(bgUrl, legacyBackgroundBlurPx) {
                             ImageRequest.Builder(context)
                                 .data(bgUrl)
                                 .apply {
                                     if (bgUrl.contains("jwznb.com")) {
                                         setHeader("Referer", "https://myapp.jwznb.com")
+                                    }
+                                    if (legacyBackgroundBlurPx > 0f) {
+                                        transformations(ChatBackgroundBlurTransformation(legacyBackgroundBlurPx))
                                     }
                                 }
                                 .build()
@@ -1757,7 +1769,14 @@ fun ChatScreen(
                             contentDescription = null,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .alpha(backgroundOpacity),
+                                .alpha(backgroundOpacity)
+                                .then(
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && backgroundBlur > 0f) {
+                                        Modifier.blurBackground(backgroundBlur.dp, BlurredEdgeTreatment.Rectangle)
+                                    } else {
+                                        Modifier
+                                    }
+                                ),
                             contentScale = ContentScale.Crop
                         )
                     }

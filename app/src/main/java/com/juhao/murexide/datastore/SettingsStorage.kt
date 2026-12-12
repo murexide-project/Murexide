@@ -58,6 +58,7 @@ class SettingsStorage(private val context: Context) {
         private val BUBBLE_AVATAR_THEME_KEY = booleanPreferencesKey("bubble_avatar_theme")
         private val SHOW_BACKGROUND_KEY = booleanPreferencesKey("show_background")
         private val BACKGROUND_OPACITY_KEY = floatPreferencesKey("background_opacity")
+        private val BACKGROUND_BLUR_KEY = floatPreferencesKey("background_blur")
         private val SHOW_MY_BUBBLE_AVATAR_KEY = booleanPreferencesKey("show_my_bubble_avatar")
         val advancedMaterialsEnabledByDefault = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         private val ADVANCED_MATERIALS_ENABLED_KEY = booleanPreferencesKey("advanced_materials_enabled")
@@ -176,6 +177,13 @@ class SettingsStorage(private val context: Context) {
     suspend fun getBackgroundOpacity() = getPreference(BACKGROUND_OPACITY_KEY, 0.4f)
     suspend fun setBackgroundOpacity(opacity: Float) =
         setPreference(BACKGROUND_OPACITY_KEY, opacity)
+
+    val backgroundBlurFlow: Flow<Float> = dataStore.data.map { preferences ->
+        preferences[BACKGROUND_BLUR_KEY]?.takeIf { it.isFinite() }?.coerceIn(0f, 40f) ?: 0f
+    }
+    suspend fun getBackgroundBlur() = backgroundBlurFlow.first()
+    suspend fun setBackgroundBlur(radius: Float) =
+        setPreference(BACKGROUND_BLUR_KEY, radius.takeIf { it.isFinite() }?.coerceIn(0f, 40f) ?: 0f)
 
     val showMyBubbleAvatarFlow = preferenceFlow(SHOW_MY_BUBBLE_AVATAR_KEY, true)
     suspend fun getShowMyBubbleAvatar() = getPreference(SHOW_MY_BUBBLE_AVATAR_KEY, true)

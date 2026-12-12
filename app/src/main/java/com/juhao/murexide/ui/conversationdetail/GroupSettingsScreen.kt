@@ -14,17 +14,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.juhao.murexide.ui.components.AppLoadingIndicator
-import com.juhao.murexide.ui.components.Avatar
-import com.juhao.murexide.ui.components.CustomItemCell
-import com.juhao.murexide.ui.components.SettingsGroupHeader
-import com.juhao.murexide.ui.components.SettingsGroupSurface
-import com.juhao.murexide.ui.components.SettingsItem
-import com.juhao.murexide.ui.components.SettingsSwitchItem
+import com.juhao.murexide.ui.components.*
 import kotlinx.coroutines.flow.collectLatest
 
 private val MsgTypeOptions = listOf(
@@ -49,7 +42,6 @@ fun GroupSettingsScreen(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val scrollState = rememberScrollState()
 
     var showMsgTypeDialog by remember { mutableStateOf(false) }
@@ -71,32 +63,26 @@ fun GroupSettingsScreen(
         }
     }
 
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            TopAppBar(
-                title = { Text("群设置") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        AutoMirroredIcon(AppIcons.ArrowBack, contentDescription = "返回")
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-                actions = {
-                    if (uiState.isSaving) {
-                        AppLoadingIndicator(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .padding(end = 4.dp),
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        IconButton(onClick = { viewModel.save() }) {
-                            Icon(AppIcons.Check, contentDescription = "保存")
-                        }
-                    }
+    StyledScaffold(
+        title = { Text("群设置") },
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                AutoMirroredIcon(AppIcons.ArrowBack, contentDescription = "返回")
+            }
+        },
+        actions = {
+            if (uiState.isSaving) {
+                AppLoadingIndicator(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .padding(end = 4.dp),
+                    strokeWidth = 2.dp
+                )
+            } else {
+                IconButton(onClick = { viewModel.save() }) {
+                    Icon(AppIcons.Check, contentDescription = "保存")
                 }
-            )
+            }
         }
     ) { padding ->
         if (uiState.isLoading) {
@@ -108,14 +94,14 @@ fun GroupSettingsScreen(
             ) {
                 AppLoadingIndicator()
             }
-            return@Scaffold
+            return@StyledScaffold
         }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .verticalScroll(scrollState)
+                .padding(padding)
         ) {
             Column(
                 modifier = Modifier

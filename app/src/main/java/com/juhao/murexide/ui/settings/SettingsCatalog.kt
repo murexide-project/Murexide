@@ -39,6 +39,7 @@ val AllSettingsIndex: List<SettingsItemSpec> = listOf(
     SettingsItemSpec("materials_outline_none", 8, "高级材质", "描边样式：无", AppIcons.Opacity),
     SettingsItemSpec("appearance_background", 1, "外观", "显示会话背景", AppIcons.Image),
     SettingsItemSpec("appearance_background_opacity", 1, "外观", "背景不透明度", AppIcons.Image),
+    SettingsItemSpec("appearance_background_blur", 1, "外观", "背景模糊度", AppIcons.Opacity),
     SettingsItemSpec("appearance_loading_indicator", 1, "外观", "加载圈样式", AppIcons.Refresh),
     SettingsItemSpec("appearance_square_avatar", 1, "外观", "圆角矩形头像", AppIcons.People),
     SettingsItemSpec("appearance_float_bar", 1, "外观", "主页悬浮底栏", AppIcons.BottomBar),

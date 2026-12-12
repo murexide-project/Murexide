@@ -142,6 +142,7 @@ fun MessageBubble(
     onCreateExpression: (String) -> Unit = {},
     avatarThemeEnabled: Boolean = false
 ) {
+    var showDetails by remember(message.msgId) { mutableStateOf(false) }
     val clipboardManager = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val swipeReplyThresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
@@ -217,6 +218,30 @@ fun MessageBubble(
         animationSpec = tween(durationMillis = 250),
         label = "message_highlight"
     )
+
+    if (showDetails) {
+        MessageDetailsBottomSheet(
+            message = message,
+            onDismiss = { showDetails = false }
+        ) {
+            MessageBubble(
+                message = message,
+                isSelectionMode = true,
+                bubbleCornerRadius = bubbleCornerRadius,
+                bubbleOpacity = bubbleOpacity,
+                showMyBubbleAvatarSetting = showMyBubbleAvatarSetting,
+                showTags = showTags,
+                downloadProgress = downloadProgress,
+                isDownloaded = isDownloaded,
+                hideSenderInfo = hideSenderInfo,
+                hideMyInfo = hideMyInfo,
+                hideImages = hideImages,
+                anonymousNameProvider = anonymousNameProvider,
+                roleLabel = roleLabel,
+                avatarThemeEnabled = avatarThemeEnabled
+            )
+        }
+    }
 
     val bubbleLayoutDirection = if (isMine) defaultLayoutDirection.opposite() else defaultLayoutDirection
 
@@ -315,6 +340,7 @@ fun MessageBubble(
                         onReply = onReply,
                         onForward = onForward,
                         onRepeat = onRepeat,
+                        onDetails = { showDetails = true },
                         onQuoteClick = onQuoteClick,
                         isAdmin = isAdmin,
                         isLastFromSender = isLastFromSender,
@@ -414,6 +440,7 @@ private fun MessageBubbleBody(
     onReply: () -> Unit,
     onForward: () -> Unit,
     onRepeat: () -> Unit,
+    onDetails: () -> Unit,
     onQuoteClick: ((MessageItem) -> Unit)?,
     isAdmin: Boolean,
     isLastFromSender: Boolean,
@@ -586,6 +613,7 @@ private fun MessageBubbleBody(
                                             onReply = onReply,
                                             onForward = onForward,
                                             onRepeat = onRepeat,
+                                            onDetails = onDetails,
                                             onEditIconClick = onEditIconClick,
                                             clipboardManager = clipboardManager,
                                             scope = scope,
@@ -758,6 +786,7 @@ private fun MessageMenu(
     onReply: () -> Unit,
     onForward: () -> Unit,
     onRepeat: () -> Unit,
+    onDetails: () -> Unit,
     onEditIconClick: (String) -> Unit,
     clipboardManager: androidx.compose.ui.platform.Clipboard,
     scope: kotlinx.coroutines.CoroutineScope,
@@ -876,6 +905,17 @@ private fun MessageMenu(
                 }
             )
         }
+
+        DropdownMenuItem(
+            text = { Text("消息详情") },
+            onClick = {
+                showMenuChanged(null)
+                onDetails()
+            },
+            leadingIcon = {
+                Icon(AppIcons.Info, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+        )
 
         if (message.isEdited) {
             DropdownMenuItem(

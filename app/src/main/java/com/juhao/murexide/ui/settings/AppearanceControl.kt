@@ -85,6 +85,7 @@ fun AppearanceControl(
     )
     val showBackground by settingsStorage.showBackgroundFlow.collectAsState(initial = true)
     var backgroundOpacity by remember { mutableFloatStateOf(0.5f) }
+    var backgroundBlur by remember { mutableFloatStateOf(0f) }
 
     val floatBottomBarEnabled by settingsStorage.isFloatBottomBarEnabledFlow.collectAsState(initial = true)
     val floatingTopBarEnabled by settingsStorage.floatingTopBarFlow.collectAsState(initial = true)
@@ -95,6 +96,7 @@ fun AppearanceControl(
 
     LaunchedEffect(Unit) {
         backgroundOpacity = settingsStorage.getBackgroundOpacity()
+        backgroundBlur = settingsStorage.getBackgroundBlur()
     }
 
     if (showCustomColorDialog) {
@@ -122,7 +124,10 @@ fun AppearanceControl(
             add("appearance_advanced_materials")
             add("header_interface")
             add("appearance_background")
-            if (showBackground) add("appearance_background_opacity")
+            if (showBackground) {
+                add("appearance_background_opacity")
+                add("appearance_background_blur")
+            }
             add("appearance_loading_indicator")
             add("appearance_square_avatar")
             add("appearance_float_bar")
@@ -322,6 +327,68 @@ fun AppearanceControl(
                                 )
                                 Text(
                                     "100%",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                SettingsGroupSurface(isTop = false, isBottom = false, id = "appearance_background_blur", highlightId = highlightId) {
+                    CustomItemCell {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        AppIcons.Opacity,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Text("背景模糊度", style = MaterialTheme.typography.bodyMedium)
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                ) {
+                                    Text(
+                                        text = if (backgroundBlur == 0f) "关闭" else "${backgroundBlur.roundToInt()} dp",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Slider(
+                                value = backgroundBlur,
+                                onValueChange = { backgroundBlur = it },
+                                onValueChangeFinished = {
+                                    scope.launch { settingsStorage.setBackgroundBlur(backgroundBlur) }
+                                },
+                                valueRange = 0f..40f,
+                                steps = 39,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    "关闭",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    "40 dp",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
