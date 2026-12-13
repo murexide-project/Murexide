@@ -120,7 +120,7 @@ fun StyledScaffold(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .safeDrawingPadding()
+                            .statusBarsPadding()
                             .heightIn(min = 64.dp)
                             .padding(horizontal = 8.dp)
                             .zIndex(1f),

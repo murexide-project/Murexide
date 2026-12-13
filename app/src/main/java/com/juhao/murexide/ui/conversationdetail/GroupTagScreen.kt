@@ -127,32 +127,14 @@ private fun TagListPage(
             }
         },
         extraContent = {
-            SearchBar(
+            AppSearchBar(
                 query = state.keyword,
                 onQueryChange = viewModel::searchTags,
-                onSearch = {},
-                active = false,
-                onActiveChange = {},
+                placeholder = "搜索标签",
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
-                enabled = true,
-                placeholder = { Text("搜索标签") },
-                leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (state.keyword.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.searchTags("") }) {
-                            Icon(AppIcons.Close, contentDescription = "清除")
-                        }
-                    }
-                },
-                shape = SearchBarDefaults.inputFieldShape,
-                colors = SearchBarDefaults.colors(),
-                tonalElevation = SearchBarDefaults.TonalElevation,
-                shadowElevation = SearchBarDefaults.ShadowElevation,
-                windowInsets = WindowInsets(0),
-                interactionSource = null
-            ) {}
+                    .padding(horizontal = 12.dp)
+            )
         }
     ) { padding ->
         when {
@@ -328,32 +310,14 @@ private fun TagMemberPage(
             }
         },
         extraContent = {
-            SearchBar(
+            AppSearchBar(
                 query = state.memberKeyword,
                 onQueryChange = viewModel::searchMembers,
-                onSearch = {},
-                active = false,
-                onActiveChange = {},
+                placeholder = "搜索成员",
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
-                enabled = true,
-                placeholder = { Text("搜索成员") },
-                leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (state.memberKeyword.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.searchMembers("") }) {
-                            Icon(AppIcons.Close, contentDescription = "清除")
-                        }
-                    }
-                },
-                shape = SearchBarDefaults.inputFieldShape,
-                colors = SearchBarDefaults.colors(),
-                tonalElevation = SearchBarDefaults.TonalElevation,
-                shadowElevation = SearchBarDefaults.ShadowElevation,
-                windowInsets = WindowInsets(0),
-                interactionSource = null
-            ) {}
+                    .padding(horizontal = 12.dp)
+            )
         }
     ) { padding ->
         when {

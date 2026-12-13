@@ -14,8 +14,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.juhao.murexide.data.GroupMember
 import com.juhao.murexide.ui.components.AppLoadingIndicator
+import com.juhao.murexide.ui.components.AppSearchBar
 import com.juhao.murexide.ui.components.Avatar
-import com.juhao.murexide.ui.icons.AppIcons
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,30 +69,13 @@ fun GroupMemberSheet(
             )
 
             if (onSearchChange != null) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = onSearchChange,
+                AppSearchBar(
+                    query = searchQuery,
+                    onQueryChange = onSearchChange,
+                    placeholder = "搜索成员",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 4.dp),
-                    singleLine = true,
-                    placeholder = { Text("搜索成员") },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = AppIcons.Search,
-                            contentDescription = null
-                        )
-                    },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { onSearchChange("") }) {
-                                Icon(
-                                    imageVector = AppIcons.Close,
-                                    contentDescription = "清除"
-                                )
-                            }
-                        }
-                    }
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
                 )
             }
 

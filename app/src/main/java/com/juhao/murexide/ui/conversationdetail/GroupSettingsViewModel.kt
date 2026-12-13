@@ -104,12 +104,24 @@ class GroupSettingsViewModel(
     private fun parseMsgTypes(value: String): Set<Int> =
         value.split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it > 0 }.toSet()
 
-    fun updateName(value: String) = _uiState.update { it.copy(name = value) }
-    fun updateIntroduction(value: String) = _uiState.update { it.copy(introduction = value) }
-    fun toggleDirectJoin(value: Boolean) = _uiState.update { it.copy(directJoin = value) }
-    fun toggleHistoryMsg(value: Boolean) = _uiState.update { it.copy(historyMsg = value) }
-    fun togglePrivate(value: Boolean) = _uiState.update { it.copy(isPrivate = value) }
-    fun toggleHideMembers(value: Boolean) = _uiState.update { it.copy(hideGroupMembers = value) }
+    fun updateName(value: String) = _uiState.update {
+        if (it.canManage) it.copy(name = value) else it
+    }
+    fun updateIntroduction(value: String) = _uiState.update {
+        if (it.canManage) it.copy(introduction = value) else it
+    }
+    fun toggleDirectJoin(value: Boolean) = _uiState.update {
+        if (it.canManage) it.copy(directJoin = value) else it
+    }
+    fun toggleHistoryMsg(value: Boolean) = _uiState.update {
+        if (it.canManage) it.copy(historyMsg = value) else it
+    }
+    fun togglePrivate(value: Boolean) = _uiState.update {
+        if (it.canManage) it.copy(isPrivate = value) else it
+    }
+    fun toggleHideMembers(value: Boolean) = _uiState.update {
+        if (it.canManage) it.copy(hideGroupMembers = value) else it
+    }
 
     fun toggleDenyMembersUploadToGroupDisk(value: Boolean) {
         val state = _uiState.value
@@ -172,6 +184,7 @@ class GroupSettingsViewModel(
     }
 
     fun uploadAvatar(context: Context, uri: Uri) {
+        if (!_uiState.value.canManage || _uiState.value.isUploadingAvatar) return
         viewModelScope.launch {
             _uiState.update { it.copy(isUploadingAvatar = true, uploadProgress = 0f) }
             val uploader = QiniuUploader(context = context, userToken = token)
@@ -194,7 +207,7 @@ class GroupSettingsViewModel(
 
     fun save() {
         val state = _uiState.value
-        if (state.isSaving || state.isUploadingAvatar) return
+        if (!state.canManage || state.isSaving || state.isUploadingAvatar) return
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true) }
 

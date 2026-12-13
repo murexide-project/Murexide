@@ -53,6 +53,7 @@ val AllSettingsIndex: List<SettingsItemSpec> = listOf(
     SettingsItemSpec("bubble_tags", 2, "气泡", "显示用户标签", AppIcons.Tag),
 
     SettingsItemSpec("split_enabled", 9, "文件传输", "分块文件上传", AppIcons.FolderZip),
+    SettingsItemSpec("split_threshold", 9, "文件传输", "自动分块阈值", AppIcons.FolderZip),
     SettingsItemSpec("split_protocol", 9, "文件传输", "分块上传协议", AppIcons.List),
     SettingsItemSpec("split_chunk", 9, "文件传输", "分块大小", AppIcons.FolderZip),
 

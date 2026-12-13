@@ -141,6 +141,7 @@ fun SettingsItem(
     isBottom: Boolean = false,
     id: String? = null,
     highlightId: String? = null,
+    selectedText: String? = null,
     onClick: () -> Unit = {}
 ) {
     SettingsGroupSurface(
@@ -154,9 +155,20 @@ fun SettingsItem(
         leadingContent = icon?.let { image ->
             { Icon(imageVector = image, contentDescription = null, modifier = Modifier.size(24.dp)) }
         },
-        supportingContent = subtitle?.let { text ->
-            { Text(text = text, style = MaterialTheme.typography.bodySmall) }
-        },
+        supportingContent = if (subtitle != null || selectedText != null) {
+            {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    subtitle?.let { Text(text = it, style = MaterialTheme.typography.bodySmall) }
+                    selectedText?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = if (isEnabled) 1f else 0.38f)
+                        )
+                    }
+                }
+            }
+        } else null,
         trailingContent = if (trailingContent != null || endIcon != null) {
             {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -220,6 +232,7 @@ fun SettingsSwitchItem(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsDropdownItem(
     icon: ImageVector? = null,
@@ -248,32 +261,35 @@ fun SettingsDropdownItem(
         isBottom = isBottom,
         id = id,
         highlightId = highlightId,
+        selectedText = selectedLabel,
         onClick = { expanded = true },
         trailingContent = {
             Box {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = selectedLabel, style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.width(4.dp))
-                    Icon(
-                        imageVector = AppIcons.KeyboardArrowDown,
-                        contentDescription = "选择",
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                DropdownMenu(
+                Icon(
+                    imageVector = AppIcons.KeyboardArrowDown,
+                    contentDescription = "选择",
+                    modifier = Modifier.size(20.dp)
+                )
+                ExpressiveDropdownMenu(
                     expanded = expanded && isEnabled,
                     onDismissRequest = { expanded = false }
                 ) {
-                    options.forEach { (value, label) ->
-                        DropdownMenuItem(
-                            text = { Text(label) },
-                            onClick = {
+                    options.forEachIndexed { index, (value, label) ->
+                        CheckableDropdownMenuItem(
+                            checked = selectedValue == value,
+                            onCheckedChange = {
                                 onOptionSelected(value)
                                 expanded = false
                             },
-                            trailingIcon = if (selectedValue == value) {
-                                { Icon(AppIcons.Check, contentDescription = "已选中") }
-                            } else null
+                            text = { Text(label) },
+                            shapes = MenuDefaults.itemShape(index, options.size),
+                            checkedLeadingIcon = {
+                                Icon(
+                                    AppIcons.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(MenuDefaults.LeadingIconSize)
+                                )
+                            }
                         )
                     }
                 }

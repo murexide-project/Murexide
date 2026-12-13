@@ -71,14 +71,14 @@ fun GroupSettingsScreen(
             }
         },
         actions = {
-            if (uiState.isSaving) {
+            if (uiState.canManage && uiState.isSaving) {
                 AppLoadingIndicator(
                     modifier = Modifier
                         .size(24.dp)
                         .padding(end = 4.dp),
                     strokeWidth = 2.dp
                 )
-            } else {
+            } else if (uiState.canManage) {
                 IconButton(onClick = { viewModel.save() }) {
                     Icon(AppIcons.Check, contentDescription = "保存")
                 }
@@ -113,7 +113,7 @@ fun GroupSettingsScreen(
                     Avatar(
                         url = uiState.avatarUrl,
                         size = 88.dp,
-                        modifier = Modifier.clickable(enabled = !uiState.isUploadingAvatar) {
+                        modifier = Modifier.clickable(enabled = uiState.canManage && !uiState.isUploadingAvatar) {
                             imagePicker.launch("image/*")
                         }
                     )
@@ -127,7 +127,11 @@ fun GroupSettingsScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = if (uiState.isUploadingAvatar) "上传中…" else "点击更换群头像",
+                    text = when {
+                        uiState.isUploadingAvatar -> "上传中…"
+                        uiState.canManage -> "点击更换群头像"
+                        else -> "群头像"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -140,6 +144,7 @@ fun GroupSettingsScreen(
                     OutlinedTextField(
                         value = uiState.name,
                         onValueChange = viewModel::updateName,
+                        readOnly = !uiState.canManage,
                         label = { Text("群名称") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -151,6 +156,7 @@ fun GroupSettingsScreen(
                     OutlinedTextField(
                         value = uiState.introduction,
                         onValueChange = viewModel::updateIntroduction,
+                        readOnly = !uiState.canManage,
                         label = { Text("群简介") },
                         minLines = 2,
                         maxLines = 5,
@@ -165,6 +171,7 @@ fun GroupSettingsScreen(
                 title = "进群免审核",
                 subtitle = "开启后新成员无需验证直接进群",
                 checked = uiState.directJoin,
+                isEnabled = uiState.canManage,
                 onCheckedChange = viewModel::toggleDirectJoin,
                 isTop = true,
                 isBottom = false
@@ -173,6 +180,7 @@ fun GroupSettingsScreen(
                 icon = AppIcons.History,
                 title = "新成员可见历史消息",
                 checked = uiState.historyMsg,
+                isEnabled = uiState.canManage,
                 onCheckedChange = viewModel::toggleHistoryMsg,
                 isTop = false,
                 isBottom = false
@@ -182,6 +190,7 @@ fun GroupSettingsScreen(
                 title = "群聊私有",
                 subtitle = "开启后需要验证才能加入",
                 checked = uiState.isPrivate,
+                isEnabled = uiState.canManage,
                 onCheckedChange = viewModel::togglePrivate,
                 isTop = false,
                 isBottom = false
@@ -190,26 +199,27 @@ fun GroupSettingsScreen(
                 icon = AppIcons.VisibilityOff,
                 title = "隐藏群成员",
                 checked = uiState.hideGroupMembers,
+                isEnabled = uiState.canManage,
                 onCheckedChange = viewModel::toggleHideMembers,
                 isTop = false,
                 isBottom = true
             )
 
-            if (uiState.isOwner) {
+            run {
                 SettingsGroupHeader("群云盘")
                 SettingsSwitchItem(
                     icon = AppIcons.Folder,
                     title = "禁止成员上传到群云盘",
                     subtitle = "开启后仅群主可上传文件",
                     checked = uiState.denyMembersUploadToGroupDisk,
-                    isEnabled = !uiState.isSavingDenyUpload,
+                    isEnabled = uiState.isOwner && !uiState.isSavingDenyUpload,
                     onCheckedChange = viewModel::toggleDenyMembersUploadToGroupDisk,
                     isTop = true,
                     isBottom = true
                 )
             }
 
-            if (uiState.canManage) {
+            run {
                 SettingsGroupHeader("高级设置")
                 SettingsItem(
                     icon = AppIcons.TextFields,
@@ -219,6 +229,7 @@ fun GroupSettingsScreen(
                     } else {
                         "已限制 ${uiState.limitedMsgType.size} 种消息类型"
                     },
+                    isEnabled = uiState.canManage,
                     isTop = true,
                     isBottom = !uiState.isOwner,
                     onClick = { showMsgTypeDialog = true }

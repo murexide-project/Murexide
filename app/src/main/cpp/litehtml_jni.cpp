@@ -524,6 +524,13 @@ public:
         if (!element) return false;
         const std::string tag = element->get_tagName();
         if (tag == "img") {
+            auto ancestor = element->parent();
+            while (ancestor) {
+                if (std::string(ancestor->get_tagName()) == "a" && ancestor->get_attr("href")) {
+                    return false;
+                }
+                ancestor = ancestor->parent();
+            }
             const char* src = element->get_attr("src");
             if (src == nullptr) return false;
             const std::string resolved = resolve_resource(src, nullptr);

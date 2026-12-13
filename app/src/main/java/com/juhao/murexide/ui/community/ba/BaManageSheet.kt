@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -16,13 +15,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.juhao.murexide.datastore.AccountStorage
 import com.juhao.murexide.ui.components.AppLoadingIndicator
+import com.juhao.murexide.ui.components.AppSearchBar
 import com.juhao.murexide.ui.components.Avatar
 import com.juhao.murexide.ui.icons.AppIcons
 
@@ -286,23 +286,20 @@ fun BaManageSheet(
             }
 
             item {
-                ManageCard {
+                Column(Modifier.fillMaxWidth()) {
                     Text(
                         "关注者",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = followerKeyword,
-                        onValueChange = { keyword ->
+                    AppSearchBar(
+                        query = followerKeyword,
+                        onQueryChange = { keyword ->
                             followerKeyword = keyword
                             viewModel.loadFollowers(reset = true, keyword = keyword)
                         },
-                        placeholder = { Text("搜索关注者") },
-                        singleLine = true,
-                        leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
-                        shape = RoundedCornerShape(14.dp),
+                        placeholder = "搜索关注者",
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -336,8 +333,7 @@ fun BaManageSheet(
                         }
 
                         else -> Column {
-                            uiState.followers.forEachIndexed { index, follower ->
-                                if (index > 0) HorizontalDivider()
+                            uiState.followers.forEach { follower ->
                                 FollowerRow(
                                     nickname = follower.nickname,
                                     avatarUrl = follower.avatarUrl,
@@ -496,56 +492,61 @@ private fun FollowerRow(
     canManage: Boolean,
     onToggleManager: () -> Unit
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 10.dp)
+    ListItem(
+        leadingContent = { Avatar(url = avatarUrl, size = 46.dp) },
+        trailingContent = {
+            if (canManage) {
+                IconButton(
+                    onClick = onToggleManager,
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Icon(
+                        AppIcons.AdminPanelSettings,
+                        contentDescription = if (isManager) "取消管理员" else "设置管理员",
+                        tint = if (isManager) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
+            }
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
     ) {
-        Avatar(url = avatarUrl, size = 40.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 Text(
                     nickname.ifBlank { userId },
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (isManager) {
-                    Spacer(Modifier.width(6.dp))
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.primaryContainer
                     ) {
                         Text(
                             "管理员",
-                            fontSize = 10.sp,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                 }
             }
-            Spacer(Modifier.height(2.dp))
             Text(
                 "UID $userId",
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-        }
-        if (canManage) {
-            Spacer(Modifier.width(8.dp))
-            TextButton(onClick = onToggleManager) {
-                Text(
-                    if (isManager) "取消管理员" else "设为管理员",
-                    fontSize = 13.sp
-                )
-            }
         }
     }
 }

@@ -3,7 +3,6 @@ package com.juhao.murexide.ui.chatsearch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,7 +20,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.juhao.murexide.data.MessageItem
 import com.juhao.murexide.ui.components.AppLoadingIndicator
+import com.juhao.murexide.ui.components.AppSearchBar
 import com.juhao.murexide.ui.components.Avatar
+import com.juhao.murexide.ui.components.StyledScaffold
 import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AutoMirroredIcon
 import com.juhao.murexide.utils.formatTimestamp
@@ -53,66 +53,58 @@ fun ChatSearchScreen(
             }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("搜索聊天记录") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        AutoMirroredIcon(AppIcons.ArrowBack, contentDescription = "返回")
-                    }
-                }
+    StyledScaffold(
+        title = { Text("搜索聊天记录") },
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                AutoMirroredIcon(AppIcons.ArrowBack, contentDescription = "返回")
+            }
+        },
+        extraContent = {
+            AppSearchBar(
+                query = state.keyword,
+                onQueryChange = viewModel::onKeywordChange,
+                placeholder = "搜索 $chatName 中的消息…",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
             )
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            OutlinedTextField(
-                value = state.keyword,
-                onValueChange = viewModel::onKeywordChange,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text("搜索 $chatName 中的消息…") },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                leadingIcon = {
-                    Icon(AppIcons.Search, contentDescription = null)
-                },
-                trailingIcon = {
-                    if (state.keyword.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.onKeywordChange("") }) {
-                            Icon(AppIcons.Close, contentDescription = "清除")
-                        }
+        when {
+            state.isLoading -> Box(Modifier.fillMaxSize().padding(padding)) {
+                CenterLoading()
+            }
+            state.error != null -> Box(Modifier.fillMaxSize().padding(padding)) {
+                CenterError(state.error!!, viewModel::retry)
+            }
+            state.keyword.isBlank() -> Box(Modifier.fillMaxSize().padding(padding)) {
+                CenterHint("输入关键词搜索聊天记录")
+            }
+            state.results.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding)) {
+                CenterHint("未找到相关消息")
+            }
+            else -> {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = padding
+                ) {
+                    items(state.results, key = { it.msgId }) { message ->
+                        SearchResultItem(
+                            message = message,
+                            onClick = { onOpenMessage(message.msgId, message.msgSeq) }
+                        )
                     }
-                }
-            )
-    
-            when {
-                state.isLoading -> CenterLoading()
-                state.error != null -> CenterError(state.error!!, viewModel::retry)
-                state.keyword.isBlank() -> CenterHint("输入关键词搜索聊天记录")
-                state.results.isEmpty() -> CenterHint("未找到相关消息")
-                else -> {
-                    LazyColumn(
-                        state = listState,
-                        contentPadding = PaddingValues(vertical = 8.dp)
-                    ) {
-                        items(state.results, key = { it.msgId }) { message ->
-                            SearchResultItem(
-                                message = message,
-                                onClick = { onOpenMessage(message.msgId, message.msgSeq) }
-                            )
-                        }
-                        if (state.isLoadingMore) {
-                            item {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    AppLoadingIndicator(Modifier.size(24.dp))
-                                }
+                    if (state.isLoadingMore) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AppLoadingIndicator(Modifier.size(24.dp))
                             }
                         }
                     }
@@ -128,6 +120,7 @@ private fun SearchResultItem(
     onClick: () -> Unit
 ) {
     ListItem(
+        modifier = Modifier.padding(8.dp),
         onClick = onClick,
         leadingContent = {
             Avatar(url = message.senderAvatar, size = 44.dp)

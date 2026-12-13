@@ -22,10 +22,11 @@ fun SplitFileControl(
     val context = LocalContext.current
     var enabled by remember { mutableStateOf(SplitFileSettings.enabled(context)) }
     var protocol by remember { mutableStateOf(SplitFileSettings.protocol(context)) }
+    var threshold by remember { mutableFloatStateOf(SplitFileSettings.thresholdMb(context).toFloat()) }
     var chunk by remember { mutableFloatStateOf(SplitFileSettings.chunkMb(context).toFloat()) }
     val maxChunk = if (protocol == SplitFileSettings.RICKKOBE) 32 else 40
     val listState = rememberLazyListState()
-    val ids = listOf("split_header", "split_enabled", "split_protocol", "split_chunk", "split_info")
+    val ids = listOf("split_header", "split_enabled", "split_threshold", "split_protocol", "split_chunk", "split_info")
     LaunchedEffect(highlightId) {
         val index = ids.indexOf(highlightId)
         if (index >= 0) listState.animateScrollToItem(index)
@@ -43,7 +44,7 @@ fun SplitFileControl(
             SettingsSwitchItem(
                 icon = AppIcons.FolderZip,
                 title = "分块文件上传",
-                subtitle = "开启后，超过 5 MiB 的文件使用分块发送",
+                subtitle = "开启后，超过 ${threshold.roundToInt()} MiB 的文件自动使用分块发送",
                 checked = enabled,
                 onCheckedChange = {
                     enabled = it
@@ -54,6 +55,28 @@ fun SplitFileControl(
                 id = "split_enabled",
                 highlightId = highlightId
             )
+        }
+        item {
+            SettingsGroupSurface(
+                isTop = false,
+                isBottom = false,
+                id = "split_threshold",
+                highlightId = highlightId,
+                enabled = enabled
+            ) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
+                    Text("自动分块阈值：${threshold.roundToInt()} MiB", style = MaterialTheme.typography.titleMedium)
+                    Slider(
+                        value = threshold,
+                        onValueChange = { threshold = it.roundToInt().toFloat() },
+                        onValueChangeFinished = { SplitFileSettings.setThresholdMb(context, threshold.roundToInt()) },
+                        enabled = enabled,
+                        valueRange = 5f..40f,
+                        steps = 34
+                    )
+                    Text("文件超过此大小时自动分块，范围 5–40 MiB，默认 20 MiB；开启分块文件上传后可调整", style = MaterialTheme.typography.bodySmall)
+                }
+            }
         }
         item {
             SettingsDropdownItem(

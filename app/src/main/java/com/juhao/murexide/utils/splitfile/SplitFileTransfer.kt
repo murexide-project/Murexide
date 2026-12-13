@@ -57,7 +57,8 @@ object SplitFileTransfer {
         }
         name = sanitizeDownloadFileName(name)
         val uploader = QiniuUploader(context, token, uploadType = 3)
-        if (!SplitFileSettings.enabled(context) || size in 0..SplitFileSettings.THRESHOLD || isManifest(name)) {
+        val threshold = SplitFileSettings.thresholdBytes(context)
+        if (!SplitFileSettings.enabled(context) || size in 0..threshold || isManifest(name)) {
             val uploaded = uploader.uploadFromUri(context, uri, onProgress).getOrThrow()
             currentCoroutineContext().ensureActive()
             sendMessage(MessageContent(fileKey = uploaded.key, fileName = name, fileSize = uploaded.fsize), MessageItem.CONTENT_TYPE_FILE)

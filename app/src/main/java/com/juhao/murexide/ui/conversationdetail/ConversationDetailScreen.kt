@@ -191,23 +191,27 @@ fun ConversationDetailScreen(
         snackbarHost = { SnackbarHost(snackbars) },
         title = {
             if (!bigScreenMode && detail != null) {
-                Column {
-                    Text(
-                        text = detail.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.alpha(titleAlpha)
-                    )
-                    Text(
-                        text = subtitleText,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.alpha(titleAlpha)
-                    )
+                SelectionContainer {
+                    Column {
+                        Text(
+                            text = detail.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.alpha(titleAlpha)
+                        )
+                        if (subtitleText.isNotBlank()) {
+                            Text(
+                                text = subtitleText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.alpha(titleAlpha)
+                            )
+                        }
+                    }
                 }
             }
         },
@@ -216,9 +220,9 @@ fun ConversationDetailScreen(
         },
         actions = {
             val group = detail?.takeIf { it.chatType == 2 }
-            if ((group?.permissionLevel ?: 0) >= 2) {
-                IconButton(onClick = { onEditGroup(group!!) }) {
-                    Icon(AppIcons.Edit, "编辑群聊")
+            if (group != null) {
+                IconButton(onClick = { onEditGroup(group) }) {
+                    Icon(AppIcons.Settings, "群设置")
                 }
             }
             val bot = detail?.takeIf {
@@ -793,32 +797,14 @@ private fun LazyListScope.memberTabItems(
 ) {
     item(key = "members-search") {
         DetailCardSegment(cardColor = cardColor, isTop = true) {
-            SearchBar(
+            AppSearchBar(
                 query = memberKeyword,
                 onQueryChange = onMemberSearch,
-                onSearch = {},
-                active = false,
-                onActiveChange = {},
+                placeholder = "搜索成员",
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                enabled = true,
-                placeholder = { Text("搜索成员") },
-                leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (memberKeyword.isNotEmpty()) {
-                        IconButton(onClick = { onMemberSearch("") }) {
-                            Icon(AppIcons.Close, contentDescription = "清除")
-                        }
-                    }
-                },
-                shape = SearchBarDefaults.inputFieldShape,
-                colors = SearchBarDefaults.colors(),
-                tonalElevation = SearchBarDefaults.TonalElevation,
-                shadowElevation = SearchBarDefaults.ShadowElevation,
-                windowInsets = WindowInsets(0),
-                interactionSource = null
-            ) {}
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            )
         }
     }
     when {
@@ -1010,19 +996,25 @@ private fun DetailHeader(
             modifier = Modifier.alpha(headerAlpha)
         )
         Spacer(Modifier.height(10.dp))
-        Text(
-            detail.name,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            textAlign = if (bigScreenMode) TextAlign.Start else TextAlign.Center,
-            modifier = Modifier.alpha(headerAlpha)
-        )
-        Text(
-            text = subtitleText,
-            color = resolvedLiquidGlassContentColor(MaterialTheme.colorScheme.onSurfaceVariant),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.alpha(headerAlpha)
-        )
+        SelectionContainer {
+            Column(
+                horizontalAlignment = if (bigScreenMode) Alignment.Start else Alignment.CenterHorizontally
+            ) {
+                Text(
+                    detail.name,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = if (bigScreenMode) TextAlign.Start else TextAlign.Center,
+                    modifier = Modifier.alpha(headerAlpha)
+                )
+                Text(
+                    text = subtitleText,
+                    color = resolvedLiquidGlassContentColor(MaterialTheme.colorScheme.onSurfaceVariant),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.alpha(headerAlpha)
+                )
+            }
+        }
 
         if (!isBot && !isGroup && (detail.gender in 1..2 || detail.medals.isNotEmpty())) {
             FlowRow(
