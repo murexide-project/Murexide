@@ -14,7 +14,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.Call
-import okhttp3.OkHttpClient
+import com.juhao.murexide.network.NetworkClient
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit
 object SplitFileTransfer {
     private const val MIB = 1024L * 1024
     private const val MAX_MANIFEST = 4 * 1024 * 1024
-    private val client = OkHttpClient.Builder().connectTimeout(30, TimeUnit.SECONDS)
+    private val client = NetworkClient.okHttpClient.newBuilder().connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
     private val hosts = setOf("chat-file.jwznb.com", "chat-file-oss.jwznb.com", "chat-storage1.jwznb.com")
 

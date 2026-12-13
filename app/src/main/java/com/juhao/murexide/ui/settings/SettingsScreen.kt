@@ -114,6 +114,7 @@ fun SettingsScreen(
             }
         ) { padding ->
             when (page) {
+                10 -> DeveloperControl(highlightId, contentPadding = padding)
                 1 -> AppearanceControl(highlightId, contentPadding = padding)
                 8 -> AdvancedMaterialsControl(highlightId, contentPadding = padding)
                 9 -> SplitFileControl(highlightId, contentPadding = padding)

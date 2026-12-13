@@ -32,8 +32,11 @@ private data class CommonStatusResponse(
  */
 class ConversationDetailRepository(
     private val client: OkHttpClient = NetworkClient.okHttpClient,
-    private val baseUrl: String = NetworkClient.BASE_URL
+    baseUrl: String? = null
 ) {
+    private val overrideBaseUrl = baseUrl
+    private val baseUrl get() = overrideBaseUrl ?: NetworkClient.BASE_URL
+
 
     suspend fun getDetail(
         token: String,

@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
@@ -83,12 +84,10 @@ import com.juhao.murexide.ui.theme.LocalLiquidGlassEnabled
 import com.juhao.murexide.ui.theme.resolvedLiquidGlassContentColor
 import com.juhao.murexide.utils.QiniuUploader
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-
-private val botSettingsJson = Json { ignoreUnknownKeys = true }
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 @Composable
 private fun detailGlassColor(color: Color): Color = color.copy(
@@ -116,6 +115,7 @@ fun ConversationDetailScreen(
     val shareState by viewModel.shareState.collectAsStateWithLifecycle()
     val backgroundUploadState by viewModel.backgroundUploadState.collectAsStateWithLifecycle()
     val reportState by viewModel.reportState.collectAsStateWithLifecycle()
+    val inviteFriendState by viewModel.inviteFriendState.collectAsStateWithLifecycle()
     LaunchedEffect(refreshSignal) {
         if (refreshSignal > 0) viewModel.loadDetail()
     }
@@ -372,6 +372,7 @@ fun ConversationDetailScreen(
                         onLeave = { showLeaveConfirm = true },
                         onTabSelected = viewModel::selectTab,
                         onMemberSearch = viewModel::searchMembers,
+                        onInviteFriends = viewModel::loadInviteFriends,
                         onLoadMembers = { viewModel.loadMembers() },
                         onLoadHistory = viewModel::loadMoreHistory,
                         onOpenMember = onOpenMember,
@@ -495,6 +496,14 @@ fun ConversationDetailScreen(
         onSave = viewModel::saveBotSettings
     )
 
+    InviteFriendsDialog(
+        state = inviteFriendState,
+        currentMembers = state.members,
+        onDismiss = viewModel::closeInviteFriends,
+        onInvite = viewModel::inviteFriend,
+        onRetry = viewModel::loadInviteFriends
+    )
+
     ShareLinkSheet(
         shareState = shareState,
         onDismiss = viewModel::closeShareDialog,
@@ -511,6 +520,82 @@ fun ConversationDetailScreen(
                     putExtra(Intent.EXTRA_TEXT, html)
                 }
                 context.startActivity(intent)
+            }
+        }
+    )
+}
+
+@Composable
+private fun InviteFriendsDialog(
+    state: InviteFriendState,
+    currentMembers: List<GroupMember>,
+    onDismiss: () -> Unit,
+    onInvite: (String) -> Unit,
+    onRetry: () -> Unit
+) {
+    if (!state.isOpen) return
+    var query by remember { mutableStateOf("") }
+    val memberIds = remember(currentMembers) { currentMembers.map { it.userId }.toSet() }
+    val keyword = query.trim()
+    val friends = remember(state.friends, memberIds, keyword) {
+        state.friends.filter { friend ->
+            friend.chatId !in memberIds && (keyword.isEmpty() ||
+                friend.name.contains(keyword, ignoreCase = true) ||
+                friend.remark.orEmpty().contains(keyword, ignoreCase = true) ||
+                friend.chatId.contains(keyword))
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("选择好友") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.isLoading) {
+                    LoadingContent()
+                } else if (state.loadError != null) {
+                    Text(state.loadError, color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = onRetry) { Text("重试") }
+                } else {
+                    AppSearchBar(
+                        query = query,
+                        onQueryChange = { query = it },
+                        placeholder = "搜索好友",
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = state.invitingFriendId == null
+                    )
+                    state.inviteError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    if (friends.isEmpty()) {
+                        Text(if (keyword.isEmpty()) "暂无可邀请的好友" else "没有匹配的好友")
+                    } else {
+                        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                            items(friends, key = { it.chatId }) { friend ->
+                                val name = friend.remark.orEmpty().ifBlank { friend.name.ifBlank { friend.chatId } }
+                                ListItem(
+                                    leadingContent = { Avatar(url = friend.avatarUrl, size = 40.dp) },
+                                    headlineContent = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    supportingContent = { Text(friend.chatId, maxLines = 1) },
+                                    trailingContent = {
+                                        IconButton(
+                                            enabled = state.invitingFriendId == null,
+                                            onClick = { onInvite(friend.chatId) }
+                                        ) {
+                                            if (state.invitingFriendId == friend.chatId) {
+                                                AppLoadingIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                            } else {
+                                                Icon(AppIcons.PersonAdd, contentDescription = "邀请 $name")
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(enabled = state.invitingFriendId == null, onClick = onDismiss) {
+                Text("关闭")
             }
         }
     )
@@ -547,6 +632,7 @@ private fun ConversationDetailContent(
     onLeave: () -> Unit,
     onTabSelected: (Int) -> Unit,
     onMemberSearch: (String) -> Unit,
+    onInviteFriends: () -> Unit,
     onLoadMembers: () -> Unit,
     onLoadHistory: () -> Unit,
     onOpenMember: (GroupMember) -> Unit,
@@ -639,6 +725,7 @@ private fun ConversationDetailContent(
                     hasMoreMembers = hasMoreMembers,
                     memberKeyword = memberKeyword,
                     onMemberSearch = onMemberSearch,
+                    onInviteFriends = onInviteFriends,
                     onOpenMember = onOpenMember,
                     canManageMembers = canManageMembers,
                     isGroupOwner = isGroupOwner,
@@ -788,6 +875,7 @@ private fun LazyListScope.memberTabItems(
     hasMoreMembers: Boolean,
     memberKeyword: String,
     onMemberSearch: (String) -> Unit,
+    onInviteFriends: () -> Unit,
     onOpenMember: (GroupMember) -> Unit,
     canManageMembers: Boolean,
     isGroupOwner: Boolean,
@@ -797,14 +885,27 @@ private fun LazyListScope.memberTabItems(
 ) {
     item(key = "members-search") {
         DetailCardSegment(cardColor = cardColor, isTop = true) {
-            AppSearchBar(
-                query = memberKeyword,
-                onQueryChange = onMemberSearch,
-                placeholder = "搜索成员",
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-            )
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AppSearchBar(
+                    query = memberKeyword,
+                    onQueryChange = onMemberSearch,
+                    placeholder = "搜索成员",
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                FilledTonalIconButton(
+                    onClick = onInviteFriends,
+                    modifier = Modifier.size(48.dp),
+                    shape = CircleShape
+                ) {
+                    Icon(AppIcons.Add, contentDescription = "邀请好友进群")
+                }
+            }
         }
     }
     when {
@@ -1202,7 +1303,15 @@ private fun DetailInfoCard(
             )
             if (isBot) {
                 UserInfoRow("机器人 ID", detail.chatId)
-                UserInfoRow("创建者 ID", detail.createBy ?: "未知")
+                val context = LocalContext.current
+                val creatorId = detail.createBy?.takeIf { it.isNotBlank() }
+                UserInfoRow(
+                    label = "创建者 ID",
+                    value = creatorId ?: "未知",
+                    onClick = creatorId?.let { id ->
+                        { ConversationDetailActivity.start(context, chatId = id, chatType = 1) }
+                    }
+                )
                 UserInfoRow("创建时间", detail.createTime?.let(::formatBotCreateTime) ?: "未知")
                 UserInfoRow("限制进群", if (detail.groupLimit) "是" else "否")
             } else {
@@ -1626,11 +1735,13 @@ private fun UserInfoRow(
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.weight(1f))
-        Text(
-            value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = resolvedLiquidGlassContentColor(MaterialTheme.colorScheme.onSurfaceVariant)
-        )
+        SelectionContainer {
+            Text(
+                value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = resolvedLiquidGlassContentColor(MaterialTheme.colorScheme.onSurfaceVariant)
+            )
+        }
         trailingIcon?.let {
             Spacer(Modifier.width(4.dp))
             Icon(
@@ -2389,26 +2500,20 @@ private fun BotSettingsDialog(
     onSave: (String) -> Unit
 ) {
     if (!showDialog) return
-    val formKey = target?.id ?: "none"
-    val textValues = remember(formKey) { mutableStateMapOf<String, String>() }
-    val switchValues = remember(formKey) { mutableStateMapOf<String, Boolean>() }
-    val checkboxValues = remember(formKey) { mutableStateMapOf<String, Set<String>>() }
-    LaunchedEffect(items) {
-        items.forEach { item ->
-            when (item.type) {
-                BotSettingsFieldType.SWITCH -> if (item.id !in switchValues) {
-                    switchValues[item.id] = item.defaultValue == "1" ||
-                        item.defaultValue.equals("true", true)
-                }
-                BotSettingsFieldType.CHECKBOX -> if (item.id !in checkboxValues) {
-                    checkboxValues[item.id] = item.defaultValue
-                        .split("#")
-                        .map { it.trim() }
-                        .filter { it.isNotEmpty() }
-                        .toSet()
-                }
-                else -> if (item.id !in textValues) textValues[item.id] = item.defaultValue
-            }
+    val textValues = remember(target?.id, items) {
+        mutableStateMapOf<String, String>().apply { items.forEach { put(it.id, it.value) } }
+    }
+    val switchValues = remember(target?.id, items) {
+        mutableStateMapOf<String, Boolean>().apply {
+            items.forEach { put(it.id, it.value == "1" || it.value.equals("true", ignoreCase = true)) }
+        }
+    }
+    val selectedIndices = remember(target?.id, items) {
+        mutableStateMapOf<String, Int>().apply { items.forEach { put(it.id, it.selectIndex) } }
+    }
+    val checkboxValues = remember(target?.id, items) {
+        mutableStateMapOf<String, Set<Int>>().apply {
+            items.forEach { item -> put(item.id, item.selectStatus.indices.filter { item.selectStatus[it] }.toSet()) }
         }
     }
     AlertDialog(
@@ -2437,6 +2542,7 @@ private fun BotSettingsDialog(
                             item = item,
                             textValues = textValues,
                             switchValues = switchValues,
+                            selectedIndices = selectedIndices,
                             checkboxValues = checkboxValues,
                             enabled = !isSaving
                         )
@@ -2446,9 +2552,9 @@ private fun BotSettingsDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = !isLoading && !isSaving && items.isNotEmpty(),
+                enabled = !isLoading && !isSaving && items.any { it.type in BotSettingsFieldType.ALL },
                 onClick = {
-                    onSave(buildBotSettingsOutput(items, textValues, switchValues, checkboxValues))
+                    onSave(buildBotSettingsOutput(items, textValues, switchValues, selectedIndices, checkboxValues))
                 }
             ) {
                 if (isSaving) {
@@ -2469,7 +2575,8 @@ private fun BotSettingsFieldView(
     item: BotUserSettingsItem,
     textValues: MutableMap<String, String>,
     switchValues: MutableMap<String, Boolean>,
-    checkboxValues: MutableMap<String, Set<String>>,
+    selectedIndices: MutableMap<String, Int>,
+    checkboxValues: MutableMap<String, Set<Int>>,
     enabled: Boolean
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -2493,19 +2600,19 @@ private fun BotSettingsFieldView(
                 if (item.options.isEmpty()) {
                     NoOptionsHint()
                 } else {
-                    val selected = textValues[item.id] ?: ""
-                    item.options.forEach { option ->
+                    val selected = selectedIndices[item.id] ?: -1
+                    item.options.forEachIndexed { index, option ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(enabled = enabled) { textValues[item.id] = option }
+                                .clickable(enabled = enabled) { selectedIndices[item.id] = index }
                                 .padding(vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(
-                                selected = selected == option,
+                                selected = selected == index,
                                 enabled = enabled,
-                                onClick = { textValues[item.id] = option }
+                                onClick = { selectedIndices[item.id] = index }
                             )
                             Text(option, style = MaterialTheme.typography.bodyMedium)
                         }
@@ -2517,14 +2624,14 @@ private fun BotSettingsFieldView(
                     NoOptionsHint()
                 } else {
                     val current = checkboxValues[item.id] ?: emptySet()
-                    item.options.forEach { option ->
-                        val checked = option in current
+                    item.options.forEachIndexed { index, option ->
+                        val checked = index in current
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable(enabled = enabled) {
                                     checkboxValues[item.id] =
-                                        if (checked) current - option else current + option
+                                        if (checked) current - index else current + index
                                 }
                                 .padding(vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -2534,7 +2641,7 @@ private fun BotSettingsFieldView(
                                 enabled = enabled,
                                 onCheckedChange = { isChecked ->
                                     checkboxValues[item.id] =
-                                        if (isChecked) current + option else current - option
+                                        if (isChecked) current + index else current - index
                                 }
                             )
                             Text(option, style = MaterialTheme.typography.bodyMedium)
@@ -2542,16 +2649,18 @@ private fun BotSettingsFieldView(
                     }
                 }
             }
-            else -> {
+            BotSettingsFieldType.INPUT, BotSettingsFieldType.TEXTAREA -> {
                 OutlinedTextField(
                     value = textValues[item.id] ?: "",
                     onValueChange = { textValues[item.id] = it },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = enabled,
                     singleLine = item.type != BotSettingsFieldType.TEXTAREA,
-                    minLines = if (item.type == BotSettingsFieldType.TEXTAREA) 3 else 1
+                    minLines = if (item.type == BotSettingsFieldType.TEXTAREA) 3 else 1,
+                    placeholder = if (item.placeholder.isBlank()) null else ({ Text(item.placeholder) })
                 )
             }
+            else -> Text("暂不支持此设置类型")
         }
     }
 }
@@ -2569,19 +2678,28 @@ private fun buildBotSettingsOutput(
     items: List<BotUserSettingsItem>,
     textValues: Map<String, String>,
     switchValues: Map<String, Boolean>,
-    checkboxValues: Map<String, Set<String>>
-): String {
-    val out = items.map { item ->
-        val valueElement = when (item.type) {
-            BotSettingsFieldType.SWITCH -> JsonPrimitive(switchValues[item.id] ?: false)
-            BotSettingsFieldType.CHECKBOX -> JsonArray(
-                (checkboxValues[item.id] ?: emptySet()).map { JsonPrimitive(it) }
-            )
-            else -> JsonPrimitive(textValues[item.id] ?: "")
-        }
-        val map = item.raw.toMutableMap()
-        map["value"] = valueElement
-        JsonObject(map)
+    selectedIndices: Map<String, Int>,
+    checkboxValues: Map<String, Set<Int>>
+): String = buildJsonObject {
+    items.filter { it.type in BotSettingsFieldType.ALL }.forEach { item ->
+        put(item.id, buildJsonObject {
+            put("id", item.id)
+            put("type", item.type)
+            put("label", item.title)
+            when (item.type) {
+                BotSettingsFieldType.SWITCH -> put("value", switchValues.getValue(item.id))
+                BotSettingsFieldType.RADIO, BotSettingsFieldType.SELECT -> {
+                    val index = selectedIndices.getValue(item.id)
+                    put("selectIndex", index)
+                    put("selectValue", item.options.getOrNull(index) ?: item.selectValue)
+                }
+                BotSettingsFieldType.CHECKBOX -> {
+                    val checked = checkboxValues.getValue(item.id)
+                    put("selectStatus", JsonArray(item.options.indices.map { JsonPrimitive(it in checked) }))
+                    put("selectValues", JsonArray(emptyList()))
+                }
+                else -> put("value", textValues.getValue(item.id))
+            }
+        })
     }
-    return botSettingsJson.encodeToString(JsonArray.serializer(), JsonArray(out))
-}
+}.toString()

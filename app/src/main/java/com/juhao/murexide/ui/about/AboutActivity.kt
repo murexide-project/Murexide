@@ -13,7 +13,13 @@ class AboutActivity : ComponentActivity() {
         setContent {
             MurexideTheme {
                 AboutScreen(
-                    onBack = { onBackPressedDispatcher.onBackPressed() }
+                    onBack = { onBackPressedDispatcher.onBackPressed() },
+                    onOpenDeveloperOptions = {
+                        startActivity(
+                            android.content.Intent(this, com.juhao.murexide.ui.settings.SettingsActivity::class.java)
+                                .putExtra("page", 10)
+                        )
+                    }
                 )
             }
         }

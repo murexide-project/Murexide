@@ -20,7 +20,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 class AuthRepository {
     private val client = NetworkClient.okHttpClient
-    private val baseUrl = NetworkClient.BASE_URL
+    private val baseUrl get() = NetworkClient.BASE_URL
     private val json = Json { ignoreUnknownKeys = true }
 
     private fun httpError(response: Response, fallback: String): Exception {

@@ -32,8 +32,11 @@ internal fun resolveInviterId(inviterId: String, alternateInviterId: String): St
 
 class FriendRepository(
     private val client: OkHttpClient = NetworkClient.okHttpClient,
-    private val baseUrl: String = NetworkClient.BASE_URL
+    baseUrl: String? = null
 ) {
+    private val overrideBaseUrl = baseUrl
+    private val baseUrl get() = overrideBaseUrl ?: NetworkClient.BASE_URL
+
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun syncCachedAddressBook(token: String): Result<List<ContactGroup>> {
@@ -298,12 +301,20 @@ class FriendRepository(
         }
     }
 
-    suspend fun inviteBotToGroup(token: String, botId: String, groupId: String): Result<DeleteFriendResponse> {
+    suspend fun inviteBotToGroup(token: String, botId: String, groupId: String) =
+        inviteToGroup(token, botId, 3, groupId)
+
+    suspend fun inviteFriendToGroup(token: String, friendId: String, groupId: String) =
+        inviteToGroup(token, friendId, 1, groupId)
+
+    private suspend fun inviteToGroup(
+        token: String, chatId: String, chatType: Int, groupId: String
+    ): Result<DeleteFriendResponse> {
         return withContext(Dispatchers.IO) {
             try {
                 val params = buildJsonObject {
-                    put("chatId", botId)
-                    put("chatType", 3)
+                    put("chatId", chatId)
+                    put("chatType", chatType)
                     put("groupId", groupId)
                 }
                 val request = Request.Builder()
@@ -318,7 +329,9 @@ class FriendRepository(
                     }
                     val result = json.decodeFromString<DeleteFriendResponse>(response.body.string())
                     if (result.code == 1) Result.success(result)
-                    else Result.failure(Exception(result.msg.ifBlank { "邀请机器人失败" }))
+                    else Result.failure(Exception(result.msg.ifBlank {
+                        if (chatType == 3) "邀请机器人失败" else "邀请好友失败"
+                    }))
                 }
             } catch (e: Exception) {
                 Result.failure(e)

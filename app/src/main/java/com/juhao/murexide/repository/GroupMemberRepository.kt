@@ -19,7 +19,7 @@ import kotlinx.serialization.json.Json
  */
 class GroupMemberRepository {
     private val client = NetworkClient.okHttpClient
-    private val baseUrl = NetworkClient.BASE_URL
+    private val baseUrl get() = NetworkClient.BASE_URL
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun listMembers(
@@ -98,7 +98,7 @@ class GroupMemberRepository {
 
 class GroupRepository {
     private val client = NetworkClient.okHttpClient
-    private val baseUrl = NetworkClient.BASE_URL
+    private val baseUrl get() = NetworkClient.BASE_URL
 
 
     suspend fun removeMember(

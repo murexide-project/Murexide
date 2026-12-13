@@ -105,6 +105,16 @@ class MyApplication : Application(), ImageLoaderFactory {
     
         val plugins = applicationScope.async(Dispatchers.IO) { PluginLoader.load(this@MyApplication) }
         val startup = runBlocking { settingsStorage.getStartupSettings() }
+        NetworkClient.customBaseUrl = startup.customBaseUrl
+        applicationScope.launch {
+            settingsStorage.customBaseUrlFlow.collect { url ->
+                if (NetworkClient.customBaseUrl != url) {
+                    NetworkClient.customBaseUrl = url
+                    val manager = WebSocketManager.getInstance()
+                    if (manager.loggedInUserId != null) manager.manualReconnect()
+                }
+            }
+        }
         appLockEnabled = startup.appLockEnabled
         appLockLockOnBackground = startup.lockOnBackground
         UiState.themeMode.value = startup.themeMode

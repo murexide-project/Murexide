@@ -32,7 +32,6 @@ data class RecallActor(
 class WebSocketManager private constructor() {
     companion object {
         private const val TAG = "WebSocketManager"
-        private const val WS_URL = "wss://chat-ws-go.jwzhd.com/ws"
         private const val HEARTBEAT_INTERVAL = 15_000L
         private const val CONNECT_TIMEOUT = 2_500L
 
@@ -194,7 +193,7 @@ class WebSocketManager private constructor() {
 
         closeCurrentSocket()
 
-        val request = Request.Builder().url(WS_URL).build()
+        val request = Request.Builder().url(NetworkClient.webSocketUrl).build()
         Log.d(TAG, "Opening WebSocket (version=$thisVersion)")
 
         webSocket = client.newWebSocket(request, object : WebSocketListener() {
@@ -282,6 +281,7 @@ class WebSocketManager private constructor() {
     }
 
     fun manualReconnect() {
+        connectionVersion++
         closeCurrentSocket()
         handleDisconnect()
         startMaintainer()

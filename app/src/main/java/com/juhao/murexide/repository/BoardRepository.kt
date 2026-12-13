@@ -16,7 +16,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
  */
 class BoardRepository {
     private val client = NetworkClient.okHttpClient
-    private val baseUrl = NetworkClient.BASE_URL
+    private val baseUrl get() = NetworkClient.BASE_URL
 
     suspend fun getBoard(
         token: String,

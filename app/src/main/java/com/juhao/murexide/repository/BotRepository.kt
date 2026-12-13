@@ -1,5 +1,6 @@
 package com.juhao.murexide.repository
 
+import com.juhao.murexide.data.BotSettingsFieldType
 import com.juhao.murexide.data.BotUserSettingsItem
 import com.juhao.murexide.data.GroupBotPermission
 import com.juhao.murexide.data.GroupBotPermissionItem
@@ -10,6 +11,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -47,8 +49,11 @@ data class ManagedBot(
 /** 机器人管理接口（JSON），文档见 /api/v1/bot。 */
 class BotRepository(
     private val client: OkHttpClient = NetworkClient.okHttpClient,
-    private val baseUrl: String = NetworkClient.BASE_URL
+    baseUrl: String? = null
 ) {
+    private val overrideBaseUrl = baseUrl
+    private val baseUrl get() = overrideBaseUrl ?: NetworkClient.BASE_URL
+
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
@@ -213,14 +218,22 @@ class BotRepository(
             put("botId", botId)
             put("chatId", chatId)
         }).mapCatching { root ->
-            val arr = (root["data"] as? JsonObject)?.get("settingsJson") as? JsonArray
-                ?: JsonArray(emptyList())
-            arr.mapIndexedNotNull { index, el ->
-                (el as? JsonObject)?.toUserSettingsItem(index)
+            val settings = (root["data"] as? JsonObject)?.get("settingsJson")
+            val array = when (settings) {
+                null, JsonNull -> JsonArray(emptyList())
+                is JsonArray -> settings
+                is JsonPrimitive -> {
+                    val content = settings.contentOrNull.orEmpty()
+                    if (content.isBlank()) JsonArray(emptyList())
+                    else Json.parseToJsonElement(content) as? JsonArray ?: error("机器人设置格式无效")
+                }
+                else -> error("机器人设置格式无效")
             }
+            val items = array.map { (it as? JsonObject ?: error("机器人设置项格式无效")).toUserSettingsItem() }
+            require(items.map { it.id }.distinct().size == items.size) { "机器人设置项 ID 重复" }
+            items
         }
 
-    /** 保存群聊内机器人设置（/v1/bot/send-setting-json）。settingJson 为表单 JSON 数组字符串（需转义）。 */
     suspend fun sendGroupSettingJson(
         token: String,
         botId: String,
@@ -277,49 +290,31 @@ private fun JsonObject.toPermissionItem() = GroupBotPermissionItem(
     enabled = this["enabled"].asBoolean()
 )
 
-/** 解析 /v1/bot/get-user-settings-json 返回的单个表单项。 */
-private fun JsonObject.toUserSettingsItem(index: Int): BotUserSettingsItem {
-    val type = this["type"].asString().ifBlank { "input" }
-    val props = ((this["props"] as? JsonArray) ?: JsonArray(emptyList()))
-        .mapNotNull { it as? JsonObject }
+private fun JsonObject.toUserSettingsItem(): BotUserSettingsItem {
+    val id = this["id"].asString()
+    require(id.isNotBlank()) { "机器人设置项缺少 ID" }
+    val type = BotSettingsFieldType.normalize(this["type"].asString(), (this["key"] as? JsonPrimitive)?.intOrNull)
     val propsValue = this["propsValue"] as? JsonObject
-
-    // prop 蓝图里的 value：若等于 prop 名称或占位符提示文本，视为未设置
-    fun actualPropValue(t: String): String {
-        val p = props.firstOrNull { it["type"].asString() == t } ?: return ""
-        val v = p["value"].asString()
-        if (v.isBlank() || v == p["name"].asString().ifBlank { t } || v.startsWith("用#")) return ""
-        return v
+    val props = (this["props"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+    fun property(key: String): String = propsValue?.get(key).asString().ifBlank {
+        props.firstOrNull { it["type"].asString() == key }?.get("value").asString()
     }
-
-    // propsValue 成品：占位符提示文本视为未设置
-    fun actualPropsValue(key: String): String {
-        val v = propsValue?.get(key).asString()
-        if (v.isBlank() || v.startsWith("用#") || v in setOf("默认内容", "占位文本", "1：默认打开，0：默认关闭")) {
-            return ""
-        }
-        return v
-    }
-
-    val title = actualPropValue("label")
-        .ifBlank { actualPropsValue("label") }
-        .ifBlank { this["title"].asString() }
-        .ifBlank { "字段${index + 1}" }
-
-    val rawOptions = actualPropValue("options").ifBlank { actualPropsValue("options") }
-    val options = rawOptions.split("#").map { it.trim() }.filter { it.isNotEmpty() }
-
-    val defaultValue = actualPropValue("defaultValue")
-        .ifBlank { actualPropValue("value") }
-        .ifBlank { actualPropsValue("defaultValue") }
-        .ifBlank { actualPropsValue("value") }
+    val options = property("options").split('#').map(String::trim).filter(String::isNotEmpty)
+    val value = (this["value"] as? JsonPrimitive)?.contentOrNull ?: property("defaultValue")
+    val selectedValue = this["selectValue"].asString()
+    val selectedIndex = (this["selectIndex"] as? JsonPrimitive)?.intOrNull
+    val statuses = this["selectStatus"] as? JsonArray
 
     return BotUserSettingsItem(
-        id = this["id"].asString().ifBlank { index.toString() },
+        id = id,
         type = type,
-        title = title,
+        title = property("label").ifBlank { this["title"].asString().ifBlank { id } },
         options = options,
-        defaultValue = defaultValue,
-        raw = this
+        value = value,
+        placeholder = property("placeholder"),
+        selectIndex = selectedIndex?.let { if (it in options.indices) it else -1 }
+            ?: options.indexOf(selectedValue.ifBlank { property("defaultValue") }),
+        selectValue = selectedValue,
+        selectStatus = options.indices.map { index -> statuses?.getOrNull(index).asBoolean() }
     )
 }

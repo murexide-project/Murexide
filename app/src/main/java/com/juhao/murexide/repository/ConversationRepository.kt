@@ -31,7 +31,7 @@ private data class StickyData(
 
 class ConversationRepository {
     private val client = NetworkClient.okHttpClient
-    private val baseUrl = NetworkClient.BASE_URL
+    private val baseUrl get() = NetworkClient.BASE_URL
     private val json = Json { ignoreUnknownKeys = true }
 
     private data class ConversationSnapshot(

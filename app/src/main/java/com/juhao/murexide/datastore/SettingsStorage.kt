@@ -29,6 +29,7 @@ enum class LoadingIndicatorStyle {
 }
 
 internal data class StartupSettings(
+    val customBaseUrl: String,
     val appLockEnabled: Boolean,
     val lockOnBackground: Boolean,
     val cacheEnabled: Boolean,
@@ -73,6 +74,7 @@ class SettingsStorage(private val context: Context) {
         private val SCREENSHOT_HIDE_SESSION_INFO_KEY = booleanPreferencesKey("screenshot_hide_session_info")
         private val SCREENSHOT_HIDE_IMAGES_KEY = booleanPreferencesKey("screenshot_hide_images")
         private val CACHE_ENABLED_KEY = booleanPreferencesKey("cache_enabled")
+        private val BASE_URL_KEY = stringPreferencesKey("custom_base_url")
         private val WS_ENABLED_KEY = booleanPreferencesKey("ws_enabled")
         private val APP_LOCK_ENABLED_KEY = booleanPreferencesKey("app_lock_enabled")
         private val APP_LOCK_PIN_HASH_KEY = stringPreferencesKey("app_lock_pin_hash")
@@ -87,6 +89,7 @@ class SettingsStorage(private val context: Context) {
     internal suspend fun getStartupSettings(): StartupSettings {
         val preferences = dataStore.data.first()
         return StartupSettings(
+            customBaseUrl = preferences[BASE_URL_KEY].orEmpty(),
             appLockEnabled = preferences[APP_LOCK_ENABLED_KEY] ?: false,
             lockOnBackground = preferences[APP_LOCK_LOCK_ON_BACKGROUND_KEY] ?: true,
             cacheEnabled = preferences[CACHE_ENABLED_KEY] ?: true,
@@ -105,6 +108,14 @@ class SettingsStorage(private val context: Context) {
 
     private suspend fun <T> setPreference(key: Preferences.Key<T>, value: T) {
         dataStore.edit { it[key] = value }
+    }
+
+    val customBaseUrlFlow = preferenceFlow(BASE_URL_KEY, "")
+
+    suspend fun setCustomBaseUrl(url: String) {
+        dataStore.edit {
+            if (url.isBlank()) it.remove(BASE_URL_KEY) else it[BASE_URL_KEY] = url
+        }
     }
 
     val themeModeFlow = preferenceFlow(THEME_MODE_KEY, "system")

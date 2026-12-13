@@ -16,7 +16,7 @@ import org.json.JSONObject
 /** 群组标签相关操作 */
 class GroupTagRepository {
     private val client = NetworkClient.okHttpClient
-    private val baseUrl = NetworkClient.BASE_URL
+    private val baseUrl get() = NetworkClient.BASE_URL
     private val jsonMediaType = "application/json".toMediaType()
     private val protoMediaType = "application/octet-stream".toMediaType()
 

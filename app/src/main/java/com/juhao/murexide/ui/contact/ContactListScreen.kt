@@ -67,11 +67,10 @@ private val ContactIndexCellSize = 14.dp
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ContactListScreen(
-    token: String,
+    viewModel: ContactViewModel,
     innerPadding: PaddingValues,
     onContactClick: (ContactItem) -> Unit,
-    onNewMessagesVisibilityChanged: (Boolean) -> Unit = {},
-    viewModel: ContactViewModel = remember(token) { ContactViewModel(token) }
+    onNewMessagesVisibilityChanged: (Boolean) -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -84,6 +83,10 @@ fun ContactListScreen(
 
     BackHandler(enabled = showNewMessages) {
         setNewMessagesVisible(false)
+    }
+
+    LaunchedEffect(viewModel) {
+        viewModel.openDirectory()
     }
 
     LaunchedEffect(showNewMessages) {

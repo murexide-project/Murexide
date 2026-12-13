@@ -13,7 +13,7 @@ import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
+import com.juhao.murexide.network.NetworkClient
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
@@ -57,7 +57,7 @@ private fun splitFileName(fileName: String): Pair<String, String> {
 
 object FileDownloader {
 
-    private val client = OkHttpClient.Builder()
+    private val client = NetworkClient.okHttpClient.newBuilder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .build()

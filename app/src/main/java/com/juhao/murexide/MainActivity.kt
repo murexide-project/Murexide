@@ -66,6 +66,7 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.juhao.murexide.ui.chat.ChatActivity
 import com.juhao.murexide.ui.contact.ContactListScreen
+import com.juhao.murexide.ui.contact.ContactViewModel
 import com.juhao.murexide.ui.conversation.ConversationListScreen
 import com.juhao.murexide.ui.conversation.CreationActivity
 import com.juhao.murexide.ui.login.LoginActivity
@@ -118,11 +119,19 @@ private val navItems = listOf(
 
 private const val TAB_TRANSITION_DURATION_MILLIS = 300
 
+private data class HomeBadges(val conversations: Int, val contacts: Int) {
+    fun countFor(route: String): Int = when (route) {
+        "conversations" -> conversations
+        "contacts" -> contacts
+        else -> 0
+    }
+}
+
 @Composable
 private fun HomeNavigationIcon(
     item: NavItem,
     selected: Boolean,
-    unreadCount: Int
+    badges: HomeBadges
 ) {
     val liquidGlassEnabled = LocalLiquidGlassEnabled.current
     val inheritedGlassContentColor = LocalContentColor.current
@@ -143,8 +152,8 @@ private fun HomeNavigationIcon(
     }
 
     when (item.route) {
-        "conversations" -> {
-            BadgedBox(badge = { UnreadCountBadge(unreadCount) }) {
+        "conversations", "contacts" -> {
+            BadgedBox(badge = { UnreadCountBadge(badges.countFor(item.route)) }) {
                 icon()
             }
         }
@@ -204,7 +213,7 @@ private fun HomeAccountAvatar(
 @Composable
 private fun HomeWideNavigationRail(
     currentRoute: String?,
-    unreadCount: Int,
+    badges: HomeBadges,
     account: UserAccount,
     accounts: List<UserAccount>,
     showAccountMenu: Boolean,
@@ -307,7 +316,7 @@ private fun HomeWideNavigationRail(
                         HomeNavigationIcon(
                             item = item,
                             selected = selected,
-                            unreadCount = unreadCount
+                            badges = badges
                         )
                     },
                     label = { Text(item.title) },
@@ -322,7 +331,7 @@ private fun HomeWideNavigationRail(
 @Composable
 private fun TelegramFloatingNavigationBar(
     currentRoute: String?,
-    unreadCount: Int,
+    badges: HomeBadges,
     showAccountMenu: Boolean,
     accounts: List<UserAccount>,
     currentAccountId: String,
@@ -480,7 +489,7 @@ private fun TelegramFloatingNavigationBar(
                                 HomeNavigationIcon(
                                     item = item,
                                     selected = selected,
-                                    unreadCount = unreadCount
+                                    badges = badges
                                 )
                                 Spacer(modifier = Modifier.height(1.dp))
                                 HomeNavigationText(item, compact = true)
@@ -568,6 +577,11 @@ fun MainScreen(account: UserAccount) {
         LocalCache.observeUnreadTotal(account.id, excludedConversation?.chatId, excludedConversation?.chatType)
     }.collectAsState(initial = 0)
 
+    val contactViewModel = viewModel<ContactViewModel>(key = "contacts:${account.id}") {
+        ContactViewModel(token)
+    }
+    val contactState by contactViewModel.uiState.collectAsState()
+    val badges = HomeBadges(unreadCount, contactState.pendingRequestCount)
     var isContactNewMessagesVisible by remember { mutableStateOf(false) }
 
     var showAccountMenu by remember { mutableStateOf(false) }
@@ -633,8 +647,8 @@ fun MainScreen(account: UserAccount) {
                                     }
                                 }
 
-                                "conversations" -> {
-                                    BadgedBox(badge = { UnreadCountBadge(unreadCount) }) {
+                                "conversations", "contacts" -> {
+                                    BadgedBox(badge = { UnreadCountBadge(badges.countFor(item.route)) }) {
                                         AnimatedNavigationSymbol(
                                             outlineIcon = item.outlineIcon,
                                             filledIcon = item.filledIcon,
@@ -701,7 +715,7 @@ fun MainScreen(account: UserAccount) {
                                         HomeNavigationIcon(
                                             item = item,
                                             selected = selected,
-                                            unreadCount = unreadCount
+                                            badges = badges
                                         )
                                         HomeNavigationText(item, compact = true)
                                     }
@@ -718,7 +732,7 @@ fun MainScreen(account: UserAccount) {
                                 HomeNavigationIcon(
                                     item = item,
                                     selected = selected,
-                                    unreadCount = unreadCount
+                                    badges = badges
                                 )
                                 HomeNavigationText(item, compact = true)
                             }
@@ -726,7 +740,7 @@ fun MainScreen(account: UserAccount) {
                     } else {
                         TelegramFloatingNavigationBar(
                             currentRoute = currentRoute,
-                            unreadCount = unreadCount,
+                            badges = badges,
                             showAccountMenu = showAccountMenu,
                             accounts = loggedInAccounts,
                             currentAccountId = account.id,
@@ -754,7 +768,7 @@ fun MainScreen(account: UserAccount) {
                 if (useWideNavigationRail) {
                     HomeWideNavigationRail(
                         currentRoute = currentRoute,
-                        unreadCount = unreadCount,
+                        badges = badges,
                         account = account,
                         accounts = loggedInAccounts,
                         showAccountMenu = showAccountMenu,
@@ -907,7 +921,7 @@ fun MainScreen(account: UserAccount) {
 
                     composable("contacts") {
                         ContactListScreen(
-                            token = token,
+                            viewModel = contactViewModel,
                             innerPadding = pagePadding,
                             onNewMessagesVisibilityChanged = { isVisible ->
                                 isContactNewMessagesVisible = isVisible

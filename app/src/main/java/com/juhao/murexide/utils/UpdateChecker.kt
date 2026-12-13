@@ -3,7 +3,7 @@ package com.juhao.murexide.utils
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
+import com.juhao.murexide.network.NetworkClient
 import okhttp3.Request
 
 data class UpdateInfo(
@@ -25,7 +25,7 @@ suspend fun checkForUpdateWithDetails(
         val currentBaseVersion = currentInfo.baseVersion
         val currentCommit = currentInfo.commitHash
 
-        val client = OkHttpClient()
+        val client = NetworkClient.okHttpClient
 
         val url = if (includePreRelease) {
             "https://api.github.com/repos/$owner/$repo/releases"

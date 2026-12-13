@@ -1,33 +1,17 @@
 package com.juhao.murexide.data
 
-import kotlinx.serialization.json.JsonObject
-
-/**
- * 群聊内机器人设置表单项（来自 /v1/bot/get-user-settings-json 的 settingsJson 数组）。
- *
- * 服务端结构（文档 /api/v1/bot#获取群聊内机器人设置）：
- * ```
- * {
- *   "id": "pqkyru",            // 表单项 ID
- *   "key": 0,                  // 第几个项
- *   "type": "radio",           // radio | input | switch | checkbox | textarea | select
- *   "title": "Radio 单选框",    // 该项标题
- *   "props": [{ "name": "标签", "type": "label", "value": "" }, ...],   // 蓝图（含默认值）
- *   "propsValue": { "label": "...", "options": "...", "defaultValue": "..." }  // 成品（实际配置）
- * }
- * ```
- * 具体解释文档见 /api/v1/instruction#自定义输入指令部分解释（与 instruction 的 customJson 同构）。
- */
 data class BotUserSettingsItem(
     val id: String,
-    val type: String,          // radio | input | switch | checkbox | textarea | select
+    val type: String,
     val title: String,
-    val options: List<String>, // radio/checkbox/select 的候选项（"#" 分隔）
-    val defaultValue: String,  // 当前值（字符串化；switch 为 "1"/"0"）
-    val raw: JsonObject        // 原始项，保存时原样回传并注入 value
+    val options: List<String>,
+    val value: String,
+    val placeholder: String,
+    val selectIndex: Int,
+    val selectValue: String,
+    val selectStatus: List<Boolean>
 )
 
-/** 表单控件类型。 */
 object BotSettingsFieldType {
     const val RADIO = "radio"
     const val INPUT = "input"
@@ -37,4 +21,20 @@ object BotSettingsFieldType {
     const val SELECT = "select"
 
     val ALL = setOf(RADIO, INPUT, SWITCH, CHECKBOX, TEXTAREA, SELECT)
+
+    fun normalize(type: String, key: Int?): String = when (val name = type.trim().lowercase()) {
+        "text" -> INPUT
+        "text-area", "text_area" -> TEXTAREA
+        "dropdown", "picker" -> SELECT
+        "multi-select", "multi_select" -> CHECKBOX
+        "" -> when (key) {
+            0 -> RADIO
+            2 -> SWITCH
+            3 -> CHECKBOX
+            4 -> TEXTAREA
+            5 -> SELECT
+            else -> INPUT
+        }
+        else -> name
+    }
 }

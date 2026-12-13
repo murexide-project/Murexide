@@ -14,7 +14,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 class ChatBackgroundRepository {
     private val client = NetworkClient.okHttpClient
-    private val baseUrl = NetworkClient.BASE_URL
+    private val baseUrl get() = NetworkClient.BASE_URL
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun getBackgroundList(token: String): Result<List<ChatBackgroundItem>> {

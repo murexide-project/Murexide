@@ -41,12 +41,18 @@ class ContactViewModel(
 
     init {
         viewModelScope.launch {
-            loadCachedContactsOrEmpty()
             loadCachedRequestsOrEmpty()
-            loadContacts()
             loadRequests()
         }
         observeInvitationUpdates()
+    }
+
+    fun openDirectory() {
+        if (_uiState.value.isLoading) return
+        viewModelScope.launch {
+            if (_uiState.value.contactGroups.isEmpty()) loadCachedContactsOrEmpty()
+            loadContacts()
+        }
     }
 
     fun loadContacts() {

@@ -16,7 +16,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 class InstructionRepository {
     private val client = NetworkClient.okHttpClient
-    private val baseUrl = NetworkClient.BASE_URL
+    private val baseUrl get() = NetworkClient.BASE_URL
     private val json = Json { ignoreUnknownKeys = true }
 
     /** 群聊：一次拿到群内机器人及其指令 (protobuf) */

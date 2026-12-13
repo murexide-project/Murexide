@@ -52,7 +52,8 @@ private val LogoDragDamping = 0.3f
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AboutScreen(
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenDeveloperOptions: () -> Unit
 ) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
@@ -317,6 +318,16 @@ fun AboutScreen(
                 isTop = true,
                 isBottom = true,
                 onClick = { }
+            )
+
+            SettingsGroupHeader("高级")
+            SettingsItem(
+                icon = AppIcons.Code,
+                title = "开发者选项",
+                subtitle = "修改服务器 Base URL",
+                isTop = true,
+                isBottom = true,
+                onClick = onOpenDeveloperOptions
             )
 
             SettingsGroupHeader("相关链接")

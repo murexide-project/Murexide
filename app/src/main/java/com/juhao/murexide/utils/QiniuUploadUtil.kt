@@ -10,7 +10,7 @@ import com.juhao.murexide.data.MessageMedia
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
-import okhttp3.OkHttpClient
+import com.juhao.murexide.network.NetworkClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.asRequestBody
@@ -126,11 +126,11 @@ class QiniuUploader(
         ignoreUnknownKeys = true
     }
     
-    private val tokenUrl = when (uploadType) {
-        1 -> "https://chat-go.jwzhd.com/v1/misc/qiniu-token"
-        2 -> "https://chat-go.jwzhd.com/v1/misc/qiniu-token-video"
-        3 -> "https://chat-go.jwzhd.com/v1/misc/qiniu-token2"
-        else -> "https://chat-go.jwzhd.com/v1/misc/qiniu-token-audio"
+    private val tokenPath = when (uploadType) {
+        1 -> "/v1/misc/qiniu-token"
+        2 -> "/v1/misc/qiniu-token-video"
+        3 -> "/v1/misc/qiniu-token2"
+        else -> "/v1/misc/qiniu-token-audio"
     }
     
     private val defaultUploadHost: String
@@ -158,7 +158,7 @@ class QiniuUploader(
     
     private val appContext = context.applicationContext
 
-    private val client = OkHttpClient.Builder()
+    private val client = NetworkClient.okHttpClient.newBuilder()
         .connectTimeout(CONNECTION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .writeTimeout(WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -186,7 +186,7 @@ class QiniuUploader(
         }
     
         val request = Request.Builder()
-            .url(tokenUrl)
+            .url(NetworkClient.BASE_URL + tokenPath)
             .header("token", userToken)
             .get()
             .build()

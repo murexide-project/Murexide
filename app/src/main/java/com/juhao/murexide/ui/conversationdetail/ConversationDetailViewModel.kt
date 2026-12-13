@@ -3,6 +3,7 @@ package com.juhao.murexide.ui.conversationdetail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.juhao.murexide.data.BotItem
+import com.juhao.murexide.data.ContactItem
 import com.juhao.murexide.data.ConversationDetail
 import com.juhao.murexide.data.ConversationDetailUiState
 import com.juhao.murexide.data.GroupBotPermission
@@ -53,6 +54,15 @@ data class ReportUiState(
     val error: String? = null
 )
 
+data class InviteFriendState(
+    val isOpen: Boolean = false,
+    val isLoading: Boolean = false,
+    val friends: List<ContactItem> = emptyList(),
+    val loadError: String? = null,
+    val invitingFriendId: String? = null,
+    val inviteError: String? = null
+)
+
 class ConversationDetailViewModel(
     val token: String,
     private val chatId: String,
@@ -93,6 +103,58 @@ class ConversationDetailViewModel(
 
     private val _reportState = MutableStateFlow(ReportUiState())
     val reportState: StateFlow<ReportUiState> = _reportState.asStateFlow()
+
+    private val _inviteFriendState = MutableStateFlow(InviteFriendState())
+    val inviteFriendState = _inviteFriendState.asStateFlow()
+    private var loadInviteFriendsJob: Job? = null
+
+    fun loadInviteFriends() {
+        if (chatType != 2 || _uiState.value.isAdded != true) return
+        if (_inviteFriendState.value.isLoading || _inviteFriendState.value.invitingFriendId != null) return
+        _inviteFriendState.value = InviteFriendState(isOpen = true, isLoading = true)
+        loadInviteFriendsJob = viewModelScope.launch {
+            friendRepository.getAddressBook(token).fold(
+                onSuccess = { groups ->
+                    val friends = groups.flatMap { it.contacts }
+                        .filter { it.chatType == 1 && it.chatId.isNotBlank() }
+                        .distinctBy { it.chatId }
+                    _inviteFriendState.update { it.copy(isLoading = false, friends = friends) }
+                },
+                onFailure = { error ->
+                    _inviteFriendState.update {
+                        it.copy(isLoading = false, loadError = error.message ?: "加载好友失败")
+                    }
+                }
+            )
+        }
+    }
+
+    fun closeInviteFriends() {
+        if (_inviteFriendState.value.invitingFriendId != null) return
+        loadInviteFriendsJob?.cancel()
+        _inviteFriendState.value = InviteFriendState()
+    }
+
+    fun inviteFriend(friendId: String) {
+        val current = _inviteFriendState.value
+        if (chatType != 2 || _uiState.value.isAdded != true || !current.isOpen || current.isLoading ||
+            current.invitingFriendId != null || current.friends.none { it.chatId == friendId }
+        ) return
+        _inviteFriendState.value = current.copy(invitingFriendId = friendId, inviteError = null)
+        viewModelScope.launch {
+            friendRepository.inviteFriendToGroup(token, friendId, chatId).fold(
+                onSuccess = {
+                    _inviteFriendState.value = InviteFriendState()
+                    _uiState.update { it.copy(message = "邀请已发送") }
+                },
+                onFailure = { error ->
+                    _inviteFriendState.update {
+                        it.copy(invitingFriendId = null, inviteError = error.message ?: "邀请好友失败")
+                    }
+                }
+            )
+        }
+    }
 
     private var memberSearchJob: Job? = null
 
@@ -720,7 +782,6 @@ class ConversationDetailViewModel(
         )
     }
 
-    /** 保存群机器人设置表单（/v1/bot/send-setting-json）。settingJson 为表单 JSON 数组字符串。 */
     fun saveBotSettings(settingJson: String) {
         val state = _uiState.value
         val target = state.botSettingsTarget ?: return

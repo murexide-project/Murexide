@@ -15,7 +15,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 class DiskRepository {
     private val client = NetworkClient.okHttpClient
-    private val baseUrl = NetworkClient.BASE_URL
+    private val baseUrl get() = NetworkClient.BASE_URL
     private val json = Json { ignoreUnknownKeys = true }
 
     private suspend fun post(

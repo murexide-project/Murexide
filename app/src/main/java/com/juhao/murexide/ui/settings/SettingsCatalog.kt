@@ -22,7 +22,8 @@ val SettingsPageTitles: Map<Int, String> = mapOf(
     6 to "截图设置",
     7 to "账号设置",
     8 to "高级材质",
-    9 to "分块文件传输"
+    9 to "分块文件传输",
+    10 to "开发者选项"
 )
 
 val AllSettingsIndex: List<SettingsItemSpec> = listOf(

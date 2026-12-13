@@ -198,8 +198,11 @@ internal fun createSendMessageRequest(
 
 class MessageRepository(
     private val client: OkHttpClient = NetworkClient.okHttpClient,
-    private val baseUrl: String = NetworkClient.BASE_URL
+    baseUrl: String? = null
 ) {
+    private val overrideBaseUrl = baseUrl
+    private val baseUrl get() = overrideBaseUrl ?: NetworkClient.BASE_URL
+
     suspend fun getMessageList(
         token: String,
         chatId: String,

@@ -13,7 +13,7 @@ class CommunityRepository(
     private val token: String
 ) {
     private val client = NetworkClient.okHttpClient
-    private val baseUrl = NetworkClient.BASE_URL
+    private val baseUrl get() = NetworkClient.BASE_URL
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun getBaList(typ: Int = 2, size: Int = 50, page: Int = 1): Result<List<BaItem>> {
