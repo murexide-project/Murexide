@@ -176,6 +176,18 @@ class FriendRepository(
         )
     }
 
+    suspend fun ignoreRequest(token: String, requestId: Int): Result<DeleteFriendResponse> {
+        return withContext(Dispatchers.IO) {
+            val payload = json.encodeToString(
+                buildJsonObject {
+                    put("id", requestId)
+                    put("ignore", 1)
+                }
+            )
+            postRequestResponse(token, payload, "/v1/friend/ignore-apply")
+        }
+    }
+
     suspend fun respondToRequest(
         token: String,
         requestId: Int,

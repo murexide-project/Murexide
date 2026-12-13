@@ -594,7 +594,7 @@ private fun InviteFriendsDialog(
             }
         },
         confirmButton = {
-            Button(enabled = state.invitingFriendId == null, onClick = onDismiss) {
+            TextButton(enabled = state.invitingFriendId == null, onClick = onDismiss) {
                 Text("关闭")
             }
         }

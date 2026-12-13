@@ -41,10 +41,14 @@ data class ContactRequestItem(
     val invitedAt: Long,
     val invitedAtText: String,
     val processorName: String,
-    val note: String
+    val note: String,
+    val isIgnored: Boolean = false
 ) {
     val isPending: Boolean
         get() = result == 0
+
+    val canRespond: Boolean
+        get() = isPending && !isIgnored
 
     /**
      * 群主处理群聊/机器人的申请走 /group/agree-invite；有邀请人的记录是用户收到的
@@ -56,11 +60,18 @@ data class ContactRequestItem(
     private val isBotRelated: Boolean
         get() = sourceType == 3 || targetType == 3 || botName.isNotBlank()
 
+    private val isApplication: Boolean
+        get() = (targetType == 2 && isGroupRelated) || (targetType == 3 && isBotRelated)
+
     private val isInvitation: Boolean
-        get() = inviterId.isNotBlank()
+        get() = when {
+            isApplication -> false
+            sourceType in 2..3 && targetType == 1 -> true
+            else -> inviterId.isNotBlank()
+        }
 
     val usesGroupAgreeInvite: Boolean
-        get() = isInvitation && (isGroupRelated || isBotRelated)
+        get() = (isGroupRelated || isBotRelated) && !isInvitation
 
     val displayName: String
         get() = groupName.ifBlank {
@@ -92,11 +103,12 @@ data class ContactRequestItem(
             .firstOrNull { it.isNotBlank() && it != displayName }
 
     val resultLabel: String
-        get() = when (result) {
-            1 -> "已同意"
-            2 -> "已拒绝"
-            3 -> "已过期"
-            4 -> "群聊已解散"
+        get() = when {
+            isIgnored -> "已忽略"
+            result == 1 -> "已同意"
+            result == 2 -> "已拒绝"
+            result == 3 -> "已过期"
+            result == 4 -> "群聊已解散"
             else -> "待处理"
         }
 }

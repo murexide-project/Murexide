@@ -138,7 +138,8 @@ fun ContactListScreen(
                 snackbarHostState = snackbarHostState,
                 onBack = { setNewMessagesVisible(false) },
                 onRefresh = { viewModel.loadRequests() },
-                onRespond = viewModel::respondToRequest
+                onRespond = viewModel::respondToRequest,
+                onIgnore = viewModel::ignoreRequest
             )
         } else {
             ContactDirectoryScreen(
@@ -639,7 +640,8 @@ private fun NewMessagesScreen(
     snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
-    onRespond: (Int, Boolean) -> Unit
+    onRespond: (Int, Boolean) -> Unit,
+    onIgnore: (Int) -> Unit
 ) {
     val requests = remember(uiState.requests) {
         uiState.requests.sortedWith(
@@ -717,7 +719,8 @@ private fun NewMessagesScreen(
                             isBottom = index == requests.size,
                             request = request,
                             isProcessing = request.requestId in uiState.processingRequestIds,
-                            onRespond = { accept -> onRespond(request.requestId, accept) }
+                            onRespond = { accept -> onRespond(request.requestId, accept) },
+                            onIgnore = { onIgnore(request.requestId) }
                         )
                     }
                     item {
@@ -735,7 +738,8 @@ private fun RequestSurface(
     isBottom: Boolean,
     request: ContactRequestItem,
     isProcessing: Boolean,
-    onRespond: (Boolean) -> Unit
+    onRespond: (Boolean) -> Unit,
+    onIgnore: () -> Unit
 ) {
     val description = buildList {
         request.contextName?.let(::add)
@@ -770,7 +774,7 @@ private fun RequestSurface(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (!request.isPending) {
+                        if (!request.canRespond) {
                             RequestStatusPill(request.resultLabel)
                         }
                     }
@@ -803,7 +807,7 @@ private fun RequestSurface(
                 }
             }
 
-            if (request.isPending) {
+            if (request.canRespond) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                 Row(
                     modifier = Modifier
@@ -824,6 +828,10 @@ private fun RequestSurface(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
+                        TextButton(onClick = onIgnore) {
+                            Text("忽略")
+                        }
+                        Spacer(Modifier.width(6.dp))
                         OutlinedButton(onClick = { onRespond(false) }) {
                             Text("拒绝")
                         }

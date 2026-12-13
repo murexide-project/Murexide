@@ -1549,26 +1549,34 @@ class ChatViewModel(
                 viewModelScope.launch { _buttonEvent.emit(ButtonEvent.CopyText(value)) }
             }
 
-            else -> {
+            MessageButton.ACTION_REPORT -> {
                 reportButtonClick(message, button)
+            }
+
+            else -> {
+                viewModelScope.launch { _toastMessage.emit("不支持的按钮操作") }
             }
         }
     }
 
     private fun reportButtonClick(message: MessageItem, button: MessageButton) {
-        val userId = wsManager.loggedInUserId
-        if (userId.isNullOrEmpty()) {
-            viewModelScope.launch { _toastMessage.emit("无法获取用户信息，请稍后重试") }
+        val senderId = message.senderId
+        if (senderId.isBlank()) {
+            viewModelScope.launch { _toastMessage.emit("无法获取机器人信息，按钮操作失败") }
             return
         }
-        val value = button.value ?: button.text
+        val value = button.value?.takeIf { it.isNotBlank() }
+        if (value == null) {
+            viewModelScope.launch { _toastMessage.emit("按钮缺少上报值") }
+            return
+        }
         viewModelScope.launch {
             repository.reportButtonClick(
                 token = token,
                 msgId = message.msgId,
-                chatId = chatId,
-                chatType = chatType,
-                userId = userId,
+                chatId = message.chatId.ifBlank { chatId },
+                chatType = message.chatType.takeIf { it > 0 } ?: chatType,
+                senderId = senderId,
                 buttonValue = value
             ).onFailure { error ->
                 _toastMessage.emit("按钮操作失败: ${error.message}")

@@ -146,6 +146,7 @@ class ContactViewModel(
     fun respondToRequest(requestId: Int, accept: Boolean) {
         if (requestId in _uiState.value.processingRequestIds) return
         val request = _uiState.value.requests.firstOrNull { it.requestId == requestId }
+            ?.takeIf { it.canRespond }
             ?: return
 
         viewModelScope.launch {
@@ -186,6 +187,61 @@ class ContactViewModel(
                     )
                 }
             }
+        }
+    }
+
+    fun ignoreRequest(requestId: Int) {
+        if (requestId in _uiState.value.processingRequestIds) return
+        val request = _uiState.value.requests.firstOrNull { it.requestId == requestId }
+            ?.takeIf { it.canRespond }
+            ?: return
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(processingRequestIds = it.processingRequestIds + requestId)
+            }
+
+            repository.ignoreRequest(token, requestId)
+                .onSuccess {
+                    _uiState.update { state ->
+                        state.copy(
+                            requests = state.requests.map { current ->
+                                if (current.requestId == requestId) {
+                                    current.copy(isIgnored = true, processedAt = System.currentTimeMillis())
+                                } else {
+                                    current
+                                }
+                            },
+                            pendingRequestCount = (state.pendingRequestCount - 1).coerceAtLeast(0),
+                            processingRequestIds = state.processingRequestIds - requestId,
+                            userMessage = "已忽略申请"
+                        )
+                    }
+                    val state = _uiState.value
+                    LocalCache.currentAccountId()?.let { accountId ->
+                        LocalCache.putPayload(
+                            accountId = accountId,
+                            kind = LocalCache.KIND_REQUESTS,
+                            payload = cacheJson.encodeToString(
+                                ContactRequestList.serializer(),
+                                ContactRequestList(
+                                    requests = state.requests,
+                                    total = state.requests.size,
+                                    pending = state.pendingRequestCount
+                                )
+                            ),
+                            ttlMs = 60_000L
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update { state ->
+                        state.copy(
+                            processingRequestIds = state.processingRequestIds - requestId,
+                            userMessage = error.message ?: "忽略申请失败"
+                        )
+                    }
+                }
         }
     }
 

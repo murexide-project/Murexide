@@ -498,7 +498,7 @@ class MessageRepository(
         msgId: String,
         chatId: String,
         chatType: Int,
-        userId: String,
+        senderId: String,
         buttonValue: String
     ): Result<Boolean> {
         return withContext(Dispatchers.IO) {
@@ -507,7 +507,7 @@ class MessageRepository(
                     msg_id = msgId,
                     chat_type = chatType.toLong(),
                     chat_id = chatId,
-                    user_id = userId,
+                    sender_id = senderId,
                     button_value = buttonValue
                 )
                 val requestBody = requestProto.encode().toRequestBody("application/octet-stream".toMediaType())
