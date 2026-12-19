@@ -1,6 +1,11 @@
 package com.juhao.murexide.data
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.math.BigDecimal
+
+fun formatRewardAmount(amount: Double): String =
+    BigDecimal.valueOf(amount).stripTrailingZeros().toPlainString()
 
 @Serializable
 data class BaListResponse(
@@ -68,7 +73,9 @@ data class PostItem(
     val isLiked: String,
     val isCollected: Int,
     val isReward: Int,
-    val group: GroupInfo? = null
+    val group: GroupInfo? = null,
+    val isSticky: Long = 0,
+    val amountNum: Double = 0.0
 )
 
 @Serializable
@@ -123,7 +130,9 @@ data class PostDetail(
     val isCollected: Int = 0,
     val isReward: Int = 0,
     val isVip: Int = 0,
-    val group: GroupInfo? = null
+    val group: GroupInfo? = null,
+    val isSticky: Long = 0,
+    val amountNum: Double = 0.0
 )
 
 @Serializable
@@ -150,7 +159,7 @@ data class CommentItem(
     val createTimeText: String,
     val likeNum: Int = 0,
     val repliesNum: Int = 0,
-    val amountNum: Int = 0,
+    val amountNum: Double = 0.0,
     val senderNickname: String,
     val senderAvatar: String,
     val isLiked: String = "0",
@@ -225,7 +234,8 @@ data class SearchPostItem(
     val isLiked: Int = 0,
     val isCollected: Int = 0,
     val isReward: Int = 0,
-    val group: GroupInfo? = null
+    val group: GroupInfo? = null,
+    val amountNum: Double = 0.0
 ) {
     fun toPostItem(): PostItem = PostItem(
         id = id,
@@ -243,9 +253,77 @@ data class SearchPostItem(
         isLiked = if (isLiked == 1) "1" else "0",
         isCollected = isCollected,
         isReward = isReward,
-        group = group
+        group = group,
+        amountNum = amountNum
     )
 }
+
+@Serializable
+data class RewardListResponse(
+    val code: Int = 0,
+    val data: RewardListData? = null,
+    val msg: String = ""
+)
+
+@Serializable
+data class RewardListData(
+    val rewards: List<RewardItem> = emptyList(),
+    val total: Int = 0
+)
+
+@Serializable
+data class RewardItem(
+    val id: Int = 0,
+    val senderId: String = "",
+    val recvId: String = "",
+    val postId: Int = 0,
+    val commentId: Int = 0,
+    val amount: Double = 0.0,
+    val recvAmount: Double = 0.0,
+    val createTime: Long = 0,
+    val reason: String = "",
+    val remark: String = "",
+    val post: RewardPost? = null,
+    val sender: RewardUser? = null,
+    val comment: RewardComment? = null
+)
+
+@Serializable
+data class RewardPost(
+    val id: Int = 0,
+    val baId: Int = 0,
+    val senderId: String = "",
+    val title: String = "",
+    val content: String = "",
+    val contentType: Int = 1,
+    val createTime: Long = 0,
+    val createTimeText: String = "",
+    val amountNum: Double = 0.0,
+    val senderNickname: String = "",
+    val senderAvatar: String = ""
+)
+
+@Serializable
+data class RewardUser(
+    val id: Int = 0,
+    @SerialName("user_id") val userId: String = "",
+    val nickname: String = "",
+    @SerialName("avatar_url") val avatarUrl: String = ""
+)
+
+@Serializable
+data class RewardComment(
+    val id: Int = 0,
+    val postId: Int = 0,
+    val parentId: Int = 0,
+    val senderId: String = "",
+    val content: String = "",
+    val createTime: Long = 0,
+    val createTimeText: String = "",
+    val amountNum: Double = 0.0,
+    val senderNickname: String = "",
+    val senderAvatar: String = ""
+)
 
 @Serializable
 data class FollowerListResponse(

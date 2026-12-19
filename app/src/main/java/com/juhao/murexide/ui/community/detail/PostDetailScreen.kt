@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -87,6 +89,8 @@ fun PostDetailScreen(
     var showInputSheet by remember { mutableStateOf(false) }
     var replyToComment by remember { mutableStateOf<CommentItem?>(null) }
     var replyRootId by remember { mutableStateOf(0) }
+    var showRewardPostDialog by remember { mutableStateOf(false) }
+    var rewardCommentTarget by remember { mutableStateOf<CommentItem?>(null) }
 
     LaunchedEffect(uiState.commentError) {
         uiState.commentError?.let {
@@ -215,6 +219,44 @@ fun PostDetailScreen(
         )
     }
 
+    if (showRewardPostDialog && uiState.post != null) {
+        RewardDialog(
+            title = "打赏文章",
+            target = uiState.post?.title.orEmpty(),
+            isSending = uiState.isRewarding,
+            onDismiss = { if (!uiState.isRewarding) showRewardPostDialog = false },
+            onConfirm = { amount ->
+                viewModel.rewardPost(amount) { success, error ->
+                    if (success) {
+                        showRewardPostDialog = false
+                        Toast.makeText(context, "打赏成功", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, error ?: "打赏失败", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        )
+    }
+
+    rewardCommentTarget?.let { target ->
+        RewardDialog(
+            title = "打赏评论",
+            target = "打赏 @${target.senderNickname} 的评论",
+            isSending = uiState.isRewarding,
+            onDismiss = { if (!uiState.isRewarding) rewardCommentTarget = null },
+            onConfirm = { amount ->
+                viewModel.rewardComment(target.id, amount) { success, error ->
+                    if (success) {
+                        rewardCommentTarget = null
+                        Toast.makeText(context, "打赏成功", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, error ?: "打赏失败", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        )
+    }
+
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -305,6 +347,29 @@ fun PostDetailScreen(
                                     Icon(AppIcons.Link, contentDescription = null)
                                 }
                             )
+                            if (uiState.isBaManager) {
+                                val isPinned = (uiState.post?.isSticky ?: 0L) > 0L
+                                DropdownMenuItem(
+                                    text = { Text(if (isPinned) "取消置顶" else "置顶文章") },
+                                    onClick = {
+                                        showMenu = false
+                                        viewModel.toggleSticky { success, error ->
+                                            Toast.makeText(
+                                                context,
+                                                if (success) {
+                                                    if (isPinned) "已取消置顶" else "已置顶"
+                                                } else {
+                                                    error ?: "操作失败"
+                                                },
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    },
+                                    leadingIcon = {
+                                        Icon(AppIcons.PushPin, contentDescription = null)
+                                    }
+                                )
+                            }
                             if (uiState.isManageEnabled) {
                                 DropdownMenuItem(
                                     text = { Text("编辑文章") },
@@ -354,9 +419,11 @@ fun PostDetailScreen(
                 enabled = uiState.post != null,
                 isLiked = uiState.post?.isLiked == 1,
                 isCollected = uiState.post?.isCollected == 1,
+                isRewarded = uiState.post?.isReward == 1,
                 likeCount = uiState.post?.likeNum ?: 0,
                 commentCount = uiState.post?.commentNum ?: 0,
                 collectCount = uiState.post?.collectNum ?: 0,
+                rewardCount = uiState.post?.amountNum ?: 0.0,
                 onInputClick = {
                     replyToComment = null
                     showInputSheet = true
@@ -369,7 +436,8 @@ fun PostDetailScreen(
                         }
                     }
                 },
-                onCollectClick = { viewModel.toggleCollect() }
+                onCollectClick = { viewModel.toggleCollect() },
+                onRewardClick = { showRewardPostDialog = true }
             )
         }
     ) { innerPadding ->
@@ -444,6 +512,7 @@ fun PostDetailScreen(
                                 likingCommentIds = uiState.likingCommentIds,
                                 onLikeClick = viewModel::toggleCommentLike,
                                 onLoadReplies = { viewModel.loadReplies(comment.id) },
+                                onRewardClick = { rewardCommentTarget = it },
                                 onReplyClick = { target ->
                                     replyToComment = target
                                     replyRootId = comment.id
@@ -521,13 +590,16 @@ private fun CommentBottomBar(
     enabled: Boolean,
     isLiked: Boolean,
     isCollected: Boolean,
+    isRewarded: Boolean,
     likeCount: Int,
     commentCount: Int,
     collectCount: Int,
+    rewardCount: Double,
     onInputClick: () -> Unit,
     onLikeClick: () -> Unit,
     onCommentClick: () -> Unit,
-    onCollectClick: () -> Unit
+    onCollectClick: () -> Unit,
+    onRewardClick: () -> Unit
 ) {
     val liquidGlassEnabled = LocalLiquidGlassEnabled.current
     val liquidGlassBlur = LocalLiquidGlassBlur.current
@@ -603,7 +675,7 @@ private fun CommentBottomBar(
             ) {
                 BottomBarAction(
                     icon = if (isLiked) AppFilledIcons.Favorite else AppIcons.Favorite,
-                    count = likeCount,
+                    count = likeCount.toString(),
                     tint = if (isLiked) MaterialTheme.colorScheme.error
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                     enabled = enabled,
@@ -611,14 +683,22 @@ private fun CommentBottomBar(
                 )
                 BottomBarAction(
                     icon = AppIcons.ChatBubble,
-                    count = commentCount,
+                    count = commentCount.toString(),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     enabled = enabled,
                     onClick = onCommentClick
                 )
                 BottomBarAction(
+                    icon = AppIcons.MonetizationOn,
+                    count = formatRewardAmount(rewardCount),
+                    tint = if (isRewarded) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    enabled = enabled,
+                    onClick = onRewardClick
+                )
+                BottomBarAction(
                     icon = if (isCollected) AppIcons.Bookmark else AppIcons.BookmarkBorder,
-                    count = collectCount,
+                    count = collectCount.toString(),
                     tint = if (isCollected) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                     enabled = enabled,
@@ -632,7 +712,7 @@ private fun CommentBottomBar(
 @Composable
 private fun BottomBarAction(
     icon: ImageVector,
-    count: Int,
+    count: String,
     tint: Color,
     enabled: Boolean,
     onClick: () -> Unit
@@ -652,7 +732,7 @@ private fun BottomBarAction(
             modifier = Modifier.size(20.dp)
         )
         Text(
-            text = count.toString(),
+            text = count,
             style = MaterialTheme.typography.bodySmall,
             color = tint,
             maxLines = 1
@@ -744,7 +824,39 @@ private fun PostHeader(post: PostDetail, ba: BaDetail?, viewModel: PostDetailVie
     Column(modifier = Modifier
         .fillMaxWidth()
         .padding(16.dp)) {
-        Text(post.title, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (post.isSticky > 0L) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Icon(
+                        AppIcons.PushPin,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Text(
+                        text = "置顶",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+            Text(
+                post.title,
+                fontWeight = FontWeight.Bold,
+                fontSize = 20.sp,
+                modifier = Modifier.weight(1f)
+            )
+        }
 
         Spacer(Modifier.height(12.dp))
 
@@ -866,6 +978,7 @@ private fun CommentThread(
     likingCommentIds: Set<Int>,
     onLikeClick: (Int) -> Unit,
     onLoadReplies: () -> Unit,
+    onRewardClick: (CommentItem) -> Unit,
     onReplyClick: (CommentItem) -> Unit
 ) {
     val replies = remember(comment.replies, replyState?.replies, replyState?.page) {
@@ -876,6 +989,7 @@ private fun CommentThread(
             comment = comment,
             onReplyClick = { onReplyClick(comment) },
             onLikeClick = { onLikeClick(comment.id) },
+            onRewardClick = { onRewardClick(comment) },
             isLiking = comment.id in likingCommentIds
         )
         replies.forEach { reply ->
@@ -884,6 +998,7 @@ private fun CommentThread(
                     comment = reply,
                     onReplyClick = { onReplyClick(reply) },
                     onLikeClick = { onLikeClick(reply.id) },
+                    onRewardClick = { onRewardClick(reply) },
                     isLiking = reply.id in likingCommentIds,
                     isNested = true
                 )
@@ -917,6 +1032,7 @@ private fun CommentRow(
     comment: CommentItem,
     onReplyClick: () -> Unit,
     onLikeClick: () -> Unit,
+    onRewardClick: () -> Unit,
     isLiking: Boolean,
     isNested: Boolean = false
 ) {
@@ -973,12 +1089,38 @@ private fun CommentRow(
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "回复",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.clickable(onClick = onReplyClick)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(
+                        text = "回复",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable(onClick = onReplyClick)
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.clickable(onClick = onRewardClick)
+                    ) {
+                        Icon(
+                            AppIcons.MonetizationOn,
+                            contentDescription = "打赏",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = if (comment.amountNum > 0.0) {
+                                formatRewardAmount(comment.amountNum)
+                            } else {
+                                "打赏"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
             }
             Row(
                 modifier = Modifier
@@ -1183,4 +1325,71 @@ private fun PostShareSheet(
             Spacer(Modifier.height(16.dp))
         }
     }
+}
+
+@Composable
+private fun RewardDialog(
+    title: String,
+    target: String,
+    isSending: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (Double) -> Unit
+) {
+    var amountText by remember { mutableStateOf("1") }
+    val amount = amountText.toDoubleOrNull()
+    val canConfirm = amount != null && amount > 0.0 && !isSending
+    val presets = listOf(1.0, 5.0, 10.0, 50.0)
+
+    AlertDialog(
+        onDismissRequest = { if (!isSending) onDismiss() },
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = target,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { value ->
+                        if (value.length <= 10 && value.all { it.isDigit() || it == '.' }) {
+                            amountText = value
+                        }
+                    },
+                    label = { Text("打赏金币数") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    presets.forEach { preset ->
+                        FilterChip(
+                            selected = amount == preset,
+                            onClick = { amountText = formatRewardAmount(preset) },
+                            label = { Text(formatRewardAmount(preset)) }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = canConfirm,
+                onClick = { amount?.let(onConfirm) }
+            ) {
+                Text(if (isSending) "打赏中…" else "打赏")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                enabled = !isSending,
+                onClick = onDismiss
+            ) {
+                Text("取消")
+            }
+        }
+    )
 }

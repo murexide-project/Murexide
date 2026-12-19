@@ -849,6 +849,132 @@ class CommunityRepository(
             }
         }
     }
+
+    suspend fun toggleSticky(postId: Int): Result<Boolean> {
+        return withContext(Dispatchers.IO) {
+            try {
+                val params = buildJsonObject {
+                    put("postId", postId)
+                }
+                val requestBody = json.encodeToString(params).toRequestBody("application/json".toMediaType())
+                val httpRequest = Request.Builder()
+                    .url("$baseUrl/v1/community/posts/edit-sticky")
+                    .post(requestBody)
+                    .header("token", token)
+                    .build()
+                client.newCall(httpRequest).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val result = json.decodeFromString<BaseResponse>(response.body.string())
+                        if (result.code == 1) {
+                            Result.success(true)
+                        } else {
+                            Result.failure(Exception(result.msg.ifEmpty { "置顶操作失败" }))
+                        }
+                    } else {
+                        Result.failure(Exception("HTTP error: ${response.code}"))
+                    }
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
+
+    suspend fun rewardPost(postId: Int, recvId: String, amount: Double): Result<Boolean> {
+        return withContext(Dispatchers.IO) {
+            try {
+                val params = buildJsonObject {
+                    put("postId", postId)
+                    put("recvId", recvId)
+                    put("amount", amount)
+                }
+                val requestBody = json.encodeToString(params).toRequestBody("application/json".toMediaType())
+                val httpRequest = Request.Builder()
+                    .url("$baseUrl/v1/community/posts/post-reward")
+                    .post(requestBody)
+                    .header("token", token)
+                    .build()
+                client.newCall(httpRequest).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val result = json.decodeFromString<BaseResponse>(response.body.string())
+                        if (result.code == 1) {
+                            Result.success(true)
+                        } else {
+                            Result.failure(Exception(result.msg.ifEmpty { "打赏失败" }))
+                        }
+                    } else {
+                        Result.failure(Exception("HTTP error: ${response.code}"))
+                    }
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
+
+    suspend fun rewardComment(postId: Int, commentId: Int, amount: Double): Result<Boolean> {
+        return withContext(Dispatchers.IO) {
+            try {
+                val params = buildJsonObject {
+                    put("postId", postId)
+                    put("commentId", commentId)
+                    put("amount", amount)
+                }
+                val requestBody = json.encodeToString(params).toRequestBody("application/json".toMediaType())
+                val httpRequest = Request.Builder()
+                    .url("$baseUrl/v1/community/comment/comment-reward")
+                    .post(requestBody)
+                    .header("token", token)
+                    .build()
+                client.newCall(httpRequest).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val result = json.decodeFromString<BaseResponse>(response.body.string())
+                        if (result.code == 1) {
+                            Result.success(true)
+                        } else {
+                            Result.failure(Exception(result.msg.ifEmpty { "打赏评论失败" }))
+                        }
+                    } else {
+                        Result.failure(Exception("HTTP error: ${response.code}"))
+                    }
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
+
+    suspend fun getRewardRecords(typ: String = "post", size: Int = 20, page: Int = 1): Result<RewardListData> {
+        return withContext(Dispatchers.IO) {
+            try {
+                val params = buildJsonObject {
+                    put("typ", typ)
+                    put("size", size)
+                    put("page", page)
+                }
+                val requestBody = json.encodeToString(params).toRequestBody("application/json".toMediaType())
+                val httpRequest = Request.Builder()
+                    .url("$baseUrl/v1/community/reward-record")
+                    .post(requestBody)
+                    .header("token", token)
+                    .build()
+                client.newCall(httpRequest).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val result = json.decodeFromString<RewardListResponse>(response.body.string())
+                        if (result.code == 1) {
+                            Result.success(result.data ?: RewardListData())
+                        } else {
+                            Result.failure(Exception(result.msg.ifEmpty { "获取打赏记录失败" }))
+                        }
+                    } else {
+                        Result.failure(Exception("HTTP error: ${response.code}"))
+                    }
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
     
     suspend fun searchPosts(
         keyword: String,

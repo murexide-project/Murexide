@@ -118,6 +118,7 @@ class PostDetailViewModel(
                         )
                     }
                     isDetailLoading = false
+                    checkBaManagerAccess(data.ba?.id ?: data.post.baId)
                 }
                 .onFailure { e ->
                     _uiState.update {
@@ -127,6 +128,24 @@ class PostDetailViewModel(
                         )
                     }
                     isDetailLoading = false
+                }
+        }
+    }
+
+    private fun checkBaManagerAccess(baId: Int) {
+        val repo = repository ?: return
+        val userId = accountStorage.getCurrentUserIdSync() ?: return
+        viewModelScope.launch {
+            repo.getBaListByCreate(userId)
+                .onSuccess { list ->
+                    if (list.any { it.id == baId }) {
+                        _uiState.update { it.copy(isBaManager = true) }
+                    } else {
+                        repo.getBaFollowers(baId, size = 1, page = 1)
+                            .onSuccess {
+                                _uiState.update { it.copy(isBaManager = true) }
+                            }
+                    }
                 }
         }
     }
@@ -337,6 +356,111 @@ class PostDetailViewModel(
             }
         }
     }
+
+    fun toggleSticky(onResult: (Boolean, String?) -> Unit = { _, _ -> }) {
+        val repo = repository ?: return
+        val post = _uiState.value.post ?: return
+        if (_uiState.value.isTogglingSticky) return
+        _uiState.update { it.copy(isTogglingSticky = true) }
+        viewModelScope.launch {
+            repo.toggleSticky(post.id)
+                .onSuccess {
+                    _uiState.update { state ->
+                        val latest = state.post ?: post
+                        val pinned = latest.isSticky == 0L
+                        state.copy(
+                            post = latest.copy(
+                                isSticky = if (pinned) System.currentTimeMillis() / 1000L else 0L
+                            ),
+                            isTogglingSticky = false
+                        )
+                    }
+                    onResult(true, null)
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(isTogglingSticky = false) }
+                    onResult(false, error.message ?: "操作失败")
+                }
+        }
+    }
+
+    fun rewardPost(amount: Double, onResult: (Boolean, String?) -> Unit = { _, _ -> }) {
+        val repo = repository ?: return
+        val post = _uiState.value.post ?: return
+        if (_uiState.value.isRewarding) return
+        if (amount <= 0.0) {
+            onResult(false, "请输入正确的打赏金额")
+            return
+        }
+        _uiState.update { it.copy(isRewarding = true) }
+        viewModelScope.launch {
+            repo.rewardPost(post.id, post.senderId, amount)
+                .onSuccess {
+                    _uiState.update { state ->
+                        val latest = state.post ?: post
+                        state.copy(
+                            post = latest.copy(
+                                amountNum = latest.amountNum + amount,
+                                isReward = 1
+                            ),
+                            isRewarding = false
+                        )
+                    }
+                    onResult(true, null)
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(isRewarding = false) }
+                    onResult(false, error.message ?: "打赏失败")
+                }
+        }
+    }
+
+    fun rewardComment(commentId: Int, amount: Double, onResult: (Boolean, String?) -> Unit = { _, _ -> }) {
+        val repo = repository ?: return
+        val post = _uiState.value.post ?: return
+        if (_uiState.value.isRewarding) return
+        if (amount <= 0.0) {
+            onResult(false, "请输入正确的打赏金额")
+            return
+        }
+        _uiState.update { it.copy(isRewarding = true) }
+        viewModelScope.launch {
+            repo.rewardComment(post.id, commentId, amount)
+                .onSuccess {
+                    _uiState.update { state ->
+                        state.copy(
+                            comments = addCommentReward(state.comments, commentId, amount),
+                            replyStates = state.replyStates.mapValues { (_, replies) ->
+                                replies.copy(replies = addCommentReward(replies.replies, commentId, amount))
+                            },
+                            isRewarding = false
+                        )
+                    }
+                    onResult(true, null)
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(isRewarding = false) }
+                    onResult(false, error.message ?: "打赏失败")
+                }
+        }
+    }
+
+    private fun addCommentReward(
+        comments: List<CommentItem>,
+        commentId: Int,
+        amount: Double
+    ): List<CommentItem> = comments.map { comment ->
+        if (comment.id == commentId) {
+            comment.copy(
+                amountNum = comment.amountNum + amount,
+                isReward = 1
+            )
+        } else if (comment.replies.isNotEmpty()) {
+            comment.copy(replies = addCommentReward(comment.replies, commentId, amount))
+        } else {
+            comment
+        }
+    }
 }
 
 data class CommentRepliesState(
@@ -363,6 +487,9 @@ data class PostDetailUiState(
     val isLoadingDetail: Boolean = true,
     val isLoadingComments: Boolean = false,
     val isManageEnabled: Boolean = false,
+    val isBaManager: Boolean = false,
+    val isTogglingSticky: Boolean = false,
+    val isRewarding: Boolean = false,
     val isDeleted: Boolean = false,
     val error: String? = null
 )

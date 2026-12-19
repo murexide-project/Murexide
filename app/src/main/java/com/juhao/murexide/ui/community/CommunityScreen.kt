@@ -33,12 +33,14 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.juhao.murexide.data.PostItem
 import com.juhao.murexide.data.BaItem
+import com.juhao.murexide.data.formatRewardAmount
 import com.juhao.murexide.datastore.AccountStorage
 import com.juhao.murexide.ui.community.ba.BaDetailActivity
 import com.juhao.murexide.ui.community.detail.PostDetailViewModel
 import com.juhao.murexide.ui.community.detail.PostDetailScreen
 import com.juhao.murexide.ui.community.detail.PostDetailActivity
 import com.juhao.murexide.ui.community.myposts.MyPostsActivity
+import com.juhao.murexide.ui.community.rewards.RewardRecordsActivity
 import com.juhao.murexide.ui.components.*
 import com.juhao.murexide.ui.icons.*
 import kotlinx.coroutines.launch
@@ -250,6 +252,9 @@ fun CommunityScreen(
                     isLoading = uiState.isLoadingManageBa,
                     onMyPostsClick = {
                         MyPostsActivity.start(context)
+                    },
+                    onRewardRecordsClick = {
+                        RewardRecordsActivity.start(context)
                     },
                     onCreateBaClick = {
                         showCreateBaDialog = true
@@ -506,6 +511,7 @@ fun ManageContent(
     baList: List<BaItem>,
     isLoading: Boolean,
     onMyPostsClick: () -> Unit,
+    onRewardRecordsClick: () -> Unit,
     onCreateBaClick: () -> Unit,
     onBaClick: (BaItem) -> Unit
 ) {
@@ -530,6 +536,15 @@ fun ManageContent(
                 isTop = true,
                 isBottom = false,
                 onClick = onMyPostsClick
+            )
+
+            SettingsItem(
+                icon = AppIcons.MonetizationOn,
+                title = "打赏记录",
+                subtitle = "查看文章和评论的打赏记录",
+                isTop = false,
+                isBottom = false,
+                onClick = onRewardRecordsClick
             )
 
             SettingsItem(
@@ -914,13 +929,41 @@ fun PostCard(
     
             Spacer(modifier = Modifier.height(10.dp))
     
-            Text(
-                text = post.title,
-                fontWeight = FontWeight.Bold,
-                fontSize = 17.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (post.isSticky > 0L) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Icon(
+                            AppIcons.PushPin,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = "置顶",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+                Text(
+                    text = post.title,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
     
             if (post.content.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(6.dp))
@@ -975,6 +1018,25 @@ fun PostCard(
                     },
                     onClick = { onCollectClick(post.id) }
                 )
+
+                if (post.amountNum > 0.0) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            AppIcons.MonetizationOn,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = formatRewardAmount(post.amountNum),
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
     }

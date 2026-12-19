@@ -1083,29 +1083,38 @@ fun ChatScreen(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        if (chatType == 2 && uiState.memberCount != null) {
+                                        if (uiState.isLoading) {
                                             Text(
-                                                text = "${uiState.memberCount} 位成员",
+                                                text = "拉取中...",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1
                                             )
-                                        }
-                                        if (chatType == 3 && uiState.usageCount != null) {
-                                            Text(
-                                                text = "${uiState.usageCount} 人使用",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1
-                                            )
-                                        }
-                                        if (chatType == 1 && uiState.continuousOnlineDay != null) {
-                                            Text(
-                                                text = "连续在线 ${uiState.continuousOnlineDay} 天",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1
-                                            )
+                                        } else {
+                                            if (chatType == 2 && uiState.memberCount != null) {
+                                                Text(
+                                                    text = "${uiState.memberCount} 位成员",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                            if (chatType == 3 && uiState.usageCount != null) {
+                                                Text(
+                                                    text = "${uiState.usageCount} 人使用",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                            if (chatType == 1 && uiState.continuousOnlineDay != null) {
+                                                Text(
+                                                    text = "连续在线 ${uiState.continuousOnlineDay} 天",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -1783,19 +1792,7 @@ fun ChatScreen(
                     }
             }
 
-            if (uiState.isLoading && uiState.messages.isEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = innerPadding.calculateTopPadding() + 24.dp)
-                ) {
-                    AppLoadingIndicator(
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .padding(top = 16.dp)
-                    )
-                }
-            } else if (uiState.error != null && uiState.messages.isEmpty()) {
+            if (uiState.error != null && uiState.messages.isEmpty()) {
                 EmptyPlaceholder(
                     icon = AppIcons.Warning,
                     title = "加载失败",

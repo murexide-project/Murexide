@@ -146,6 +146,7 @@ object AppIcons {
     val PlayArrow get() = MaterialSymbols.Rounded.Play_arrow
     val PlayCircle get() = MaterialSymbols.Rounded.Play_circle
     val PowerSettingsNew get() = MaterialSymbols.Rounded.Power_settings_new
+    val PushPin get() = MaterialSymbols.Rounded.Push_pin
     val RadioButtonChecked get() = MaterialSymbols.Rounded.Radio_button_checked
     val RadioButtonUnchecked get() = MaterialSymbols.Rounded.Radio_button_unchecked
     val Redo get() = MaterialSymbols.Rounded.Redo
