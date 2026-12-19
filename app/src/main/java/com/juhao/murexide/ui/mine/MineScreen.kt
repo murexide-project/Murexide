@@ -47,6 +47,7 @@ fun MineScreen(
     val context = LocalContext.current
     val scrollState = rememberScrollState()
     val uiState by viewModel.uiState.collectAsState()
+    val inviteCodeState by viewModel.inviteCodeState.collectAsState()
     
     val avatarLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -113,11 +114,24 @@ fun MineScreen(
                     },
                     onAvatarEditClick = {
                         avatarLauncher.launch("image/*")
-                    }
+                    },
+                    onInviteCodeClick = viewModel::openInviteCodeEditor
                 )
 
                 if (state.isUploadingAvatar) {
                     UploadProgressDialog(progress = state.uploadProgress)
+                }
+
+                if (inviteCodeState.isVisible) {
+                    ChangeInvitationCodeDialog(
+                        code = inviteCodeState.code,
+                        isLoading = inviteCodeState.isLoading,
+                        error = inviteCodeState.error,
+                        isSuccess = inviteCodeState.isSuccess,
+                        onCodeChange = viewModel::updateInviteCode,
+                        onConfirm = viewModel::confirmInviteCode,
+                        onDismiss = viewModel::dismissInviteCodeEditor
+                    )
                 }
             }
         }
@@ -172,7 +186,8 @@ private fun MineContent(
     scrollState: ScrollState,
     paddingValues: PaddingValues,
     onEditProfileClick: () -> Unit,
-    onAvatarEditClick: () -> Unit
+    onAvatarEditClick: () -> Unit,
+    onInviteCodeClick: () -> Unit
 ) {
     var isPhoneVisible by remember { mutableStateOf(false) }
     var isEmailVisible by remember { mutableStateOf(false) }
@@ -234,8 +249,10 @@ private fun MineContent(
             icon = AppIcons.CardGiftcard,
             title = "邀请码",
             value = userInfo.invitationCode.ifEmpty { "未设置" },
+            endIcon = AppIcons.Edit,
             isTop = false,
-            isBottom = true
+            isBottom = true,
+            onClick = onInviteCodeClick
         )
 
         Spacer(modifier = Modifier.height(innerPadding.calculateBottomPadding()))

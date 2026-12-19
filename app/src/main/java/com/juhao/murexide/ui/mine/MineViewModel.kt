@@ -46,6 +46,9 @@ class MineViewModel(
     private val _eventFlow = MutableSharedFlow<MineEvent>()
     val eventFlow: SharedFlow<MineEvent> = _eventFlow
 
+    private val _inviteCodeState = MutableStateFlow(InviteCodeEditState())
+    val inviteCodeState: StateFlow<InviteCodeEditState> = _inviteCodeState
+
     private val accountStorage = AccountStorage.getInstance(application)
     private val cacheJson = Json { ignoreUnknownKeys = true }
 
@@ -53,6 +56,14 @@ class MineViewModel(
         data class ShowToast(val message: String) : MineEvent()
         object ProfileUpdated : MineEvent()
     }
+
+    data class InviteCodeEditState(
+        val isVisible: Boolean = false,
+        val code: String = "",
+        val isLoading: Boolean = false,
+        val error: String? = null,
+        val isSuccess: Boolean = false
+    )
 
     init {
         loadCachedUserInfo()
@@ -216,6 +227,69 @@ class MineViewModel(
             }.onFailure { error ->
                 setProfileSaving(false)
                 _eventFlow.emit(MineEvent.ShowToast(error.message ?: "修改个人资料失败"))
+            }
+        }
+    }
+
+    /** 打开修改邀请码弹窗，并带入当前邀请码。 */
+    fun openInviteCodeEditor() {
+        val state = _uiState.value as? MineUiState.Success ?: return
+        _inviteCodeState.value = InviteCodeEditState(
+            isVisible = true,
+            code = state.userInfo.invitationCode
+        )
+    }
+
+    fun updateInviteCode(code: String) {
+        val current = _inviteCodeState.value
+        if (current.isLoading || current.isSuccess) return
+        _inviteCodeState.value = current.copy(code = code, error = null)
+    }
+
+    fun dismissInviteCodeEditor() {
+        if (_inviteCodeState.value.isLoading) return
+        _inviteCodeState.value = InviteCodeEditState()
+    }
+
+    /** 提交新的邀请码，成功后同步本地显示并刷新缓存资料。 */
+    fun confirmInviteCode() {
+        val current = _inviteCodeState.value
+        if (current.isLoading || current.isSuccess) return
+        val code = current.code.trim()
+        if (code.isEmpty()) {
+            _inviteCodeState.value = current.copy(error = "邀请码不能为空")
+            return
+        }
+        val state = _uiState.value as? MineUiState.Success ?: return
+        if (code == state.userInfo.invitationCode) {
+            _inviteCodeState.value = current.copy(error = "邀请码没有变化")
+            return
+        }
+
+        _inviteCodeState.value = current.copy(code = code, isLoading = true, error = null)
+        viewModelScope.launch {
+            repository.changeInvitationCode(token, code).onSuccess {
+                val latest = _uiState.value
+                if (latest is MineUiState.Success) {
+                    _uiState.value = latest.copy(
+                        userInfo = latest.userInfo.copy(invitationCode = code)
+                    )
+                }
+                _inviteCodeState.value = _inviteCodeState.value.copy(
+                    code = code,
+                    isLoading = false,
+                    error = null,
+                    isSuccess = true
+                )
+                // getUserInfo 会更新资料缓存；避免旧查询结果覆盖刚提交的邀请码。
+                if (LocalCache.currentAccountId() == state.userInfo.id) {
+                    repository.getUserInfo(token)
+                }
+            }.onFailure { error ->
+                _inviteCodeState.value = _inviteCodeState.value.copy(
+                    isLoading = false,
+                    error = error.message ?: "修改邀请码失败"
+                )
             }
         }
     }
