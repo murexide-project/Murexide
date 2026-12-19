@@ -309,6 +309,14 @@ class AuthRepository {
             token
         )
 
+    /** 修改邀请码 */
+    suspend fun changeInvitationCode(token: String, code: String): Result<Unit> =
+        postAccountAction(
+            "/v1/user/invite/change-user-invite-code",
+            mapOf("code" to code),
+            token
+        )
+
     suspend fun getOnlineDevices(token: String): Result<List<DeviceInfo>> = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder()
