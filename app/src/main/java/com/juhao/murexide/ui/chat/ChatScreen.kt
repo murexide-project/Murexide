@@ -32,6 +32,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -1825,9 +1826,17 @@ fun ChatScreen(
                         contentType = { _, item -> item.message.contentType }
                     ) { _, item ->
                         val message = item.message
+                        val animateEnter = remember(message.msgId) {
+                            viewModel.consumeFreshMessage(message.msgId)
+                        }
 
                         MessageBubble(
-                            modifier = Modifier.animateItem(),
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = null,
+                                placementSpec = tween(220, easing = FastOutSlowInEasing),
+                                fadeOutSpec = tween(120)
+                            ),
+                            animateEnter = animateEnter,
                             message = message,
                             roleLabel = item.roleLabel,
                             onRecall = { viewModel.showRecallDialog(message.msgId) },

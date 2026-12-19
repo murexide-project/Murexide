@@ -102,6 +102,7 @@ private const val STICKER_MAX_DP = 120
 fun MessageBubble(
     modifier: Modifier = Modifier,
     message: MessageItem,
+    animateEnter: Boolean = false,
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
     onLongPress: (MessageItem) -> Unit = {},
@@ -180,6 +181,22 @@ fun MessageBubble(
 
     val isMine = if (hideMyInfo) false else message.isMine
 
+    val enterProgress = remember(message.msgId) {
+        Animatable(if (animateEnter) 0f else 1f)
+    }
+    LaunchedEffect(message.msgId) {
+        if (enterProgress.value < 1f) {
+            enterProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = 220,
+                    easing = FastOutSlowInEasing
+                )
+            )
+        }
+    }
+    val enterSlidePx = with(LocalDensity.current) { 10.dp.toPx() }
+
     val themeColor by UiState.themeColor
     val themeMode by UiState.themeMode
     val isSystemDark = isSystemInDarkTheme()
@@ -257,6 +274,11 @@ fun MessageBubble(
         Box(
             modifier = modifier
                 .fillMaxWidth()
+                .graphicsLayer {
+                    val progress = enterProgress.value
+                    alpha = progress
+                    translationY = (1f - progress) * enterSlidePx
+                }
                 .alpha(animatedAlpha),
             contentAlignment = Alignment.CenterEnd
         ) {

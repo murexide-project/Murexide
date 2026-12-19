@@ -125,6 +125,7 @@ class ChatViewModel(
     private var voiceStopping = false
 
     private val msgIdCache = mutableSetOf<String>()
+    private val freshMessageIds = mutableSetOf<String>()
     private val repeatingMessageIds = mutableSetOf<String>()
 
     private val _uiState = MutableStateFlow(ChatUiState())
@@ -2029,6 +2030,7 @@ class ChatViewModel(
         }
 
         msgIdCache.add(resolvedMessage.msgId)
+        freshMessageIds.add(resolvedMessage.msgId)
         _uiState.update {
             it.copy(messages = upsertNewestMessage(it.messages, resolvedMessage))
         }
@@ -2039,6 +2041,8 @@ class ChatViewModel(
             recomputeJumpTargetIndex()
         }
     }
+
+    fun consumeFreshMessage(msgId: String): Boolean = freshMessageIds.remove(msgId)
 
     private fun withCurrentUserProfileFallback(message: MessageItem): MessageItem {
         if (!message.hasReliableSender) return message
