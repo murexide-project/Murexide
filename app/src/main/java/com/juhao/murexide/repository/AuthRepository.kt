@@ -309,7 +309,6 @@ class AuthRepository {
             token
         )
 
-    /** 修改邀请码 */
     suspend fun changeInvitationCode(token: String, code: String): Result<Unit> =
         postAccountAction(
             "/v1/user/invite/change-user-invite-code",

@@ -17,31 +17,19 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 
-/** 修改邀请码弹窗，交互参考 Yhchat_MD3 的 ChangeInviteCodeDialog。 */
 @Composable
 fun ChangeInvitationCodeDialog(
     code: String,
     isLoading: Boolean,
     error: String?,
-    isSuccess: Boolean,
     onCodeChange: (String) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    // 修改成功后短暂展示提示再自动关闭。
-    LaunchedEffect(isSuccess) {
-        if (isSuccess) {
-            delay(1200)
-            onDismiss()
-        }
-    }
-
     AlertDialog(
         onDismissRequest = { if (!isLoading) onDismiss() },
         title = {
@@ -62,13 +50,13 @@ fun ChangeInvitationCodeDialog(
                     onValueChange = onCodeChange,
                     label = { Text("邀请码") },
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = !isLoading && !isSuccess,
+                    enabled = !isLoading,
                     singleLine = true,
                     isError = error != null,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(
                         onDone = {
-                            if (!isLoading && !isSuccess && code.isNotBlank()) onConfirm()
+                            if (!isLoading && code.isNotBlank()) onConfirm()
                         }
                     )
                 )
@@ -80,20 +68,12 @@ fun ChangeInvitationCodeDialog(
                         color = MaterialTheme.colorScheme.error
                     )
                 }
-                if (isSuccess) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "修改成功！",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
             }
         },
         confirmButton = {
             Button(
                 onClick = onConfirm,
-                enabled = !isLoading && !isSuccess && code.isNotBlank()
+                enabled = !isLoading && code.isNotBlank()
             ) {
                 if (isLoading) {
                     CircularProgressIndicator(
@@ -103,11 +83,7 @@ fun ChangeInvitationCodeDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                 }
                 Text(
-                    text = when {
-                        isLoading -> "修改中..."
-                        isSuccess -> "已修改"
-                        else -> "确定"
-                    }
+                    text = if (isLoading) "修改中..." else "确定"
                 )
             }
         },

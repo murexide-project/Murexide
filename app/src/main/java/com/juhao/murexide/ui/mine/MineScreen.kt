@@ -3,6 +3,7 @@ package com.juhao.murexide.ui.mine
 import com.juhao.murexide.ui.icons.AppIcons
 
 import android.app.Activity
+import android.widget.Toast
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.flow.collectLatest
 import java.text.NumberFormat
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,6 +50,16 @@ fun MineScreen(
     val scrollState = rememberScrollState()
     val uiState by viewModel.uiState.collectAsState()
     val inviteCodeState by viewModel.inviteCodeState.collectAsState()
+
+    LaunchedEffect(Unit) {
+        viewModel.eventFlow.collectLatest { event ->
+            when (event) {
+                is MineViewModel.MineEvent.ShowToast ->
+                    Toast.makeText(context, event.message, Toast.LENGTH_SHORT).show()
+                is MineViewModel.MineEvent.ProfileUpdated -> {}
+            }
+        }
+    }
     
     val avatarLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -127,7 +139,6 @@ fun MineScreen(
                         code = inviteCodeState.code,
                         isLoading = inviteCodeState.isLoading,
                         error = inviteCodeState.error,
-                        isSuccess = inviteCodeState.isSuccess,
                         onCodeChange = viewModel::updateInviteCode,
                         onConfirm = viewModel::confirmInviteCode,
                         onDismiss = viewModel::dismissInviteCodeEditor

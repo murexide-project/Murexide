@@ -61,8 +61,7 @@ class MineViewModel(
         val isVisible: Boolean = false,
         val code: String = "",
         val isLoading: Boolean = false,
-        val error: String? = null,
-        val isSuccess: Boolean = false
+        val error: String? = null
     )
 
     init {
@@ -231,7 +230,6 @@ class MineViewModel(
         }
     }
 
-    /** 打开修改邀请码弹窗，并带入当前邀请码。 */
     fun openInviteCodeEditor() {
         val state = _uiState.value as? MineUiState.Success ?: return
         _inviteCodeState.value = InviteCodeEditState(
@@ -242,7 +240,7 @@ class MineViewModel(
 
     fun updateInviteCode(code: String) {
         val current = _inviteCodeState.value
-        if (current.isLoading || current.isSuccess) return
+        if (current.isLoading) return
         _inviteCodeState.value = current.copy(code = code, error = null)
     }
 
@@ -251,10 +249,9 @@ class MineViewModel(
         _inviteCodeState.value = InviteCodeEditState()
     }
 
-    /** 提交新的邀请码，成功后同步本地显示并刷新缓存资料。 */
     fun confirmInviteCode() {
         val current = _inviteCodeState.value
-        if (current.isLoading || current.isSuccess) return
+        if (current.isLoading) return
         val code = current.code.trim()
         if (code.isEmpty()) {
             _inviteCodeState.value = current.copy(error = "邀请码不能为空")
@@ -275,13 +272,8 @@ class MineViewModel(
                         userInfo = latest.userInfo.copy(invitationCode = code)
                     )
                 }
-                _inviteCodeState.value = _inviteCodeState.value.copy(
-                    code = code,
-                    isLoading = false,
-                    error = null,
-                    isSuccess = true
-                )
-                // getUserInfo 会更新资料缓存；避免旧查询结果覆盖刚提交的邀请码。
+                _inviteCodeState.value = InviteCodeEditState()
+                _eventFlow.emit(MineEvent.ShowToast("修改成功"))
                 if (LocalCache.currentAccountId() == state.userInfo.id) {
                     repository.getUserInfo(token)
                 }
