@@ -65,7 +65,7 @@ internal fun LiveRoomScreen(
     onToggleMic: () -> Unit,
     onToggleCamera: () -> Unit,
     onShowMenu: () -> Unit,
-    onTogglePlayback: () -> Unit,
+    onToggleAudio: () -> Unit,
     onToggleFullscreen: () -> Unit,
     onExitFullscreen: () -> Unit,
     onStartAudio: () -> Unit,
@@ -327,29 +327,46 @@ internal fun LiveRoomScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     LiveControlButton(
-                        icon = if (state.micOn) AppIcons.Mic else AppIcons.MicOff,
-                        label = if (state.micOn) "麦克风开" else "麦克风关",
-                        active = state.micOn,
+                        icon = when {
+                            state.audioOn -> AppIcons.GraphicEq
+                            state.micOn -> AppIcons.Mic
+                            else -> AppIcons.MicOff
+                        },
+                        label = when {
+                            state.audioOn && state.screenAudioMode == "system" -> "系统声音"
+                            state.audioOn -> "共享声音"
+                            state.micOn -> "麦克风开"
+                            else -> "麦克风关"
+                        },
+                        active = state.micOn || state.audioOn,
                         enabled = active && !state.micBusy,
                         loading = state.micBusy,
                         onClick = onToggleMic,
                         modifier = Modifier.weight(1f)
                     )
                     LiveControlButton(
-                        icon = if (state.camOn) AppIcons.Videocam else AppIcons.VideocamOff,
-                        label = if (state.camOn) "摄像头开" else "摄像头关",
-                        active = state.camOn,
-                        enabled = active && !state.camBusy,
-                        loading = state.camBusy,
+                        icon = when {
+                            state.screenOn -> AppIcons.Screenshot
+                            state.camOn -> AppIcons.Videocam
+                            else -> AppIcons.VideocamOff
+                        },
+                        label = when {
+                            state.screenOn -> "屏幕共享"
+                            state.camOn -> "摄像头开"
+                            else -> "摄像头关"
+                        },
+                        active = state.camOn || state.screenOn,
+                        enabled = active && !state.camBusy && !state.screenBusy,
+                        loading = state.camBusy || state.screenBusy,
                         onClick = onToggleCamera,
                         modifier = Modifier.weight(1f)
                     )
                     LiveControlButton(
-                        icon = if (state.paused) AppIcons.PlayArrow else AppIcons.Pause,
-                        label = if (state.paused) "继续播放" else "暂停播放",
-                        active = state.paused,
+                        icon = if (state.audioMutedAll) AppIcons.VolumeOff else AppIcons.VolumeUp,
+                        label = if (state.audioMutedAll) "声音关" else "声音开",
+                        active = !state.audioMutedAll,
                         enabled = active,
-                        onClick = onTogglePlayback,
+                        onClick = onToggleAudio,
                         modifier = Modifier.weight(1f)
                     )
                     LiveControlButton(
@@ -573,19 +590,35 @@ private fun LiveRoomMiniScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 MiniControlButton(
-                    icon = if (state.micOn) AppIcons.Mic else AppIcons.MicOff,
-                    contentDescription = if (state.micOn) "关闭麦克风" else "开启麦克风",
-                    active = state.micOn,
+                    icon = when {
+                        state.audioOn -> AppIcons.GraphicEq
+                        state.micOn -> AppIcons.Mic
+                        else -> AppIcons.MicOff
+                    },
+                    contentDescription = when {
+                        state.audioOn -> "系统声音录制中"
+                        state.micOn -> "关闭麦克风"
+                        else -> "声音"
+                    },
+                    active = state.micOn || state.audioOn,
                     enabled = active && !state.micBusy,
                     loading = state.micBusy,
                     onClick = onToggleMic
                 )
                 MiniControlButton(
-                    icon = if (state.camOn) AppIcons.Videocam else AppIcons.VideocamOff,
-                    contentDescription = if (state.camOn) "关闭摄像头" else "开启摄像头",
-                    active = state.camOn,
-                    enabled = active && !state.camBusy,
-                    loading = state.camBusy,
+                    icon = when {
+                        state.screenOn -> AppIcons.Screenshot
+                        state.camOn -> AppIcons.Videocam
+                        else -> AppIcons.VideocamOff
+                    },
+                    contentDescription = when {
+                        state.screenOn -> "屏幕共享中"
+                        state.camOn -> "关闭摄像头"
+                        else -> "视频"
+                    },
+                    active = state.camOn || state.screenOn,
+                    enabled = active && !state.camBusy && !state.screenBusy,
+                    loading = state.camBusy || state.screenBusy,
                     onClick = onToggleCamera
                 )
                 MiniControlButton(

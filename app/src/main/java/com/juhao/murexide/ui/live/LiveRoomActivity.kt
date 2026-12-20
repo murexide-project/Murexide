@@ -9,6 +9,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.media.projection.MediaProjectionManager
 import android.view.Gravity
 import android.view.WindowManager
 import android.annotation.SuppressLint
@@ -51,6 +52,7 @@ import com.juhao.murexide.ui.theme.UiState
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
+import java.io.InputStream
 
 class LiveRoomActivity : ComponentActivity() {
 
@@ -112,6 +114,7 @@ class LiveRoomActivity : ComponentActivity() {
 
     private var pendingActionPermissionGranted: (() -> Unit)? = null
     private var pendingActionPermissionMessage: String = ""
+    private var pendingScreenShareOptions: ScreenCaptureOptions? = null
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -128,6 +131,34 @@ class LiveRoomActivity : ComponentActivity() {
             action?.invoke()
         } else {
             Toast.makeText(this, pendingActionPermissionMessage, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private val screenCaptureLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val options = pendingScreenShareOptions
+        pendingScreenShareOptions = null
+        if (options == null) return@registerForActivityResult
+        if (result.resultCode != Activity.RESULT_OK || result.data == null) {
+            LiveScreenCaptureBus.emit("error", "已取消屏幕共享授权")
+            return@registerForActivityResult
+        }
+        if (options.audioMode != "none" &&
+            !hasRuntimePermission(Manifest.permission.RECORD_AUDIO)
+        ) {
+            LiveScreenCaptureBus.emit("error", "没有录音权限，无法携带共享音频")
+            return@registerForActivityResult
+        }
+        LiveScreenCaptureBus.resetPipes()
+        runCatching {
+            LiveScreenCaptureService.start(this, result.resultCode, result.data!!, options)
+        }.onFailure {
+            LiveScreenCaptureBus.closePipes()
+            LiveScreenCaptureBus.emit(
+                "error",
+                "无法启动屏幕共享服务：${it.message ?: it.javaClass.simpleName}"
+            )
         }
     }
 
@@ -157,6 +188,17 @@ class LiveRoomActivity : ComponentActivity() {
         )
         val webView = createRoomWebView()
         roomWebView = webView
+        LiveScreenCaptureBus.listener = { payload ->
+            runOnUiThread {
+                if (!leaving && !isFinishing && !isDestroyed) {
+                    val quoted = JSONObject.quote(payload)
+                    roomWebView?.evaluateJavascript(
+                        "if (window.liveScreenShareEvent) window.liveScreenShareEvent($quoted);",
+                        null
+                    )
+                }
+            }
+        }
         setContent {
             MurexideTheme(windowBackdrop = false) {
                 SideEffect { applySystemBars(minimized) }
@@ -168,32 +210,10 @@ class LiveRoomActivity : ComponentActivity() {
                     onMinimize = { setRoomMinimized(true) },
                     onExpand = { setRoomMinimized(false) },
                     onMiniDrag = { dx, dy -> moveMiniWindowBy(dx, dy) },
-                    onToggleMic = {
-                        if (roomState.micOn) {
-                            evaluateJs("window.liveToggleMicrophone && window.liveToggleMicrophone()")
-                        } else {
-                            ensurePermission(
-                                Manifest.permission.RECORD_AUDIO,
-                                "需要麦克风权限才能开启麦克风"
-                            ) {
-                                evaluateJs("window.liveToggleMicrophone && window.liveToggleMicrophone()")
-                            }
-                        }
-                    },
-                    onToggleCamera = {
-                        if (roomState.camOn) {
-                            evaluateJs("window.liveToggleCamera && window.liveToggleCamera()")
-                        } else {
-                            ensurePermission(
-                                Manifest.permission.CAMERA,
-                                "需要摄像头权限才能开启摄像头"
-                            ) {
-                                evaluateJs("window.liveToggleCamera && window.liveToggleCamera()")
-                            }
-                        }
-                    },
+                    onToggleMic = { showAudioSourceDialog() },
+                    onToggleCamera = { showVideoSourceDialog() },
                     onShowMenu = { showRoomMenu() },
-                    onTogglePlayback = { evaluateJs("window.liveTogglePlayback && window.liveTogglePlayback()") },
+                    onToggleAudio = { evaluateJs("window.liveToggleMasterAudio && window.liveToggleMasterAudio()") },
                     onToggleFullscreen = { evaluateJs("window.liveToggleFullscreen && window.liveToggleFullscreen()") },
                     onExitFullscreen = { evaluateJs("window.liveExitFullscreen && window.liveExitFullscreen()") },
                     onStartAudio = { evaluateJs("window.liveStartAudio && window.liveStartAudio()") },
@@ -368,6 +388,139 @@ class LiveRoomActivity : ComponentActivity() {
         actionPermissionLauncher.launch(permission)
     }
 
+    private fun showVideoSourceDialog() {
+        if (!roomState.connected || roomState.closing) return
+        val options = mutableListOf<String>()
+        val actions = mutableListOf<() -> Unit>()
+        if (roomState.camOn) {
+            options.add("关闭摄像头")
+            actions.add {
+                evaluateJs("window.liveToggleCamera && window.liveToggleCamera()")
+            }
+        } else {
+            options.add("开启摄像头")
+            actions.add {
+                if (roomState.screenOn) {
+                    evaluateJs("window.liveStopScreenShare && window.liveStopScreenShare()")
+                }
+                ensurePermission(
+                    Manifest.permission.CAMERA,
+                    "需要摄像头权限才能开启摄像头"
+                ) {
+                    evaluateJs("window.liveToggleCamera && window.liveToggleCamera()")
+                }
+            }
+        }
+        if (roomState.screenOn) {
+            options.add(
+                if (roomState.audioOn) "停止屏幕共享（保留声音）" else "停止屏幕共享"
+            )
+            actions.add {
+                if (roomState.audioOn) {
+                    evaluateJs("window.liveSwitchToAudioOnly && window.liveSwitchToAudioOnly()")
+                } else {
+                    evaluateJs("window.liveStopScreenShare && window.liveStopScreenShare()")
+                }
+            }
+        } else {
+            options.add("共享屏幕")
+            actions.add {
+                if (roomState.camOn) {
+                    evaluateJs("window.liveToggleCamera && window.liveToggleCamera()")
+                }
+                if (roomState.audioOn && roomState.audioOnly) {
+                    val mode = roomState.screenAudioMode
+                    evaluateJs(
+                        "window.liveRestartScreenShare && window.liveRestartScreenShare(${JSONObject.quote(mode)})"
+                    )
+                } else {
+                    evaluateJs("window.liveStartScreenShare && window.liveStartScreenShare()")
+                }
+            }
+        }
+        AlertDialog.Builder(this)
+            .setTitle("视频")
+            .setItems(options.toTypedArray()) { _, which -> actions.getOrNull(which)?.invoke() }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun showAudioSourceDialog() {
+        if (!roomState.connected || roomState.closing) return
+        val options = mutableListOf<String>()
+        val actions = mutableListOf<() -> Unit>()
+        if (roomState.micOn) {
+            options.add("关闭麦克风")
+            actions.add {
+                evaluateJs("window.liveToggleMicrophone && window.liveToggleMicrophone()")
+            }
+        } else {
+            options.add("开启麦克风")
+            actions.add {
+                ensurePermission(
+                    Manifest.permission.RECORD_AUDIO,
+                    "需要麦克风权限才能开启麦克风"
+                ) {
+                    evaluateJs("window.liveToggleMicrophone && window.liveToggleMicrophone()")
+                }
+            }
+        }
+        val systemActive = roomState.audioOn &&
+            (roomState.screenAudioMode == "system" || roomState.screenAudioMode == "mix")
+        if (systemActive) {
+            options.add("停止系统内部声音录制")
+            actions.add {
+                if (roomState.audioOnly) {
+                    evaluateJs("window.liveStopScreenShare && window.liveStopScreenShare()")
+                } else {
+                    evaluateJs("window.liveRestartScreenShare && window.liveRestartScreenShare('none')")
+                }
+            }
+        } else {
+            options.add("录制系统内部声音")
+            actions.add {
+                evaluateJs("window.liveStartSystemAudio && window.liveStartSystemAudio()")
+            }
+        }
+        AlertDialog.Builder(this)
+            .setTitle("声音")
+            .setItems(options.toTypedArray()) { _, which -> actions.getOrNull(which)?.invoke() }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun requestNativeScreenShare(rawOptions: String) {
+        if (leaving || isFinishing || pendingScreenShareOptions != null) return
+        val options = ScreenCaptureOptions.parse(rawOptions)
+        if (options.audioMode != "none" &&
+            !hasRuntimePermission(Manifest.permission.RECORD_AUDIO)
+        ) {
+            ensurePermission(
+                Manifest.permission.RECORD_AUDIO,
+                "需要录音权限才能录制共享声音"
+            ) {
+                launchScreenProjection(options)
+            }
+            return
+        }
+        launchScreenProjection(options)
+    }
+
+    private fun launchScreenProjection(options: ScreenCaptureOptions) {
+        if (leaving || isFinishing || pendingScreenShareOptions != null) return
+        pendingScreenShareOptions = options
+        val manager = getSystemService(MediaProjectionManager::class.java)
+        runCatching {
+            screenCaptureLauncher.launch(manager.createScreenCaptureIntent())
+        }.onFailure {
+            pendingScreenShareOptions = null
+            LiveScreenCaptureBus.emit(
+                "error",
+                "无法打开屏幕共享授权：${it.message ?: it.javaClass.simpleName}"
+            )
+        }
+    }
+
     private fun showRoomMenu() {
         if (leaving) return
         val isOwner = roomConfig.roomOwnerId.isNotBlank() &&
@@ -512,7 +665,18 @@ class LiveRoomActivity : ComponentActivity() {
                 view: WebView?,
                 request: WebResourceRequest?
             ): WebResourceResponse? {
-                val url = request?.url ?: return null
+                val resourceRequest = request ?: return null
+                val url = resourceRequest.url
+                if (resourceRequest.method == "GET" && url.scheme == "https" &&
+                    url.host == ASSET_HOST && url.path == "/assets/live/screen-video"
+                ) {
+                    return streamResponse("video/avc", LiveScreenCaptureBus.claimVideo())
+                }
+                if (resourceRequest.method == "GET" && url.scheme == "https" &&
+                    url.host == ASSET_HOST && url.path == "/assets/live/screen-audio"
+                ) {
+                    return streamResponse("application/octet-stream", LiveScreenCaptureBus.claimAudio())
+                }
                 if (url.scheme == "https" && url.host == ASSET_HOST) {
                     return when (url.path) {
                         "/assets/live/room.html" -> assetResponse("text/html", ROOM_PAGE_ASSET)
@@ -520,7 +684,7 @@ class LiveRoomActivity : ComponentActivity() {
                         else -> null
                     }
                 }
-                val accept = request.requestHeaders?.get("Accept").orEmpty()
+                val accept = resourceRequest.requestHeaders?.get("Accept").orEmpty()
                 if (url.scheme == "https" &&
                     (accept.contains("image/") || url.toString().contains("jwznb.com"))
                 ) {
@@ -572,6 +736,27 @@ class LiveRoomActivity : ComponentActivity() {
         return runCatching {
             WebResourceResponse(mimeType, "utf-8", assets.open(assetPath))
         }.getOrNull()
+    }
+
+    private fun streamResponse(mimeType: String, stream: InputStream?): WebResourceResponse {
+        if (stream == null) {
+            return WebResourceResponse(
+                "text/plain",
+                "utf-8",
+                404,
+                "No active capture stream",
+                mapOf("Cache-Control" to "no-store"),
+                java.io.ByteArrayInputStream(ByteArray(0))
+            )
+        }
+        return WebResourceResponse(
+            mimeType,
+            null,
+            200,
+            "OK",
+            mapOf("Cache-Control" to "no-store", "Connection" to "keep-alive"),
+            stream
+        )
     }
 
     private fun avatarResponse(url: String): WebResourceResponse? {
@@ -638,8 +823,14 @@ class LiveRoomActivity : ComponentActivity() {
             reconnecting = json.optBoolean("reconnecting"),
             micOn = json.optBoolean("micOn"),
             camOn = json.optBoolean("camOn"),
+            screenOn = json.optBoolean("screenOn"),
+            screenAudioMode = json.optString("screenAudioMode", "none"),
+            audioOn = json.optBoolean("audioOn"),
+            audioOnly = json.optBoolean("audioOnly"),
+            audioMutedAll = json.optBoolean("audioMutedAll"),
             micBusy = json.optBoolean("micBusy"),
             camBusy = json.optBoolean("camBusy"),
+            screenBusy = json.optBoolean("screenBusy"),
             paused = json.optBoolean("paused"),
             fullscreen = json.optBoolean("fullscreen"),
             count = json.optInt("count"),
@@ -731,6 +922,8 @@ class LiveRoomActivity : ComponentActivity() {
     private fun requestLeave() {
         if (leaving) return
         leaving = true
+        pendingScreenShareOptions = null
+        LiveScreenCaptureService.stop(this)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         roomWebView?.evaluateJavascript(
             "if (window.closeLiveRoom) window.closeLiveRoom();",
@@ -765,6 +958,23 @@ class LiveRoomActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
+        fun requestScreenShare(optionsJson: String?) {
+            runOnUiThread {
+                if (!leaving && !isFinishing) {
+                    requestNativeScreenShare(optionsJson.orEmpty())
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun stopScreenShare() {
+            runOnUiThread {
+                pendingScreenShareOptions = null
+                LiveScreenCaptureService.stop(this@LiveRoomActivity)
+            }
+        }
+
+        @JavascriptInterface
         fun resolveParticipant(identity: String?) {
             val id = identity?.trim().orEmpty()
             if (id.isBlank()) return
@@ -774,6 +984,9 @@ class LiveRoomActivity : ComponentActivity() {
 
     override fun onDestroy() {
         application.unregisterActivityLifecycleCallbacks(activityLifecycleCallbacks)
+        LiveScreenCaptureBus.listener = null
+        LiveScreenCaptureService.stop(this)
+        LiveScreenCaptureBus.closePipes()
         pendingWebPermission?.let { runCatching { it.deny() } }
         pendingWebPermission = null
         roomWebView?.let { webView ->
