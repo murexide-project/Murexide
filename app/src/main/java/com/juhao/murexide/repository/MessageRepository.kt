@@ -169,7 +169,9 @@ internal fun createSendMessageRequest(
         sticker_item_id = content.stickerItemId ?: 0L,
         sticker_pack_id = content.stickerPackId ?: 0L,
         mentioned_id = content.mentionedId,
-        form = content.form ?: ""
+        form = content.form ?: "",
+        room_name = content.roomName ?: "",
+        live_invite = content.liveInvite ?: ""
     )
     val mediaProto = content.media?.let { media ->
         send_message_send.Media(
@@ -379,6 +381,54 @@ class MessageRepository(
                             Result.success(msgId)
                         } else {
                             Result.failure(Exception(sendResult.status?.msg ?: "发送失败"))
+                        }
+                    } else {
+                        Result.failure(Exception("HTTP error: ${response.code}"))
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
+
+    suspend fun sendLiveRoomMessage(
+        token: String,
+        chatId: String,
+        chatType: Int,
+        title: String = "语音通话"
+    ): Result<Pair<String, String>> {
+        return withContext(Dispatchers.IO) {
+            try {
+                val msgId = UUID.randomUUID().toString().replace("-", "")
+                val requestProto = createSendMessageRequest(
+                    msgId = msgId,
+                    chatId = chatId,
+                    chatType = chatType,
+                    content = MessageContent(
+                        roomName = title,
+                        liveInvite = "{}"
+                    ),
+                    contentType = MessageItem.CONTENT_TYPE_LIVE_AUDIO,
+                    quoteMsgId = null,
+                    commandId = null
+                )
+                val requestBody = requestProto.encode()
+                    .toRequestBody("application/octet-stream".toMediaType())
+                val httpRequest = Request.Builder()
+                    .url("$baseUrl/v1/msg/send-message")
+                    .post(requestBody)
+                    .header("token", token)
+                    .build()
+                client.newCall(httpRequest).executeCancellable { response ->
+                    if (response.isSuccessful) {
+                        val sendResult = send_message.ADAPTER.decode(response.body.bytes())
+                        if (sendResult.status?.code == 1) {
+                            Result.success(msgId to sendResult.live_join_token)
+                        } else {
+                            Result.failure(Exception(sendResult.status?.msg ?: "创建房间失败"))
                         }
                     } else {
                         Result.failure(Exception("HTTP error: ${response.code}"))

@@ -6,6 +6,7 @@ import com.juhao.murexide.data.MessageItem
 import com.juhao.murexide.data.LiveRoomItem
 import com.juhao.murexide.data.resolveLiveMessageInfo
 import com.juhao.murexide.repository.LiveRepository
+import com.juhao.murexide.repository.MessageRepository
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -17,6 +18,7 @@ import kotlinx.coroutines.launch
 data class LiveRoomsUiState(
     val rooms: List<LiveRoomItem> = emptyList(),
     val isLoading: Boolean = false,
+    val creating: Boolean = false,
     val joiningRoomId: String? = null,
     val error: String? = null
 )
@@ -37,7 +39,8 @@ class LiveRoomsViewModel(
     private val token: String,
     private val groupId: String,
     private val currentUserId: String,
-    private val repository: LiveRepository = LiveRepository()
+    private val repository: LiveRepository = LiveRepository(),
+    private val messageRepository: MessageRepository = MessageRepository()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LiveRoomsUiState())
@@ -74,6 +77,51 @@ class LiveRoomsViewModel(
 
     fun clearError() {
         _uiState.value = _uiState.value.copy(error = null)
+    }
+
+    fun createRoom() {
+        if (groupId.isBlank() || _uiState.value.creating) return
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(creating = true, error = null)
+            val created = messageRepository.sendLiveRoomMessage(
+                token = token,
+                chatId = groupId,
+                chatType = 2,
+                title = "语音通话"
+            )
+            if (created.isFailure) {
+                _uiState.value = _uiState.value.copy(
+                    creating = false,
+                    error = created.exceptionOrNull()?.message ?: "创建房间失败"
+                )
+                return@launch
+            }
+            val (msgId, joinToken) = created.getOrThrow()
+            val rooms = repository.getGroupLiveRooms(token, groupId).getOrDefault(emptyList())
+            _uiState.value = _uiState.value.copy(
+                rooms = rooms,
+                creating = false,
+                error = null
+            )
+            val room = rooms.firstOrNull { it.roomId == msgId }
+                ?: rooms.firstOrNull {
+                    it.chatId == groupId && it.createBy == currentUserId
+                }
+            if (room != null) {
+                join(room)
+            } else {
+                joinRoomInternal(
+                    roomId = msgId,
+                    chatId = groupId,
+                    fallbackTitle = "语音通话",
+                    fallbackHostName = "",
+                    fallbackHostAvatar = "",
+                    fallbackHostId = currentUserId,
+                    joinTokenFallback = joinToken,
+                    reportToSheet = true
+                )
+            }
+        }
     }
 
     fun join(room: LiveRoomItem) {

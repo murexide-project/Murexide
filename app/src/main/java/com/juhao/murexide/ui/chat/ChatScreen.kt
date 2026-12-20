@@ -1337,6 +1337,20 @@ fun ChatScreen(
                                                     )
                                                 }
                                             )
+                                            DropdownMenuItem(
+                                                text = { Text("语音通话") },
+                                                onClick = {
+                                                    showMoreMenu = false
+                                                    liveRoomsViewModel.createRoom()
+                                                },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        AppIcons.Call,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(24.dp)
+                                                    )
+                                                }
+                                            )
                                         }
                                         DropdownMenuItem(
                                             text = { Text("会话详情") },

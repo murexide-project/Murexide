@@ -184,6 +184,7 @@ message send_message_send {
         int64 sticker_item_id = 25; // 表情ID
         int64 sticker_pack_id = 26; // 表情包ID
         string room_name = 29; // 语音房间发送显示信息的文本
+        string live_invite = 35;
         string bot_llm_params = 36; // 机器人大模型参数
     }
     int64 content_type = 6; // 信息类别，1-文本，2-图片，3-markdown，4-文件，5-表单，6-文章，7-表情，8-html，11-语音，13-语音通话
@@ -204,6 +205,8 @@ message send_message_send {
 
 message send_message {
     Status status = 1;
+    int64 sequence = 2;
+    string live_join_token = 3;
 }
 
 message button_report_send {

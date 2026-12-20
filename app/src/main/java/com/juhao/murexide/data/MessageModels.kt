@@ -309,6 +309,8 @@ data class MessageContent(
     val mentionedId: List<String> = emptyList(),
     val commandId: Long? = null,
     val form: String? = null,
+    val roomName: String? = null,
+    val liveInvite: String? = null,
     val media: MessageMedia? = null
 )
 

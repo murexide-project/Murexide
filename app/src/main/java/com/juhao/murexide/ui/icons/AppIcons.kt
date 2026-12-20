@@ -43,6 +43,7 @@ object AppIcons {
     val Cake get() = MaterialSymbols.Rounded.Cake
     val CalendarMonth get() = MaterialSymbols.Rounded.Calendar_month
     val CalendarToday get() = MaterialSymbols.Rounded.Calendar_today
+    val Call get() = MaterialSymbols.Rounded.Call
     val CallEnd get() = MaterialSymbols.Rounded.Call_end
     val Camera get() = MaterialSymbols.Rounded.Photo_camera
     val CardGiftcard get() = MaterialSymbols.Rounded.Redeem
