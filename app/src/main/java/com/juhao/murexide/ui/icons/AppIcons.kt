@@ -43,6 +43,7 @@ object AppIcons {
     val Cake get() = MaterialSymbols.Rounded.Cake
     val CalendarMonth get() = MaterialSymbols.Rounded.Calendar_month
     val CalendarToday get() = MaterialSymbols.Rounded.Calendar_today
+    val CallEnd get() = MaterialSymbols.Rounded.Call_end
     val Camera get() = MaterialSymbols.Rounded.Photo_camera
     val CardGiftcard get() = MaterialSymbols.Rounded.Redeem
     val Category get() = MaterialSymbols.Rounded.Category
@@ -83,12 +84,15 @@ object AppIcons {
     val FileUpload get() = MaterialSymbols.Rounded.File_upload
     val Fingerprint get() = MaterialSymbols.Rounded.Fingerprint
     val Folder get() = MaterialSymbols.Rounded.Folder
+    val Fullscreen get() = MaterialSymbols.Rounded.Fullscreen
+    val FullscreenExit get() = MaterialSymbols.Rounded.Fullscreen_exit
     val FolderZip get() = MaterialSymbols.Rounded.Folder_zip
     val Forum get() = MaterialSymbols.Rounded.Forum
     val FormatBold get() = MaterialSymbols.Rounded.Format_bold
     val FormatPaint get() = MaterialSymbols.Rounded.Format_paint
     val FormatQuote get() = MaterialSymbols.Rounded.Format_quote
     val Girl get() = MaterialSymbols.Rounded.Girl
+    val GraphicEq get() = MaterialSymbols.Rounded.Graphic_eq
     val Group get() = MaterialSymbols.Rounded.Group
     val Groups get() = MaterialSymbols.Rounded.Groups
     val Handyman get() = MaterialSymbols.Rounded.Handyman
@@ -183,6 +187,7 @@ object AppIcons {
     val Upload get() = MaterialSymbols.Rounded.Upload
     val Verified get() = MaterialSymbols.Rounded.Verified
     val Videocam get() = MaterialSymbols.Rounded.Videocam
+    val VideocamOff get() = MaterialSymbols.Rounded.Videocam_off
     val VideoFile get() = MaterialSymbols.Rounded.Video_file
     val Visibility get() = MaterialSymbols.Rounded.Visibility
     val VisibilityOff get() = MaterialSymbols.Rounded.Visibility_off

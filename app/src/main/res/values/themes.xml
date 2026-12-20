@@ -5,6 +5,15 @@
         <item name="isLightTheme">true</item>
     </style>
 
+    <style name="Theme.Murexide.Floating" parent="Theme.Murexide">
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowDisablePreview">true</item>
+    </style>
+
     <style name="Theme.App.Starting" parent="Theme.Murexide">
         <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:statusBarColor">?attr/colorSurface</item>

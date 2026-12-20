@@ -18,8 +18,7 @@ import androidx.compose.ui.unit.sp
 import com.juhao.murexide.data.RewardItem
 import com.juhao.murexide.data.formatRewardAmount
 import com.juhao.murexide.ui.community.detail.PostDetailActivity
-import com.juhao.murexide.ui.components.AppLoadingIndicator
-import com.juhao.murexide.ui.components.Avatar
+import com.juhao.murexide.ui.components.*
 import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AutoMirroredIcon
 import com.juhao.murexide.utils.formatTimestamp
@@ -34,6 +33,9 @@ fun RewardRecordsScreen(
     val context = LocalContext.current
     val listState = rememberLazyListState()
 
+    val tabs = listOf("文章", "评论")
+    val selectedTabIndex = if (uiState.type == "comment") 1 else 0
+
     val shouldLoadMore by remember {
         derivedStateOf {
             val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
@@ -45,45 +47,35 @@ fun RewardRecordsScreen(
         if (shouldLoadMore) viewModel.loadMore()
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("打赏记录") },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        AutoMirroredIcon(AppIcons.ArrowBack, contentDescription = "返回")
-                    }
-                }
+    StyledScaffold(
+        title = { Text("打赏记录") },
+        navigationIcon = {
+            IconButton(onClick = onBackClick) {
+                AutoMirroredIcon(AppIcons.ArrowBack, contentDescription = "返回")
+            }
+        },
+        extraContent = {
+            CapsuleTabBar(
+                tabs = tabs,
+                selectedTabIndex = selectedTabIndex,
+                onTabSelected = { index ->
+                    viewModel.selectType(if (index == 0) "post" else "comment")
+                },
+                modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)
             )
         }
     ) { innerPadding ->
         PullToRefreshBox(
             isRefreshing = uiState.isRefreshing,
             onRefresh = { viewModel.refresh() },
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
+            modifier = Modifier.fillMaxSize()
         ) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = innerPadding,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = uiState.type == "post",
-                            onClick = { viewModel.selectType("post") },
-                            label = { Text("文章") }
-                        )
-                        FilterChip(
-                            selected = uiState.type == "comment",
-                            onClick = { viewModel.selectType("comment") },
-                            label = { Text("评论") }
-                        )
-                    }
-                }
                 when {
                     uiState.isLoading && uiState.records.isEmpty() -> item {
                         Box(
@@ -162,7 +154,7 @@ private fun RewardRecordCard(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

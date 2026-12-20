@@ -19,6 +19,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -33,6 +34,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -48,6 +54,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -91,6 +98,9 @@ import com.juhao.murexide.data.ForwardTarget
 import com.juhao.murexide.data.resolveStickerMessageUrl
 import com.juhao.murexide.repository.ConversationDetailRepository
 import com.juhao.murexide.ui.conversationdetail.ConversationDetailActivity
+import com.juhao.murexide.ui.live.LiveRoomLauncher
+import com.juhao.murexide.ui.live.LiveRoomsBottomSheet
+import com.juhao.murexide.ui.live.LiveRoomsViewModel
 import com.juhao.murexide.ui.sticker.*
 import com.juhao.murexide.ui.chatsearch.ChatSearchActivity
 import com.juhao.murexide.ui.theme.UiState
@@ -283,6 +293,23 @@ fun ChatScreen(
         }
     )
     val forwardState by forwardViewModel.uiState.collectAsState()
+    val liveRoomsViewModel: LiveRoomsViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
+        key = "live_rooms_${chatType}_$chatId",
+        factory = remember(viewModel.token, chatId, viewModel.currentUserId) {
+            object : androidx.lifecycle.ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+                    return LiveRoomsViewModel(
+                        token = viewModel.token,
+                        groupId = chatId,
+                        currentUserId = viewModel.currentUserId
+                    ) as T
+                }
+            }
+        }
+    )
+    val liveRoomsState by liveRoomsViewModel.uiState.collectAsState()
+    var showLiveRoomsSheet by rememberSaveable(chatId) { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val forwardSendingState = rememberUpdatedState(forwardState.isSending)
     val forwardSheetState = rememberModalBottomSheetState(
@@ -714,6 +741,26 @@ fun ChatScreen(
         NotificationHelper.clearNotification(context, chatId)
     }
 
+    LaunchedEffect(chatType, chatId, viewModel.token) {
+        if (chatType != 2) return@LaunchedEffect
+        liveRoomsViewModel.refresh()
+        while (true) {
+            delay(15000L)
+            liveRoomsViewModel.refresh(silent = true)
+        }
+    }
+
+    LaunchedEffect(chatType, chatId) {
+        if (chatType != 2) return@LaunchedEffect
+        liveRoomsViewModel.launchEvents.collect { payload ->
+            showLiveRoomsSheet = false
+            val launched = LiveRoomLauncher.open(context, payload)
+            if (!launched) {
+                Toast.makeText(context, "语音房间页面打开失败", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         viewModel.toastMessage.collect { message ->
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -850,6 +897,23 @@ fun ChatScreen(
     }
 
     var showScreenshotSheet by remember { mutableStateOf(false) }
+
+    if (showLiveRoomsSheet && chatType == 2) {
+        LiveRoomsBottomSheet(
+            rooms = liveRoomsState.rooms,
+            isLoading = liveRoomsState.isLoading,
+            joiningRoomId = liveRoomsState.joiningRoomId,
+            error = liveRoomsState.error,
+            onDismiss = { showLiveRoomsSheet = false },
+            onRetry = {
+                liveRoomsViewModel.clearError()
+                liveRoomsViewModel.refresh()
+            },
+            onJoin = { room ->
+                liveRoomsViewModel.join(room)
+            }
+        )
+    }
 
     if (showScreenshotSheet) {
         val orderedSelected = uiState.messages
@@ -1208,6 +1272,14 @@ fun ChatScreen(
                                     )
                                 }
                             } else {
+                                if (chatType == 2 && liveRoomsState.rooms.isNotEmpty()) {
+                                    LiveRoomEntryButton(
+                                        onClick = {
+                                            showLiveRoomsSheet = true
+                                            liveRoomsViewModel.refresh()
+                                        }
+                                    )
+                                }
                                 Box(
                                     modifier = Modifier
                                         .size(46.dp)
@@ -2228,5 +2300,50 @@ private fun UnreadDivider(modifier: Modifier = Modifier) {
             modifier = Modifier.weight(1f),
             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
         )
+    }
+}
+
+
+@Composable
+private fun LiveRoomEntryButton(
+    onClick: () -> Unit
+) {
+    val transition = rememberInfiniteTransition(label = "live_wave")
+    val scales = listOf(0, 140, 280).mapIndexed { index, delayMillis ->
+        transition.animateFloat(
+            initialValue = 0.4f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = 700,
+                    delayMillis = delayMillis,
+                    easing = LinearEasing
+                ),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "live_bar_$index"
+        )
+    }
+    Box(
+        modifier = Modifier
+            .size(46.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            scales.forEach { scale ->
+                Box(
+                    modifier = Modifier
+                        .size(width = 3.dp, height = 16.dp)
+                        .graphicsLayer { scaleY = scale.value }
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color.White)
+                )
+            }
+        }
     }
 }
