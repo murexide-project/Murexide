@@ -80,6 +80,40 @@ data class LiveHangUpRequest(
     val roomId: String
 )
 
+@Serializable
+data class LiveCloseRequest(
+    val roomId: String
+)
+
+@Serializable
+data class LiveTitleEditRequest(
+    val roomId: String,
+    val title: String
+)
+
+@Serializable
+data class LiveStreamInfoRequest(
+    val roomId: String
+)
+
+@Serializable
+data class LiveStreamInfoResponse(
+    val code: Int = 0,
+    val data: LiveStreamInfoData? = null,
+    val msg: String = ""
+)
+
+@Serializable
+data class LiveStreamInfoData(
+    val streamKey: String = "",
+    val url: String = ""
+)
+
+data class LiveStreamInfo(
+    val streamKey: String = "",
+    val url: String = ""
+)
+
 data class LiveUserProfile(
     val userId: String = "",
     val name: String = "",

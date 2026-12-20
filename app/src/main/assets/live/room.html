@@ -648,10 +648,9 @@ html.native #app.fullscreen .info { padding-bottom: calc(var(--live-bottom-inset
   async function stopLocalSource(source) {
     var local = state.room && state.room.localParticipant;
     if (!local || !local.trackPublications) return;
-    var kind = source === LK.Track.Source.Microphone ? LK.Track.Kind.Audio : LK.Track.Kind.Video;
     var tracks = [];
     Array.from(local.trackPublications.values()).forEach(function (pub) {
-      if (pub && pub.track && (pub.source === source || pub.kind === kind)) tracks.push(pub.track);
+      if (pub && pub.track && (pub.source === source || pub.kind === (source === LK.Track.Source.Microphone ? LK.Track.Kind.Audio : LK.Track.Kind.Video))) tracks.push(pub.track);
     });
     for (var i = 0; i < tracks.length; i += 1) {
       try {
@@ -836,6 +835,13 @@ html.native #app.fullscreen .info { padding-bottom: calc(var(--live-bottom-inset
   };
   window.liveToggleMicrophone = function () { void toggleMicrophone(); };
   window.liveToggleCamera = function () { void toggleCamera(); };
+  window.liveSetRoomTitle = function (title) {
+    var value = textValue(title).trim() || '语音房间';
+    state.config.title = value;
+    els.title.textContent = value;
+    document.title = value;
+    els.avatarInitial.textContent = firstChar(value);
+  };
   window.liveTogglePlayback = function () { togglePlayback(); };
   window.liveToggleFullscreen = function () { toggleFullscreen(); };
   window.liveExitFullscreen = function () { exitFullscreen(); };

@@ -64,6 +64,7 @@ internal fun LiveRoomScreen(
     webView: WebView,
     onToggleMic: () -> Unit,
     onToggleCamera: () -> Unit,
+    onShowMenu: () -> Unit,
     onTogglePlayback: () -> Unit,
     onToggleFullscreen: () -> Unit,
     onExitFullscreen: () -> Unit,
@@ -252,6 +253,24 @@ internal fun LiveRoomScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    onClick = onShowMenu,
+                    shape = CircleShape,
+                    color = scheme.surfaceContainer.copy(alpha = 0.9f),
+                    contentColor = scheme.onSurface,
+                    tonalElevation = 2.dp,
+                    shadowElevation = 3.dp,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = AppIcons.MoreVert,
+                            contentDescription = "房间设置",
+                            modifier = Modifier.size(24.dp)
+                        )
                     }
                 }
             }

@@ -2,7 +2,12 @@ package com.juhao.murexide.repository
 
 import com.juhao.murexide.data.GroupLiveRoomsRequest
 import com.juhao.murexide.data.LiveHangUpRequest
+import com.juhao.murexide.data.LiveCloseRequest
 import com.juhao.murexide.data.LiveJoinRequest
+import com.juhao.murexide.data.LiveStreamInfo
+import com.juhao.murexide.data.LiveStreamInfoRequest
+import com.juhao.murexide.data.LiveStreamInfoResponse
+import com.juhao.murexide.data.LiveTitleEditRequest
 import com.juhao.murexide.data.LiveRoomInfo
 import com.juhao.murexide.data.LiveRoomInfoRequest
 import com.juhao.murexide.data.LiveRoomInfoResponse
@@ -124,7 +129,44 @@ class LiveRepository(
                 LiveHangUpRequest.serializer(),
                 LiveHangUpRequest(roomId = roomId)
             )
-        ) { Unit }
+        ) { }
+
+    suspend fun closeLiveRoom(token: String, roomId: String): Result<Unit> =
+        post(
+            token = token,
+            path = "/v1/live/close",
+            payload = json.encodeToString(
+                LiveCloseRequest.serializer(),
+                LiveCloseRequest(roomId = roomId)
+            )
+        ) { }
+
+    suspend fun editLiveRoomTitle(token: String, roomId: String, title: String): Result<Unit> =
+        post(
+            token = token,
+            path = "/v1/live/title-edit",
+            payload = json.encodeToString(
+                LiveTitleEditRequest.serializer(),
+                LiveTitleEditRequest(roomId = roomId, title = title)
+            )
+        ) { }
+
+    suspend fun getLiveStreamInfo(token: String, roomId: String): Result<LiveStreamInfo> =
+        post(
+            token = token,
+            path = "/v1/live/stream-info",
+            payload = json.encodeToString(
+                LiveStreamInfoRequest.serializer(),
+                LiveStreamInfoRequest(roomId = roomId)
+            )
+        ) { root ->
+            val data = json.decodeFromJsonElement(LiveStreamInfoResponse.serializer(), root).data
+            LiveStreamInfo(
+                streamKey = data?.streamKey.orEmpty(),
+                url = data?.url.orEmpty()
+            ).takeIf { it.streamKey.isNotBlank() || it.url.isNotBlank() }
+                ?: error("推流信息为空")
+        }
 
     suspend fun getUserProfile(token: String, userId: String): Result<LiveUserProfile> {
         if (userId.isBlank()) return Result.failure(IllegalArgumentException("用户ID为空"))

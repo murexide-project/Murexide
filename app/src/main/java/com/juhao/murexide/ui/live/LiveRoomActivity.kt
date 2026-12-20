@@ -2,7 +2,11 @@ package com.juhao.murexide.ui.live
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.view.Gravity
@@ -22,6 +26,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -57,7 +62,7 @@ class LiveRoomActivity : ComponentActivity() {
         private const val LIVEKIT_SCRIPT_ASSET = "live/livekit-client.umd.js"
     }
 
-    private lateinit var roomConfig: LiveRoomSessionConfig
+    private var roomConfig by mutableStateOf(LiveRoomSessionConfig())
     private val repository = LiveRepository()
     private val viewModel: LiveRoomViewModel by viewModels {
         object : ViewModelProvider.Factory {
@@ -142,6 +147,7 @@ class LiveRoomActivity : ComponentActivity() {
             joinToken = intent.getStringExtra(LiveRoomLauncher.EXTRA_JOIN_TOKEN).orEmpty(),
             roomAvatarUrl = intent.getStringExtra(LiveRoomLauncher.EXTRA_ROOM_AVATAR_URL).orEmpty(),
             hostNickname = intent.getStringExtra(LiveRoomLauncher.EXTRA_HOST_NICKNAME).orEmpty(),
+            roomOwnerId = intent.getStringExtra(LiveRoomLauncher.EXTRA_ROOM_OWNER_ID).orEmpty(),
             userToken = intent.getStringExtra(LiveRoomLauncher.EXTRA_USER_TOKEN)
                 .orEmpty().ifBlank { account?.token.orEmpty() },
             currentUserId = intent.getStringExtra(LiveRoomLauncher.EXTRA_CURRENT_USER_ID)
@@ -186,6 +192,7 @@ class LiveRoomActivity : ComponentActivity() {
                             }
                         }
                     },
+                    onShowMenu = { showRoomMenu() },
                     onTogglePlayback = { evaluateJs("window.liveTogglePlayback && window.liveTogglePlayback()") },
                     onToggleFullscreen = { evaluateJs("window.liveToggleFullscreen && window.liveToggleFullscreen()") },
                     onExitFullscreen = { evaluateJs("window.liveExitFullscreen && window.liveExitFullscreen()") },
@@ -361,6 +368,120 @@ class LiveRoomActivity : ComponentActivity() {
         actionPermissionLauncher.launch(permission)
     }
 
+    private fun showRoomMenu() {
+        if (leaving) return
+        val isOwner = roomConfig.roomOwnerId.isNotBlank() &&
+            roomConfig.currentUserId == roomConfig.roomOwnerId
+        val options = mutableListOf<String>()
+        val actions = mutableListOf<() -> Unit>()
+        if (isOwner) {
+            options.add("修改房间标题")
+            actions.add { showEditTitleDialog() }
+            options.add("关闭语音频道")
+            actions.add { confirmCloseRoom() }
+        }
+        options.add("推流信息")
+        actions.add { fetchStreamInfo() }
+        AlertDialog.Builder(this)
+            .setTitle("房间设置")
+            .setItems(options.toTypedArray()) { _, which -> actions.getOrNull(which)?.invoke() }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun showEditTitleDialog() {
+        val input = EditText(this).apply {
+            setText(roomConfig.roomTitle)
+            setHint("房间标题")
+            setSingleLine(true)
+            setSelection(text.length)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("修改房间标题")
+            .setView(input)
+            .setPositiveButton("保存") { _, _ ->
+                val title = input.text?.toString()?.trim().orEmpty()
+                if (title.isBlank()) {
+                    Toast.makeText(this, "标题不能为空", Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                lifecycleScope.launch {
+                    repository.editLiveRoomTitle(roomConfig.userToken, roomConfig.roomId, title)
+                        .onSuccess {
+                            roomConfig = roomConfig.copy(roomTitle = title)
+                            evaluateJs(
+                                "window.liveSetRoomTitle && window.liveSetRoomTitle(${JSONObject.quote(title)});"
+                            )
+                            Toast.makeText(this@LiveRoomActivity, "标题已修改", Toast.LENGTH_SHORT).show()
+                        }
+                        .onFailure {
+                            Toast.makeText(
+                                this@LiveRoomActivity,
+                                it.message ?: "修改房间标题失败",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun confirmCloseRoom() {
+        AlertDialog.Builder(this)
+            .setTitle("关闭语音频道")
+            .setMessage("关闭后房间内所有人都会离开")
+            .setPositiveButton("关闭") { _, _ ->
+                lifecycleScope.launch {
+                    repository.closeLiveRoom(roomConfig.userToken, roomConfig.roomId)
+                        .onSuccess {
+                            Toast.makeText(this@LiveRoomActivity, "语音频道已关闭", Toast.LENGTH_SHORT).show()
+                            requestLeave()
+                        }
+                        .onFailure {
+                            Toast.makeText(
+                                this@LiveRoomActivity,
+                                it.message ?: "关闭语音频道失败",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun fetchStreamInfo() {
+        lifecycleScope.launch {
+            repository.getLiveStreamInfo(roomConfig.userToken, roomConfig.roomId)
+                .onSuccess { info ->
+                    val url = info.url.ifBlank { "无" }
+                    val key = info.streamKey.ifBlank { "无" }
+                    AlertDialog.Builder(this@LiveRoomActivity)
+                        .setTitle("推流信息")
+                        .setMessage("推流地址：$url\n推流码：$key")
+                        .setPositiveButton("复制推流地址") { _, _ -> copyText(info.url) }
+                        .setNeutralButton("复制推流码") { _, _ -> copyText(info.streamKey) }
+                        .setNegativeButton("关闭", null)
+                        .show()
+                }
+                .onFailure {
+                    Toast.makeText(
+                        this@LiveRoomActivity,
+                        it.message ?: "获取推流信息失败",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+        }
+    }
+
+    private fun copyText(text: String) {
+        if (text.isBlank()) return
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("live", text))
+        Toast.makeText(this, "已复制", Toast.LENGTH_SHORT).show()
+    }
+
     private fun evaluateJs(script: String) {
         runOnUiThread {
             if (leaving) return@runOnUiThread
@@ -399,7 +520,7 @@ class LiveRoomActivity : ComponentActivity() {
                         else -> null
                     }
                 }
-                val accept = request?.requestHeaders?.get("Accept").orEmpty()
+                val accept = request.requestHeaders?.get("Accept").orEmpty()
                 if (url.scheme == "https" &&
                     (accept.contains("image/") || url.toString().contains("jwznb.com"))
                 ) {

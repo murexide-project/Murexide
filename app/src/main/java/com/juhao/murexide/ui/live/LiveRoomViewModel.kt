@@ -13,6 +13,7 @@ data class LiveRoomSessionConfig(
     val joinToken: String = "",
     val roomAvatarUrl: String = "",
     val hostNickname: String = "",
+    val roomOwnerId: String = "",
     val userToken: String = "",
     val currentUserId: String = "",
     val currentUserName: String = "",

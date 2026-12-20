@@ -28,6 +28,7 @@ data class LiveRoomLaunchPayload(
     val joinToken: String,
     val roomAvatarUrl: String = "",
     val hostNickname: String = "",
+    val roomOwnerId: String = "",
     val userToken: String,
     val currentUserId: String
 )
@@ -156,6 +157,7 @@ class LiveRoomsViewModel(
                     joinToken = joinToken,
                     roomAvatarUrl = hostAvatar,
                     hostNickname = hostName,
+                    roomOwnerId = roomInfo.userId.ifBlank { roomInfo.createBy },
                     userToken = token,
                     currentUserId = currentUserId
                 )
