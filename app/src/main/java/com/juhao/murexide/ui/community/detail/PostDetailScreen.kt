@@ -339,7 +339,7 @@ fun PostDetailScreen(
                                     val id = uiState.post?.id ?: return@DropdownMenuItem
                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     clipboard.setPrimaryClip(
-                                        ClipData.newPlainText("post_link", "https://www.yhchat.com/c/p/$id")
+                                        ClipData.newPlainText("post_link", "yunhu://post-detail?id=$id")
                                     )
                                     Toast.makeText(context, "链接已复制", Toast.LENGTH_SHORT).show()
                                 },
@@ -1080,14 +1080,16 @@ private fun CommentRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = remember(comment.content) {
-                        Regex("""@\[[^:\]]+:([^\]]+)]""").replace(comment.content) {
-                            "@${it.groupValues[1]}"
-                        }
-                    },
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                SelectionContainer {
+                    Text(
+                        text = remember(comment.content) {
+                            Regex("""@\[[^:\]]+:([^\]]+)]""").replace(comment.content) {
+                                "@${it.groupValues[1]}"
+                            }
+                        },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

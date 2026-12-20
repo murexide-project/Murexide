@@ -74,7 +74,11 @@ message WsMsg {
         int64 quote_video_time = 24; // 引用视频时长
         int64 sticker_item_id = 25; // 表情ID
         int64 sticker_pack_id = 26; // 表情包ID
+        string live_join_token = 27;
+        repeated string live_invite_user_ids = 28;
         string call_text = 29; // 语音通话文字
+        int64 live_duration = 30;
+        int64 live_status = 31;
         string call_status_text = 32; // 语音通话状态文字
         int64 width = 33; // 图片的宽度
         int64 height = 34; // 图片的高度

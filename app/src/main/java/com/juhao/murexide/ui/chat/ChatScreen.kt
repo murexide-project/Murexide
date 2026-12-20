@@ -751,13 +751,18 @@ fun ChatScreen(
     }
 
     LaunchedEffect(chatType, chatId) {
-        if (chatType != 2) return@LaunchedEffect
         liveRoomsViewModel.launchEvents.collect { payload ->
             showLiveRoomsSheet = false
             val launched = LiveRoomLauncher.open(context, payload)
             if (!launched) {
                 Toast.makeText(context, "语音房间页面打开失败", Toast.LENGTH_SHORT).show()
             }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        liveRoomsViewModel.toastEvents.collect { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1913,6 +1918,7 @@ fun ChatScreen(
                             onReply = { viewModel.setReplyTo(message) },
                             onForward = { openForward(listOf(message)) },
                             onRepeat = { viewModel.repeatMessage(message) },
+                            onLiveClick = { msg -> liveRoomsViewModel.joinLiveMessage(msg) },
                             onQuoteClick = { quotedMessage ->
                                 val quoteMsgId = quotedMessage.quoteMsgId
                                 if (!quoteMsgId.isNullOrBlank()) {

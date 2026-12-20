@@ -7,6 +7,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 
 data class MessageDisplayItem(
@@ -48,6 +50,12 @@ data class MessageItem(
     val audioTime: Int? = null,
     val videoUrl: String? = null,
     val videoTime: Int? = null,
+    val liveJoinToken: String? = null,
+    val liveInviteUserIds: List<String> = emptyList(),
+    val liveType: String? = null,
+    val liveDuration: Long? = null,
+    val liveStatus: Int? = null,
+    val liveStatusText: String? = null,
     val fileUrl: String? = null,
     val fileName: String? = null,
     val fileSize: Long? = null,
@@ -75,6 +83,9 @@ data class MessageItem(
     val isObfuscated: Boolean
         get() = restoredContent != null
 
+    val isLiveMessage: Boolean
+        get() = contentType == CONTENT_TYPE_LIVE_VIDEO || contentType == CONTENT_TYPE_LIVE_AUDIO
+
     val readableContent: String
         get() = restoredContent ?: content
 
@@ -89,6 +100,8 @@ data class MessageItem(
         CONTENT_TYPE_TIP -> "提示消息"
         CONTENT_TYPE_VIDEO -> "视频消息"
         CONTENT_TYPE_AUDIO -> "语音消息"
+        CONTENT_TYPE_LIVE_VIDEO -> "视频直播消息"
+        CONTENT_TYPE_LIVE_AUDIO -> "语音直播消息"
         CONTENT_TYPE_A2UI -> "A2UI消息"
         else -> "未知消息（$contentType）"
     }
@@ -102,6 +115,8 @@ data class MessageItem(
             CONTENT_TYPE_STICKER -> "[表情消息]"
             CONTENT_TYPE_VIDEO -> "[视频消息]"
             CONTENT_TYPE_AUDIO -> "[语音消息]"
+            CONTENT_TYPE_LIVE_VIDEO -> "[视频直播]"
+            CONTENT_TYPE_LIVE_AUDIO -> "[语音直播]"
             CONTENT_TYPE_MARKDOWN -> "[Markdown消息]"
             CONTENT_TYPE_HTML -> "[HTML消息]"
             CONTENT_TYPE_A2UI -> "[A2UI消息]"
@@ -134,8 +149,69 @@ data class MessageItem(
         const val CONTENT_TYPE_TIP = 9
         const val CONTENT_TYPE_VIDEO = 10
         const val CONTENT_TYPE_AUDIO = 11
+        const val CONTENT_TYPE_LIVE_VIDEO = 12
+        const val CONTENT_TYPE_LIVE_AUDIO = 13
         const val CONTENT_TYPE_A2UI = 14
     }
+}
+
+data class LiveMessageInfo(
+    val roomId: String,
+    val title: String,
+    val statusText: String,
+    val joinToken: String,
+    val isVideo: Boolean
+)
+
+private val liveMessageJson = Json { ignoreUnknownKeys = true; isLenient = true }
+
+private fun parseLiveContentObject(raw: String): JsonObject? {
+    var text = raw.trim()
+    repeat(3) {
+        if (text.startsWith("\"")) {
+            val primitive = runCatching {
+                liveMessageJson.parseToJsonElement(text) as? JsonPrimitive
+            }.getOrNull() ?: return null
+            if (!primitive.isString) return null
+            text = primitive.content.trim()
+        } else if (text.startsWith("{")) {
+            return runCatching {
+                liveMessageJson.parseToJsonElement(text) as? JsonObject
+            }.getOrNull()
+        } else {
+            return null
+        }
+    }
+    return null
+}
+
+private fun JsonObject.liveString(vararg keys: String): String =
+    keys.firstNotNullOfOrNull { key ->
+        val element = this[key] as? JsonPrimitive ?: return@firstNotNullOfOrNull null
+        element.contentOrNull?.takeIf { it.isNotBlank() }
+    }.orEmpty()
+
+fun MessageItem.resolveLiveMessageInfo(): LiveMessageInfo? {
+    if (!isLiveMessage) return null
+    val parsed = parseLiveContentObject(content)
+    val roomId = parsed?.liveString(
+        "roomId", "room_id", "roomID", "liveRoomId", "live_room_id"
+    ).orEmpty().ifBlank { msgId }
+    val rawText = content.trim().takeIf { it.isNotEmpty() && !it.startsWith("{") && !it.startsWith("[") && !it.startsWith("\"") }.orEmpty()
+    val title = liveType?.takeIf { it.isNotBlank() }
+        ?: parsed?.liveString("liveType", "live_type", "title", "roomTitle", "room_title", "liveTitle").orEmpty().ifBlank { rawText }
+        .ifBlank { if (contentType == MessageItem.CONTENT_TYPE_LIVE_VIDEO) "视频房间" else "语音房间" }
+    val status = liveStatusText?.takeIf { it.isNotBlank() }
+        ?: parsed?.liveString("liveStatusText", "live_status_text", "statusText").orEmpty()
+    val token = liveJoinToken?.takeIf { it.isNotBlank() }
+        ?: parsed?.liveString("liveJoinToken", "live_join_token", "joinToken", "token").orEmpty()
+    return LiveMessageInfo(
+        roomId = roomId,
+        title = title,
+        statusText = status,
+        joinToken = token,
+        isVideo = contentType == MessageItem.CONTENT_TYPE_LIVE_VIDEO
+    )
 }
 
 @Serializable

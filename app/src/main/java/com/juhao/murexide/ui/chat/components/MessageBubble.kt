@@ -7,10 +7,13 @@ import android.content.ClipData
 import android.view.View
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.Canvas
@@ -65,6 +68,7 @@ import coil.request.ImageRequest
 import coil.request.videoFrameMillis
 import com.juhao.murexide.data.MessageButton
 import com.juhao.murexide.data.MessageItem
+import com.juhao.murexide.data.resolveLiveMessageInfo
 import com.juhao.murexide.data.resolveStickerMessageUrl
 import com.juhao.murexide.datastore.LoadingIndicatorStyle
 import com.juhao.murexide.ui.components.*
@@ -113,6 +117,7 @@ fun MessageBubble(
     swipeToReplyEnabled: Boolean = false,
     onForward: () -> Unit = {},
     onRepeat: () -> Unit = {},
+    onLiveClick: (MessageItem) -> Unit = {},
     onQuoteClick: ((MessageItem) -> Unit)? = null,
     isAdmin: Boolean = false,
     isLastFromSender: Boolean = true,
@@ -346,6 +351,8 @@ fun MessageBubble(
                         onClick = {
                             if (isSelectionMode) {
                                 onClickInSelectionMode(message)
+                            } else if (!message.isRecalled && message.isLiveMessage) {
+                                onLiveClick(message)
                             } else if (!message.isRecalled && message.contentType != MessageItem.CONTENT_TYPE_TIP) {
                                 showMenuChanged(message.msgId)
                             }
@@ -824,6 +831,7 @@ private fun MessageMenu(
     onCreateExpression: (String) -> Unit = {}
 ) {
     var showSelectTextDialog by remember(message.msgId) { mutableStateOf(false) }
+    var openedSection by remember(message.msgId, showMenu) { mutableStateOf<String?>(null) }
 
     if (showSelectTextDialog) {
         SelectTextDialog(
@@ -834,128 +842,183 @@ private fun MessageMenu(
 
     DropdownMenu(
         expanded = showMenu,
-        onDismissRequest = { showMenuChanged(null) },
+        onDismissRequest = {
+            if (openedSection != null) openedSection = null else showMenuChanged(null)
+        },
         shape = MenuDefaults.standaloneGroupShape
     ) {
-        if (message.content.isNotBlank()) {
-            DropdownMenuItem(
-                text = { Text("复制") },
-                onClick = {
-                    scope.launch {
-                        clipboardManager.setClipEntry(ClipEntry(ClipData.newPlainText("msg", message.readableContent)))
+        Column(
+            modifier = Modifier
+                .widthIn(min = 224.dp, max = 280.dp)
+                .animateContentSize(tween(180))
+        ) {
+            if (openedSection != null) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            if (openedSection == "copy") "复制" else "消息管理",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                    },
+                    leadingIcon = {
+                        AutoMirroredIcon(AppIcons.ArrowBack, contentDescription = "返回上一级", modifier = Modifier.size(18.dp))
+                    },
+                    onClick = { openedSection = null }
+                )
+                HorizontalDivider()
+            }
+            when (openedSection) {
+                "copy" -> {
+                    DropdownMenuItem(
+                        text = { Text("复制全部") },
+                        onClick = {
+                            openedSection = null
+                            showMenuChanged(null)
+                            scope.launch {
+                                clipboardManager.setClipEntry(ClipEntry(ClipData.newPlainText("msg", message.readableContent)))
+                            }
+                            Toast.makeText(context, "复制成功", Toast.LENGTH_SHORT).show()
+                        },
+                        leadingIcon = {
+                            Icon(AppIcons.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("选择复制") },
+                        onClick = {
+                            openedSection = null
+                            showMenuChanged(null)
+                            showSelectTextDialog = true
+                        },
+                        leadingIcon = {
+                            Icon(AppIcons.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                    )
+                }
+                "manage" -> {
+                    DropdownMenuItem(
+                        text = { Text("+1") },
+                        onClick = {
+                            openedSection = null
+                            showMenuChanged(null)
+                            onRepeat()
+                        },
+                        leadingIcon = {
+                            Icon(AppIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                    )
+                    if (message.isEdited) {
+                        DropdownMenuItem(
+                            text = { Text("编辑历史") },
+                            onClick = {
+                                openedSection = null
+                                showMenuChanged(null)
+                                onEditIconClick(message.msgId)
+                            },
+                            leadingIcon = {
+                                Icon(AppIcons.History, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                        )
                     }
-                    Toast.makeText(context, "复制成功", Toast.LENGTH_SHORT).show()
-                    showMenuChanged(null)
-                },
-                leadingIcon = {
-                    Icon(AppIcons.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                    DropdownMenuItem(
+                        text = { Text("消息详情") },
+                        onClick = {
+                            openedSection = null
+                            showMenuChanged(null)
+                            onDetails()
+                        },
+                        leadingIcon = {
+                            Icon(AppIcons.Info, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                    )
                 }
-            )
-            DropdownMenuItem(
-                text = { Text("选择复制") },
-                onClick = {
-                    showSelectTextDialog = true
-                    showMenuChanged(null)
-                },
-                leadingIcon = {
-                    Icon(AppIcons.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                else -> {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = {
+                                showMenuChanged(null)
+                                onReply()
+                            }
+                        ) {
+                            Icon(AppIcons.FormatQuote, contentDescription = "引用", modifier = Modifier.size(20.dp))
+                        }
+                        if (isMine && message.content.isNotBlank()) {
+                            IconButton(
+                                onClick = {
+                                    showMenuChanged(null)
+                                    onEdit()
+                                }
+                            ) {
+                                Icon(AppIcons.Edit, contentDescription = "编辑", modifier = Modifier.size(20.dp))
+                            }
+                        }
+                        if (isMine || isAdmin) {
+                            IconButton(
+                                onClick = {
+                                    showMenuChanged(null)
+                                    onRecall()
+                                }
+                            ) {
+                                AutoMirroredIcon(AppIcons.Undo, contentDescription = "撤回", modifier = Modifier.size(20.dp))
+                            }
+                        }
+                    }
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text("转发") },
+                        onClick = {
+                            showMenuChanged(null)
+                            onForward()
+                        },
+                        leadingIcon = {
+                            AutoMirroredIcon(AppIcons.Redo, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                    )
+                    val imageUrl = message.imageUrl
+                    if (imageUrl != null && imageUrl.isNotBlank()) {
+                        DropdownMenuItem(
+                            text = { Text("收藏") },
+                            onClick = {
+                                showMenuChanged(null)
+                                onCreateExpression(imageUrl)
+                            },
+                            leadingIcon = {
+                                Icon(AppIcons.Favorite, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                        )
+                    }
+                    if (message.content.isNotBlank()) {
+                        DropdownMenuItem(
+                            text = { Text("复制") },
+                            trailingIcon = {
+                                Icon(AppIcons.KeyboardArrowRight, contentDescription = "展开子菜单", modifier = Modifier.size(18.dp))
+                            },
+                            onClick = { openedSection = "copy" },
+                            leadingIcon = {
+                                Icon(AppIcons.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text("消息管理") },
+                        trailingIcon = {
+                            Icon(AppIcons.KeyboardArrowRight, contentDescription = "展开子菜单", modifier = Modifier.size(18.dp))
+                        },
+                        onClick = { openedSection = "manage" },
+                        leadingIcon = {
+                            Icon(AppIcons.MoreHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                    )
                 }
-            )
-        }
-
-        val imageUrl = message.imageUrl
-        if (imageUrl != null && imageUrl.isNotBlank()) {
-            DropdownMenuItem(
-                text = { Text("收藏") },
-                onClick = {
-                    onCreateExpression(imageUrl)
-                    showMenuChanged(null)
-                },
-                leadingIcon = {
-                    Icon(AppIcons.Favorite, contentDescription = null, modifier = Modifier.size(18.dp))
-                }
-            )
-        }
-
-        DropdownMenuItem(
-            text = { Text("引用") },
-            onClick = {
-                showMenuChanged(null)
-                onReply()
-            },
-            leadingIcon = {
-                Icon(AppIcons.FormatQuote, contentDescription = null, modifier = Modifier.size(18.dp))
             }
-        )
-
-        DropdownMenuItem(
-            text = { Text("转发") },
-            onClick = {
-                showMenuChanged(null)
-                onForward()
-            },
-            leadingIcon = {
-                AutoMirroredIcon(AppIcons.Redo, contentDescription = null, modifier = Modifier.size(18.dp))
-            }
-        )
-
-        DropdownMenuItem(
-            text = { Text("+1") },
-            onClick = {
-                showMenuChanged(null)
-                onRepeat()
-            },
-            leadingIcon = {
-                Icon(AppIcons.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            }
-        )
-
-        if (isMine || isAdmin) {
-            DropdownMenuItem(
-                text = { Text("撤回") },
-                onClick = {
-                    showMenuChanged(null)
-                    onRecall()
-                },
-                leadingIcon = {
-                    AutoMirroredIcon(AppIcons.Undo, contentDescription = null, modifier = Modifier.size(18.dp))
-                }
-            )
         }
-
-        if (isMine && message.content.isNotBlank()) {
-            DropdownMenuItem(
-                text = { Text("编辑") },
-                onClick = {
-                    showMenuChanged(null)
-                    onEdit()
-                },
-                leadingIcon = {
-                    Icon(AppIcons.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                }
-            )
-        }
-
-        if (message.isEdited) {
-            DropdownMenuItem(
-                text = { Text("编辑历史") },
-                onClick = { onEditIconClick(message.msgId) },
-                leadingIcon = {
-                    Icon(AppIcons.History, contentDescription = null, modifier = Modifier.size(18.dp))
-                }
-            )
-        }
-        
-        DropdownMenuItem(
-            text = { Text("消息详情") },
-            onClick = {
-                showMenuChanged(null)
-                onDetails()
-            },
-            leadingIcon = {
-                Icon(AppIcons.Info, contentDescription = null, modifier = Modifier.size(18.dp))
-            }
-        )
     }
 }
 
@@ -1081,6 +1144,9 @@ private fun MessageContentRouter(
         )
 
         MessageItem.CONTENT_TYPE_POST -> PostContent(message = message)
+
+        MessageItem.CONTENT_TYPE_LIVE_VIDEO,
+        MessageItem.CONTENT_TYPE_LIVE_AUDIO -> LiveContent(message = message, isMine = isMine)
 
         MessageItem.CONTENT_TYPE_A2UI -> A2uiContent(
             content = message.content,
@@ -1531,6 +1597,76 @@ private fun PostContent(message: MessageItem) {
         message.postTitle ?: "文章",
         message.postContent ?: "内容"
     )
+}
+
+@Composable
+private fun LiveContent(
+    message: MessageItem,
+    isMine: Boolean
+) {
+    val info = remember(
+        message.contentType,
+        message.content,
+        message.liveType,
+        message.liveStatusText,
+        message.liveJoinToken,
+        message.msgId
+    ) {
+        message.resolveLiveMessageInfo()
+    } ?: return
+    val primary = MaterialTheme.colorScheme.primary
+    val background = if (isMine) {
+        primary.copy(alpha = 0.12f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(background)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(primary.copy(alpha = 0.15f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (info.isVideo) AppIcons.Videocam else AppIcons.GraphicEq,
+                contentDescription = null,
+                tint = primary,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = info.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = info.statusText.ifBlank {
+                    if (info.isVideo) "点击加入视频直播间" else "点击加入语音直播间"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = "加入",
+            style = MaterialTheme.typography.labelLarge,
+            color = primary
+        )
+    }
 }
 
 @Composable
