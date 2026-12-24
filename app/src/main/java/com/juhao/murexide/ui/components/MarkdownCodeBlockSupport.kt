@@ -3,9 +3,7 @@ package com.juhao.murexide.ui.components
 internal data class MarkdownCodeOptions(
     val language: String?,
     val title: String?,
-    val lineNumbers: Boolean,
     val highlightedLines: List<IntRange>,
-    val lineStart: Int = 1,
     val collapsedLines: Int? = null
 ) {
     fun highlights(line: Int): Boolean = highlightedLines.any { line in it }
@@ -28,8 +26,6 @@ internal fun parseMarkdownCodeOptions(info: String?): MarkdownCodeOptions {
             val end = if (ends.size == 2) ends[1].trim().toIntOrNull() ?: return@mapNotNull null else start
             if (start <= 0 || end < start) null else start..end
         }.orEmpty()
-    val lineStart = Regex(":line-numbers=(\\d+)").find(flags)?.groupValues?.get(1)
-        ?.toIntOrNull()?.coerceIn(1, 1_000_000) ?: 1
     val collapsed = if (":no-collapsed-lines" in flags || ":collapsed-lines" !in flags) null else {
         (Regex(":collapsed-lines=(\\d+)").find(flags)?.groupValues?.get(1)
             ?.toIntOrNull() ?: 15).coerceIn(1, 10_000)
@@ -37,9 +33,7 @@ internal fun parseMarkdownCodeOptions(info: String?): MarkdownCodeOptions {
     return MarkdownCodeOptions(
         language = language,
         title = title,
-        lineNumbers = ":no-line-numbers" !in flags,
         highlightedLines = ranges,
-        lineStart = lineStart,
         collapsedLines = collapsed
     )
 }

@@ -172,6 +172,11 @@
             android:theme="@style/Theme.Murexide"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:name=".ui.chat.ImageEditActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Murexide"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".ui.conversation.CreationActivity"
             android:exported="false"
             android:theme="@style/Theme.Murexide"

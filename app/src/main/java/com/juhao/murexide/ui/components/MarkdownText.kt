@@ -686,7 +686,6 @@ private fun CodeBlockComponent(
                 visibleLines.forEachIndexed { index, line ->
                     if (index > 0) append('\n')
                     val start = length
-                    if (codeOptions.lineNumbers) append("${index + codeOptions.lineStart}  ")
                     append(line.text)
                     val background = when {
                         "error" in line.notation || "--" in line.notation -> errorColor

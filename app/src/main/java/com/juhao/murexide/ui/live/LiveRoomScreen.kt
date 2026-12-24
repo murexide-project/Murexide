@@ -311,81 +311,83 @@ internal fun LiveRoomScreen(
                     }
                 }
             }
-            Surface(
-                shape = RoundedCornerShape(32.dp),
-                color = scheme.surfaceContainerHigh.copy(alpha = 0.94f),
-                contentColor = scheme.onSurface,
-                tonalElevation = 3.dp,
-                shadowElevation = 6.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            if (!state.fullscreen) {
+                Surface(
+                    shape = RoundedCornerShape(32.dp),
+                    color = scheme.surfaceContainerHigh.copy(alpha = 0.94f),
+                    contentColor = scheme.onSurface,
+                    tonalElevation = 3.dp,
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    LiveControlButton(
-                        icon = when {
-                            state.audioOn -> AppIcons.GraphicEq
-                            state.micOn -> AppIcons.Mic
-                            else -> AppIcons.MicOff
-                        },
-                        label = when {
-                            state.audioOn && state.screenAudioMode == "system" -> "系统声音"
-                            state.audioOn -> "共享声音"
-                            state.micOn -> "麦克风开"
-                            else -> "麦克风关"
-                        },
-                        active = state.micOn || state.audioOn,
-                        enabled = active && !state.micBusy,
-                        loading = state.micBusy,
-                        onClick = onToggleMic,
-                        modifier = Modifier.weight(1f)
-                    )
-                    LiveControlButton(
-                        icon = when {
-                            state.screenOn -> AppIcons.Screenshot
-                            state.camOn -> AppIcons.Videocam
-                            else -> AppIcons.VideocamOff
-                        },
-                        label = when {
-                            state.screenOn -> "屏幕共享"
-                            state.camOn -> "摄像头开"
-                            else -> "摄像头关"
-                        },
-                        active = state.camOn || state.screenOn,
-                        enabled = active && !state.camBusy && !state.screenBusy,
-                        loading = state.camBusy || state.screenBusy,
-                        onClick = onToggleCamera,
-                        modifier = Modifier.weight(1f)
-                    )
-                    LiveControlButton(
-                        icon = if (state.audioMutedAll) AppIcons.VolumeOff else AppIcons.VolumeUp,
-                        label = if (state.audioMutedAll) "声音关" else "声音开",
-                        active = !state.audioMutedAll,
-                        enabled = active,
-                        onClick = onToggleAudio,
-                        modifier = Modifier.weight(1f)
-                    )
-                    LiveControlButton(
-                        icon = if (state.fullscreen) AppIcons.FullscreenExit else AppIcons.Fullscreen,
-                        label = if (state.fullscreen) "退出全屏" else "全屏",
-                        active = state.fullscreen,
-                        enabled = active && state.count > 0,
-                        onClick = if (state.fullscreen) onExitFullscreen else onToggleFullscreen,
-                        modifier = Modifier.weight(1f)
-                    )
-                    LiveControlButton(
-                        icon = AppIcons.CallEnd,
-                        label = "离开",
-                        active = true,
-                        enabled = !state.closing,
-                        hangUp = true,
-                        onClick = onLeave,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        LiveControlButton(
+                            icon = when {
+                                state.audioOn -> AppIcons.GraphicEq
+                                state.micOn -> AppIcons.Mic
+                                else -> AppIcons.MicOff
+                            },
+                            label = when {
+                                state.audioOn && state.screenAudioMode == "system" -> "系统声音"
+                                state.audioOn -> "共享声音"
+                                state.micOn -> "麦克风开"
+                                else -> "麦克风关"
+                            },
+                            active = state.micOn || state.audioOn,
+                            enabled = active && !state.micBusy,
+                            loading = state.micBusy,
+                            onClick = onToggleMic,
+                            modifier = Modifier.weight(1f)
+                        )
+                        LiveControlButton(
+                            icon = when {
+                                state.screenOn -> AppIcons.Screenshot
+                                state.camOn -> AppIcons.Videocam
+                                else -> AppIcons.VideocamOff
+                            },
+                            label = when {
+                                state.screenOn -> "屏幕共享"
+                                state.camOn -> "摄像头开"
+                                else -> "摄像头关"
+                            },
+                            active = state.camOn || state.screenOn,
+                            enabled = active && !state.camBusy && !state.screenBusy,
+                            loading = state.camBusy || state.screenBusy,
+                            onClick = onToggleCamera,
+                            modifier = Modifier.weight(1f)
+                        )
+                        LiveControlButton(
+                            icon = if (state.audioMutedAll) AppIcons.VolumeOff else AppIcons.VolumeUp,
+                            label = if (state.audioMutedAll) "声音关" else "声音开",
+                            active = !state.audioMutedAll,
+                            enabled = active,
+                            onClick = onToggleAudio,
+                            modifier = Modifier.weight(1f)
+                        )
+                        LiveControlButton(
+                            icon = if (state.fullscreen) AppIcons.FullscreenExit else AppIcons.Fullscreen,
+                            label = if (state.fullscreen) "退出全屏" else "全屏",
+                            active = state.fullscreen,
+                            enabled = active && state.count > 0,
+                            onClick = if (state.fullscreen) onExitFullscreen else onToggleFullscreen,
+                            modifier = Modifier.weight(1f)
+                        )
+                        LiveControlButton(
+                            icon = AppIcons.CallEnd,
+                            label = "离开",
+                            active = true,
+                            enabled = !state.closing,
+                            hangUp = true,
+                            onClick = onLeave,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }

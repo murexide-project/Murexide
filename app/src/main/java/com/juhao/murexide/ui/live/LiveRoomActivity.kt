@@ -2,7 +2,6 @@ package com.juhao.murexide.ui.live
 
 import android.Manifest
 import android.app.Activity
-import android.app.AlertDialog
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -27,17 +26,19 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModel
@@ -85,6 +86,7 @@ class LiveRoomActivity : ComponentActivity() {
     private val profileCache = mutableMapOf<String, LiveUserProfile>()
     private var roomState by mutableStateOf(LiveRoomUiState())
     private var minimized by mutableStateOf(false)
+    private val activeDialog = mutableStateOf<LiveRoomDialogState?>(null)
     private var miniWindowX = -1
     private var miniWindowY = -1
 
@@ -202,24 +204,30 @@ class LiveRoomActivity : ComponentActivity() {
         setContent {
             MurexideTheme(windowBackdrop = false) {
                 SideEffect { applySystemBars(minimized) }
-                LiveRoomScreen(
-                    config = roomConfig,
-                    state = roomState,
-                    webView = webView,
-                    minimized = minimized,
-                    onMinimize = { setRoomMinimized(true) },
-                    onExpand = { setRoomMinimized(false) },
-                    onMiniDrag = { dx, dy -> moveMiniWindowBy(dx, dy) },
-                    onToggleMic = { showAudioSourceDialog() },
-                    onToggleCamera = { showVideoSourceDialog() },
-                    onShowMenu = { showRoomMenu() },
-                    onToggleAudio = { evaluateJs("window.liveToggleMasterAudio && window.liveToggleMasterAudio()") },
-                    onToggleFullscreen = { evaluateJs("window.liveToggleFullscreen && window.liveToggleFullscreen()") },
-                    onExitFullscreen = { evaluateJs("window.liveExitFullscreen && window.liveExitFullscreen()") },
-                    onStartAudio = { evaluateJs("window.liveStartAudio && window.liveStartAudio()") },
-                    onLeave = { requestLeave() },
-                    onThemeChanged = { theme -> updateLiveTheme(theme) }
-                )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    LiveRoomScreen(
+                        config = roomConfig,
+                        state = roomState,
+                        webView = webView,
+                        minimized = minimized,
+                        onMinimize = { setRoomMinimized(true) },
+                        onExpand = { setRoomMinimized(false) },
+                        onMiniDrag = { dx, dy -> moveMiniWindowBy(dx, dy) },
+                        onToggleMic = { showAudioSourceDialog() },
+                        onToggleCamera = { showVideoSourceDialog() },
+                        onShowMenu = { showRoomMenu() },
+                        onToggleAudio = { evaluateJs("window.liveToggleMasterAudio && window.liveToggleMasterAudio()") },
+                        onToggleFullscreen = { evaluateJs("window.liveToggleFullscreen && window.liveToggleFullscreen()") },
+                        onExitFullscreen = { evaluateJs("window.liveExitFullscreen && window.liveExitFullscreen()") },
+                        onStartAudio = { evaluateJs("window.liveStartAudio && window.liveStartAudio()") },
+                        onLeave = { requestLeave() },
+                        onThemeChanged = { theme -> updateLiveTheme(theme) }
+                    )
+                    LiveRoomDialogOverlay(
+                        dialogState = activeDialog,
+                        onDismiss = { activeDialog.value = null }
+                    )
+                }
             }
         }
     }
@@ -438,11 +446,12 @@ class LiveRoomActivity : ComponentActivity() {
                 }
             }
         }
-        AlertDialog.Builder(this)
-            .setTitle("视频")
-            .setItems(options.toTypedArray()) { _, which -> actions.getOrNull(which)?.invoke() }
-            .setNegativeButton("取消", null)
-            .show()
+        activeDialog.value = LiveRoomDialogState.Options(
+            title = "视频",
+            options = options.mapIndexed { index, label ->
+                LiveRoomDialogOption(label) { actions.getOrNull(index)?.invoke() }
+            }
+        )
     }
 
     private fun showAudioSourceDialog() {
@@ -482,11 +491,12 @@ class LiveRoomActivity : ComponentActivity() {
                 evaluateJs("window.liveStartSystemAudio && window.liveStartSystemAudio()")
             }
         }
-        AlertDialog.Builder(this)
-            .setTitle("声音")
-            .setItems(options.toTypedArray()) { _, which -> actions.getOrNull(which)?.invoke() }
-            .setNegativeButton("取消", null)
-            .show()
+        activeDialog.value = LiveRoomDialogState.Options(
+            title = "声音",
+            options = options.mapIndexed { index, label ->
+                LiveRoomDialogOption(label) { actions.getOrNull(index)?.invoke() }
+            }
+        )
     }
 
     private fun requestNativeScreenShare(rawOptions: String) {
@@ -535,29 +545,22 @@ class LiveRoomActivity : ComponentActivity() {
         }
         options.add("推流信息")
         actions.add { fetchStreamInfo() }
-        AlertDialog.Builder(this)
-            .setTitle("房间设置")
-            .setItems(options.toTypedArray()) { _, which -> actions.getOrNull(which)?.invoke() }
-            .setNegativeButton("取消", null)
-            .show()
+        activeDialog.value = LiveRoomDialogState.Options(
+            title = "房间设置",
+            options = options.mapIndexed { index, label ->
+                LiveRoomDialogOption(label) { actions.getOrNull(index)?.invoke() }
+            }
+        )
     }
 
     private fun showEditTitleDialog() {
-        val input = EditText(this).apply {
-            setText(roomConfig.roomTitle)
-            setHint("房间标题")
-            setSingleLine(true)
-            setSelection(text.length)
-        }
-        AlertDialog.Builder(this)
-            .setTitle("修改房间标题")
-            .setView(input)
-            .setPositiveButton("保存") { _, _ ->
-                val title = input.text?.toString()?.trim().orEmpty()
-                if (title.isBlank()) {
-                    Toast.makeText(this, "标题不能为空", Toast.LENGTH_SHORT).show()
-                    return@setPositiveButton
-                }
+        activeDialog.value = LiveRoomDialogState.Input(
+            title = "修改房间标题",
+            initialValue = roomConfig.roomTitle,
+            hint = "房间标题",
+            confirmLabel = "保存",
+            onConfirm = { inputTitle ->
+                val title = inputTitle.trim()
                 lifecycleScope.launch {
                     repository.editLiveRoomTitle(roomConfig.userToken, roomConfig.roomId, title)
                         .onSuccess {
@@ -576,15 +579,15 @@ class LiveRoomActivity : ComponentActivity() {
                         }
                 }
             }
-            .setNegativeButton("取消", null)
-            .show()
+        )
     }
 
     private fun confirmCloseRoom() {
-        AlertDialog.Builder(this)
-            .setTitle("关闭语音频道")
-            .setMessage("关闭后房间内所有人都会离开")
-            .setPositiveButton("关闭") { _, _ ->
+        activeDialog.value = LiveRoomDialogState.Confirm(
+            title = "关闭语音频道",
+            message = "关闭后房间内所有人都会离开",
+            confirmLabel = "关闭",
+            onConfirm = {
                 lifecycleScope.launch {
                     repository.closeLiveRoom(roomConfig.userToken, roomConfig.roomId)
                         .onSuccess {
@@ -600,23 +603,18 @@ class LiveRoomActivity : ComponentActivity() {
                         }
                 }
             }
-            .setNegativeButton("取消", null)
-            .show()
+        )
     }
 
     private fun fetchStreamInfo() {
         lifecycleScope.launch {
             repository.getLiveStreamInfo(roomConfig.userToken, roomConfig.roomId)
                 .onSuccess { info ->
-                    val url = info.url.ifBlank { "无" }
-                    val key = info.streamKey.ifBlank { "无" }
-                    AlertDialog.Builder(this@LiveRoomActivity)
-                        .setTitle("推流信息")
-                        .setMessage("推流地址：$url\n推流码：$key")
-                        .setPositiveButton("复制推流地址") { _, _ -> copyText(info.url) }
-                        .setNeutralButton("复制推流码") { _, _ -> copyText(info.streamKey) }
-                        .setNegativeButton("关闭", null)
-                        .show()
+                    activeDialog.value = LiveRoomDialogState.StreamInfo(
+                        url = info.url,
+                        streamKey = info.streamKey,
+                        onCopy = ::copyText
+                    )
                 }
                 .onFailure {
                     Toast.makeText(
@@ -814,7 +812,6 @@ class LiveRoomActivity : ComponentActivity() {
 
     private fun handleState(payload: String?) {
         val json = runCatching { JSONObject(payload ?: "{}") }.getOrNull() ?: return
-        val previousFullscreen = roomState.fullscreen
         roomState = LiveRoomUiState(
             connected = json.optBoolean("connected"),
             connecting = json.optBoolean("connecting"),
@@ -838,18 +835,6 @@ class LiveRoomActivity : ComponentActivity() {
             error = json.optString("error"),
             audioBlocked = json.optBoolean("audioBlocked")
         )
-        if (roomState.fullscreen != previousFullscreen) {
-            updateOrientation(roomState.fullscreen)
-        }
-    }
-
-    private fun updateOrientation(fullscreen: Boolean) {
-        if (leaving) return
-        requestedOrientation = if (fullscreen) {
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        } else {
-            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        }
     }
 
     private fun requestParticipantProfile(identity: String) {
@@ -940,7 +925,6 @@ class LiveRoomActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun setFullscreen(fullscreen: Boolean) {
-            runOnUiThread { updateOrientation(fullscreen) }
         }
 
         @JavascriptInterface

@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -216,12 +217,17 @@ internal data class AvatarPlacement(
     val yPx: Float
 )
 
+private data class FloatingAvatarAnchor(
+    val message: MessageItem,
+    val isMine: Boolean
+)
+
 @Composable
 internal fun FloatingAvatarsLayer(
     listState: LazyListState,
     items: List<MessageDisplayItem>,
-    listHeightPx: Int,
-    composerHeightPx: Int,
+    listHeightPx: State<Int>,
+    composerHeightPx: State<Int>,
     showMyAvatar: Boolean,
     dividerMsgId: String? = null,
     onAvatarClick: (MessageItem) -> Unit,
@@ -234,31 +240,50 @@ internal fun FloatingAvatarsLayer(
     val bubbleInsetPx = with(density) { 1.dp.toPx() }
     val dividerHeightPx = with(density) { 33.dp.toPx() }
 
-    val placements by remember(
-        items, listHeightPx, composerHeightPx, showMyAvatar,
-        avatarSizePx, dividerMsgId, dividerHeightPx
-    ) {
+    val latestItems = rememberUpdatedState(items)
+    val latestShowMyAvatar = rememberUpdatedState(showMyAvatar)
+    val latestDividerMsgId = rememberUpdatedState(dividerMsgId)
+
+    val placements = remember(listState, avatarSizePx, bubbleInsetPx, dividerHeightPx) {
         derivedStateOf {
             computeAvatarPlacements(
                 layoutInfo = listState.layoutInfo,
-                items = items,
-                listHeightPx = listHeightPx,
-                composerHeightPx = composerHeightPx,
-                showMyAvatar = showMyAvatar,
+                items = latestItems.value,
+                listHeightPx = listHeightPx.value,
+                composerHeightPx = composerHeightPx.value,
+                showMyAvatar = latestShowMyAvatar.value,
                 avatarSizePx = avatarSizePx,
                 bubbleInsetPx = bubbleInsetPx,
-                dividerMsgId = dividerMsgId,
+                dividerMsgId = latestDividerMsgId.value,
                 dividerHeightPx = dividerHeightPx
             )
         }
     }
 
+    val anchors = remember(placements) {
+        derivedStateOf {
+            placements.value.map { FloatingAvatarAnchor(it.message, it.isMine) }
+        }
+    }
+
     Box(modifier = modifier) {
-        placements.forEach { placement ->
-            key(placement.message.msgId) {
+        anchors.value.forEach { anchor ->
+            key(anchor.message.msgId) {
+                val yPx: () -> Float = remember(anchor.message.msgId, placements) {
+                    val msgId = anchor.message.msgId
+                    var lastY = 0f
+                    val provider: () -> Float = {
+                        val placement = placements.value.firstOrNull { it.message.msgId == msgId }
+                        if (placement != null) lastY = placement.yPx
+                        lastY
+                    }
+                    provider
+                }
                 FloatingAvatarItem(
-                    placement = placement,
+                    message = anchor.message,
+                    isMine = anchor.isMine,
                     avatarSize = avatarSize,
+                    yPx = yPx,
                     onAvatarClick = onAvatarClick,
                     onAvatarLongClick = onAvatarLongClick
                 )
@@ -269,21 +294,22 @@ internal fun FloatingAvatarsLayer(
 
 @Composable
 private fun BoxScope.FloatingAvatarItem(
-    placement: AvatarPlacement,
+    message: MessageItem,
+    isMine: Boolean,
     avatarSize: Dp,
+    yPx: () -> Float,
     onAvatarClick: (MessageItem) -> Unit,
     onAvatarLongClick: (MessageItem) -> Unit
 ) {
-    val message = placement.message
     val currentOnClick by rememberUpdatedState(onAvatarClick)
     val currentOnLongClick by rememberUpdatedState(onAvatarLongClick)
     val interactionSource = remember { MutableInteractionSource() }
 
     Box(
         modifier = Modifier
-            .align(if (placement.isMine) Alignment.TopEnd else Alignment.TopStart)
+            .align(if (isMine) Alignment.TopEnd else Alignment.TopStart)
             .graphicsLayer {
-                translationY = placement.yPx
+                translationY = yPx()
             }
             .padding(horizontal = 8.dp)
             .combinedClickable(

@@ -64,6 +64,7 @@ object AppIcons {
     val ContentCopy get() = MaterialSymbols.Rounded.Content_copy
     val Colorize get() = MaterialSymbols.Rounded.Colorize
     val Construction get() = MaterialSymbols.Rounded.Construction
+    val Crop get() = MaterialSymbols.Rounded.Crop
     val DateRange get() = MaterialSymbols.Rounded.Date_range
     val Delete get() = MaterialSymbols.Rounded.Delete
     val Description get() = MaterialSymbols.Rounded.Description

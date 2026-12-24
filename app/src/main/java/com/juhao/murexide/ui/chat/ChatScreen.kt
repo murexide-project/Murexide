@@ -77,6 +77,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
 import com.juhao.murexide.ui.components.*
 import com.juhao.murexide.ui.chat.components.MessageBubble
@@ -326,8 +327,8 @@ fun ChatScreen(
     val inputFocusRequester = remember { FocusRequester() }
     val composeView = LocalView.current
 
-    val imeBottomPx = WindowInsets.ime.getBottom(density)
-    val imeTargetBottomPx = WindowInsets.imeAnimationTarget.getBottom(density)
+    val imeInsets = WindowInsets.ime
+    val imeTargetInsets = WindowInsets.imeAnimationTarget
     var pendingInputPanel by remember { mutableStateOf<ChatInputPanel?>(null) }
     var isMeasuringIme by remember { mutableStateOf(false) }
     var isReturningToKeyboard by remember { mutableStateOf(false) }
@@ -384,7 +385,10 @@ fun ChatScreen(
         isReturningToKeyboard = false
         pendingInputPanel = panel
 
-        val keyboardHeightPx = maxOf(imeBottomPx, imeTargetBottomPx)
+        val keyboardHeightPx = maxOf(
+            imeInsets.getBottom(density),
+            imeTargetInsets.getBottom(density)
+        )
         if (keyboardHeightPx > 0) {
             inputPanelHeightPx = keyboardHeightPx
             isMeasuringIme = false
@@ -417,23 +421,27 @@ fun ChatScreen(
         isMeasuringIme = false
     }
 
-    LaunchedEffect(imeTargetBottomPx) {
-        if (imeTargetBottomPx > 0) {
-            inputPanelHeightPx = imeTargetBottomPx
-        }
+    LaunchedEffect(imeTargetInsets, density) {
+        snapshotFlow { imeTargetInsets.getBottom(density) }
+            .collect { targetBottomPx ->
+                if (targetBottomPx > 0) {
+                    inputPanelHeightPx = targetBottomPx
+                }
+            }
     }
 
     LaunchedEffect(
         pendingInputPanel,
         isMeasuringIme,
-        imeBottomPx,
-        imeTargetBottomPx,
         expressions.isVisible,
         instructionPanel.isVisible
     ) {
         val panel = pendingInputPanel ?: return@LaunchedEffect
         if (isMeasuringIme) return@LaunchedEffect
-        if (imeBottomPx != 0 || imeTargetBottomPx != 0) return@LaunchedEffect
+        snapshotFlow {
+            imeInsets.getBottom(density) to imeTargetInsets.getBottom(density)
+        }.first { (bottom, target) -> bottom == 0 && target == 0 }
+        if (pendingInputPanel != panel || isMeasuringIme) return@LaunchedEffect
 
         val isPanelVisible = when (panel) {
             ChatInputPanel.Emoji -> expressions.isVisible
@@ -461,15 +469,13 @@ fun ChatScreen(
         }
     }
 
-    LaunchedEffect(isReturningToKeyboard, imeBottomPx, imeTargetBottomPx) {
-        if (
-            isReturningToKeyboard &&
-            imeTargetBottomPx > 0 &&
-            imeBottomPx >= imeTargetBottomPx
-        ) {
-            inputPanelHeightPx = imeTargetBottomPx
-            isReturningToKeyboard = false
-        }
+    LaunchedEffect(isReturningToKeyboard, imeInsets, imeTargetInsets, density) {
+        if (!isReturningToKeyboard) return@LaunchedEffect
+        val (_, targetBottomPx) = snapshotFlow {
+            imeInsets.getBottom(density) to imeTargetInsets.getBottom(density)
+        }.first { (bottom, target) -> target > 0 && bottom >= target }
+        inputPanelHeightPx = targetBottomPx
+        isReturningToKeyboard = false
     }
 
     var showMenuMsgId by remember { mutableStateOf<String?>(null) }
@@ -493,8 +499,8 @@ fun ChatScreen(
         }
     }
 
-    var composerHeightPx by remember { mutableIntStateOf(0) }
-    var listHeightPx by remember { mutableIntStateOf(0) }
+    val composerHeightPx = remember { mutableIntStateOf(0) }
+    val listHeightPx = remember { mutableIntStateOf(0) }
     var showScrollToBottom by remember { mutableStateOf(false) }
     var liveUnreadCount by remember { mutableIntStateOf(0) }
     var hasJumpedToUnread by remember { mutableStateOf(false) }
@@ -555,11 +561,24 @@ fun ChatScreen(
         null
     }
 
+    val imageEditLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val editedUris = result.data
+                ?.getParcelableArrayListExtra<Uri>(ImageEditActivity.EXTRA_RESULT_URIS)
+                .orEmpty()
+            if (editedUris.isNotEmpty()) {
+                viewModel.uploadAndSendMedia(editedUris, context)
+            }
+        }
+    }
+
     val albumPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 9)
     ) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
-            viewModel.uploadAndSendMedia(uris.take(9), context)
+            imageEditLauncher.launch(ImageEditActivity.intent(context, uris.take(9)))
         }
     }
 
@@ -1444,7 +1463,7 @@ fun ChatScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .onSizeChanged { composerHeightPx = it.height }
+                    .onSizeChanged { composerHeightPx.intValue = it.height }
                     .clickable(
                         indication = null,
                         interactionSource = remember { MutableInteractionSource() }
@@ -1900,7 +1919,7 @@ fun ChatScreen(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .onSizeChanged { listHeightPx = it.height },
+                        .onSizeChanged { listHeightPx.intValue = it.height },
                     reverseLayout = true,
                     contentPadding = PaddingValues(
                         top = innerPadding.calculateTopPadding(),
@@ -2197,11 +2216,9 @@ fun ChatScreen(
                     },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(
-                            bottom = with(LocalDensity.current) {
-                                composerHeightPx.toDp()
-                            }
-                        )
+                        .offset {
+                            IntOffset(0, -composerHeightPx.intValue)
+                        }
                 )
             }
         }
