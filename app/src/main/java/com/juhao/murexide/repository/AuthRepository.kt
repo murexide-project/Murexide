@@ -205,6 +205,50 @@ class AuthRepository {
         }
     }
 
+    suspend fun phoneRegister(
+        mobile: String,
+        smsCode: String,
+        deviceId: String,
+        nickname: String,
+        inviteCode: String
+    ): Result<String> {
+        return withContext(Dispatchers.IO) {
+            try {
+                val request = RegisterRequest(
+                    mobile = mobile,
+                    captcha = smsCode,
+                    deviceId = deviceId,
+                    platform = "android",
+                    nickname = nickname,
+                    inviteCode = inviteCode
+                )
+                val jsonBody = json.encodeToString(RegisterRequest.serializer(), request)
+                val httpRequest = Request.Builder()
+                    .url("$baseUrl/v1/user/verification-register")
+                    .post(jsonBody.toRequestBody("application/json".toMediaType()))
+                    .build()
+
+                client.newCall(httpRequest).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val loginResponse = json.decodeFromString(
+                            LoginResponse.serializer(),
+                            response.body.string()
+                        )
+                        if (loginResponse.code == 1 && loginResponse.data != null) {
+                            Result.success(loginResponse.data.token)
+                        } else {
+                            Result.failure(Exception(loginResponse.msg.ifBlank { "注册失败" }))
+                        }
+                    } else {
+                        Result.failure(httpError(response, "注册失败"))
+                    }
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
+
     suspend fun logout(token: String, deviceId: String): Result<Unit> {
         return withContext(Dispatchers.IO) {
             try {

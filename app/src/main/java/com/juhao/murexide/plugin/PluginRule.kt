@@ -280,10 +280,11 @@ object PluginExecutor {
                     true
                 }
                 is PluginAction.OpenUrl -> {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(interpolate(action.url, env, pluginId))).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    runCatching { context.startActivity(intent) }.isSuccess
+                    com.juhao.murexide.utils.BrowserLauncher.open(
+                        context,
+                        interpolate(action.url, env, pluginId)
+                    )
+                    true
                 }
                 is PluginAction.Http -> {
                     doHttp(context, pluginId, action, env)

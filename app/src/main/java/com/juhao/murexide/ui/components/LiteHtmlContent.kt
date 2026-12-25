@@ -94,14 +94,7 @@ internal fun handleStaticHtmlLink(context: Context, url: String) {
         UrlSchemeHandler.handle(context, url)
         return
     }
-    try {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
-    } catch (e: Exception) {
-        Toast.makeText(context, "无法打开链接", Toast.LENGTH_SHORT).show()
-    }
+    com.juhao.murexide.utils.BrowserLauncher.open(context, url)
 }
 
 internal fun buildMessageCss(

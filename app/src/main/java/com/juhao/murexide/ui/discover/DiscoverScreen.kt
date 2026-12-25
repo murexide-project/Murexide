@@ -580,10 +580,5 @@ private fun openBanner(context: Context, banner: BotBanner) {
     val url = banner.targetUrl
     if (url.isBlank()) return
     if (UrlSchemeHandler.handle(context, url)) return
-    runCatching {
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW, url.toUri())
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-    }
+    com.juhao.murexide.utils.BrowserLauncher.open(context, url)
 }

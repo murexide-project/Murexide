@@ -1,6 +1,7 @@
 package com.juhao.murexide.ui.components
 
 import com.juhao.murexide.ui.icons.AppIcons
+import com.juhao.murexide.utils.BrowserLauncher
 
 import android.os.Build
 import android.content.ClipData
@@ -1151,13 +1152,7 @@ private fun openMarkdownLink(context: Context, url: String) {
         com.juhao.murexide.utils.UrlSchemeHandler.handle(context, url)
         return
     }
-
-    val uri = url.toUri()
-    val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-        addCategory(Intent.CATEGORY_BROWSABLE)
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    context.startActivity(intent)
+    BrowserLauncher.open(context, url)
 }
 
 private fun injectHighlightMark(markdown: String, keyword: String): String {

@@ -15,6 +15,7 @@ import androidx.core.net.toUri
 import com.juhao.murexide.datastore.SettingsStorage
 import com.juhao.murexide.ui.components.*
 import com.juhao.murexide.ui.icons.AppIcons
+import com.juhao.murexide.utils.BrowserLauncher
 import com.juhao.murexide.utils.UpdateInfo
 import com.juhao.murexide.utils.checkForUpdateWithDetails
 import com.juhao.murexide.utils.getAppVersionInfo
@@ -97,9 +98,7 @@ fun UpdateControl(
                         contentColor = cardTextColor,
                         onClick = {
                             if (shouldUpdate) {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, updateInfo?.releaseUrl?.toUri())
-                                )
+                                BrowserLauncher.open(context, updateInfo?.releaseUrl.orEmpty())
                             } else {
                                 check()
                             }
@@ -201,9 +200,7 @@ fun UpdateControl(
                 id = "update_qq",
                 highlightId = highlightId,
                 onClick = {
-                    context.startActivity(
-                        Intent(Intent.ACTION_VIEW, "yunhu://chat-add?id=476660997&type=group".toUri())
-                    )
+                    BrowserLauncher.open(context, "yunhu://chat-add?id=476660997&type=group")
                 }
             )
         }

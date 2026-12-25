@@ -6,10 +6,14 @@ import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.Placeholder
@@ -22,6 +26,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.juhao.murexide.utils.BrowserLauncher
 
 @Composable
 internal fun MessageText(
@@ -32,8 +37,16 @@ internal fun MessageText(
     trailingReserveWidthPx: Int? = null
 ) {
     val density = LocalDensity.current
+    val context = LocalContext.current
     val reserveId = "trailing_reserve"
     val hasReserve = trailingReserveWidthPx != null && trailingReserveWidthPx > 0
+    val uriHandler = remember(context) {
+        object : UriHandler {
+            override fun openUri(uri: String) {
+                BrowserLauncher.open(context, uri)
+            }
+        }
+    }
 
     val annotatedString = remember(text, linkColor, trailingReserveWidthPx) {
         buildAnnotatedString {
@@ -60,13 +73,15 @@ internal fun MessageText(
         }
     }
 
-    Box(modifier = modifier) {
-        BasicText(
-            text = annotatedString,
-            style = bodyStyle,
-            modifier = Modifier,
-            inlineContent = inlineContent
-        )
+    CompositionLocalProvider(LocalUriHandler provides uriHandler) {
+        Box(modifier = modifier) {
+            BasicText(
+                text = annotatedString,
+                style = bodyStyle,
+                modifier = Modifier,
+                inlineContent = inlineContent
+            )
+        }
     }
 }
 

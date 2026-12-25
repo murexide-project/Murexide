@@ -113,6 +113,30 @@ class LoginViewModel(
         }
     }
 
+    fun phoneRegister(mobile: String, smsCode: String, nickname: String, inviteCode: String) {
+        if (mobile.isBlank() || smsCode.isBlank()) {
+            _phoneState.update { it.copy(error = "请输入手机号和短信验证码") }
+            return
+        }
+        viewModelScope.launch {
+            _phoneState.update { it.copy(isLoggingIn = true, error = null) }
+            repository.phoneRegister(
+                mobile = mobile,
+                smsCode = smsCode,
+                deviceId = deviceId,
+                nickname = nickname.trim(),
+                inviteCode = inviteCode.trim()
+            ).onSuccess { token ->
+                _phoneState.update { it.copy(isLoggingIn = false) }
+                _uiState.value = LoginUiState.Success(token)
+            }.onFailure { error ->
+                _phoneState.update {
+                    it.copy(isLoggingIn = false, error = error.message ?: "注册失败")
+                }
+            }
+        }
+    }
+
     fun clearPhoneError() {
         _phoneState.update { it.copy(error = null) }
     }

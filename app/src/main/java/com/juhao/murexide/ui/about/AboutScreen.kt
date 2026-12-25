@@ -291,11 +291,9 @@ fun AboutScreen(
                 isTop = true,
                 isBottom = false,
                 onClick = {
-                    context.startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            "https://github.com/murexide-project/Murexide/graphs/contributors".toUri()
-                        )
+                    com.juhao.murexide.utils.BrowserLauncher.open(
+                        context,
+                        "https://github.com/murexide-project/Murexide/graphs/contributors"
                     )
                 }
             )
@@ -338,11 +336,9 @@ fun AboutScreen(
                 isTop = true,
                 isBottom = false,
                 onClick = {
-                    context.startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            "https://github.com/murexide-project/Murexide".toUri()
-                        )
+                    com.juhao.murexide.utils.BrowserLauncher.open(
+                        context,
+                        "https://github.com/murexide-project/Murexide"
                     )
                 }
             )
@@ -353,11 +349,9 @@ fun AboutScreen(
                 isTop = false,
                 isBottom = false,
                 onClick = {
-                    context.startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            "https://github.com/murexide-project/Murexide/issues".toUri()
-                        )
+                    com.juhao.murexide.utils.BrowserLauncher.open(
+                        context,
+                        "https://github.com/murexide-project/Murexide/issues"
                     )
                 }
             )
@@ -367,11 +361,9 @@ fun AboutScreen(
                 isTop = false,
                 isBottom = true,
                 onClick = {
-                    context.startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            "yunhu://chat-add?id=476660997&type=group".toUri()
-                        )
+                    com.juhao.murexide.utils.BrowserLauncher.open(
+                        context,
+                        "yunhu://chat-add?id=476660997&type=group"
                     )
                 }
             )

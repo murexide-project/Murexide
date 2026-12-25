@@ -68,3 +68,13 @@ data class PhoneLoginRequest(
     val deviceId: String,
     val platform: String = "android"
 )
+
+@Serializable
+data class RegisterRequest(
+    val mobile: String,
+    val captcha: String,
+    val deviceId: String,
+    val platform: String = "android",
+    val nickname: String,
+    val inviteCode: String
+)

@@ -19,11 +19,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import com.juhao.murexide.datastore.MaterialOutline
 import com.juhao.murexide.datastore.AdvancedMaterialMode
 import com.juhao.murexide.datastore.SettingsStorage
 import com.juhao.murexide.datastore.LoadingIndicatorStyle
 import com.juhao.murexide.ui.components.LocalLoadingIndicatorStyle
+import com.juhao.murexide.utils.BrowserLauncher
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -116,6 +119,13 @@ fun MurexideTheme(
 ) {
     val context = LocalContext.current
     val settingsStorage = remember { SettingsStorage(context) }
+    val uriHandler = remember(context) {
+        object : UriHandler {
+            override fun openUri(uri: String) {
+                BrowserLauncher.open(context, uri)
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         UiState.themeMode.value = settingsStorage.getThemeMode()
@@ -198,7 +208,8 @@ fun MurexideTheme(
                 LocalLegacyBlurRegistry provides legacyBlurRegistry,
                 LocalLiquidGlassEnabled provides (liquidGlassEnabled && windowBackdrop),
                 LocalLiquidGlassBlur provides liquidGlassBlur,
-                LocalLiquidGlassBackdrop provides backdrop
+                LocalLiquidGlassBackdrop provides backdrop,
+                LocalUriHandler provides uriHandler
             ) {
                 if (backdrop != null) {
                     Box(Modifier.fillMaxSize()) {

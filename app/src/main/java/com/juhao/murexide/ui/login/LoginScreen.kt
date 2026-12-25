@@ -39,6 +39,10 @@ fun LoginScreen(
     var loginMode by remember { mutableStateOf(LoginMode.PHONE) }
     var phone by remember { mutableStateOf("") }
     var smsCode by remember { mutableStateOf("") }
+    var isRegistering by remember { mutableStateOf(false) }
+    var nickname by remember { mutableStateOf("") }
+    var inviteCode by remember { mutableStateOf("") }
+    var agreedToTerms by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState) {
         if (uiState is LoginUiState.Success) {
@@ -55,34 +59,36 @@ fun LoginScreen(
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            text = stringResource(R.string.app_name),
+            text = if (isRegistering) "创建账号" else stringResource(R.string.app_name),
             style = MaterialTheme.typography.headlineLarge,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(bottom = 8.dp)
         )
 
         Text(
-            text = "欢迎登录",
+            text = if (isRegistering) "使用手机号验证并创建新账号" else "欢迎登录",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 24.dp)
         )
 
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 24.dp)
-        ) {
-            SegmentedButton(
-                selected = loginMode == LoginMode.PHONE,
-                onClick = { loginMode = LoginMode.PHONE },
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
-            ) { Text("手机号登录") }
-            SegmentedButton(
-                selected = loginMode == LoginMode.EMAIL,
-                onClick = { loginMode = LoginMode.EMAIL },
-                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
-            ) { Text("邮箱登录") }
+        if (!isRegistering) {
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 24.dp)
+            ) {
+                SegmentedButton(
+                    selected = loginMode == LoginMode.PHONE,
+                    onClick = { loginMode = LoginMode.PHONE },
+                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
+                ) { Text("手机号登录") }
+                SegmentedButton(
+                    selected = loginMode == LoginMode.EMAIL,
+                    onClick = { loginMode = LoginMode.EMAIL },
+                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
+                ) { Text("邮箱登录") }
+            }
         }
 
         when (loginMode) {
@@ -90,10 +96,28 @@ fun LoginScreen(
                 phone = phone,
                 smsCode = smsCode,
                 phoneState = phoneState,
+                isRegistering = isRegistering,
+                nickname = nickname,
+                inviteCode = inviteCode,
+                agreedToTerms = agreedToTerms,
                 onPhoneChange = { phone = it; viewModel.clearPhoneError() },
                 onSmsCodeChange = { smsCode = it; viewModel.clearPhoneError() },
+                onNicknameChange = { nickname = it; viewModel.clearPhoneError() },
+                onInviteCodeChange = { inviteCode = it; viewModel.clearPhoneError() },
+                onAgreedChange = { agreedToTerms = it },
                 onSendCode = { viewModel.requestCaptcha() },
-                onLogin = { viewModel.phoneLogin(phone.trim(), smsCode.trim()) }
+                onLogin = {
+                    if (isRegistering) {
+                        viewModel.phoneRegister(phone.trim(), smsCode.trim(), nickname, inviteCode)
+                    } else {
+                        viewModel.phoneLogin(phone.trim(), smsCode.trim())
+                    }
+                },
+                onToggleRegister = {
+                    isRegistering = !isRegistering
+                    loginMode = LoginMode.PHONE
+                    viewModel.clearPhoneError()
+                }
             )
             LoginMode.EMAIL -> EmailLoginContent(
                 uiState = uiState,
@@ -139,10 +163,18 @@ private fun PhoneLoginContent(
     phone: String,
     smsCode: String,
     phoneState: PhoneLoginState,
+    isRegistering: Boolean,
+    nickname: String,
+    inviteCode: String,
+    agreedToTerms: Boolean,
     onPhoneChange: (String) -> Unit,
     onSmsCodeChange: (String) -> Unit,
+    onNicknameChange: (String) -> Unit,
+    onInviteCodeChange: (String) -> Unit,
+    onAgreedChange: (Boolean) -> Unit,
     onSendCode: () -> Unit,
-    onLogin: () -> Unit
+    onLogin: () -> Unit,
+    onToggleRegister: () -> Unit
 ) {
     val phoneValid = phone.trim().length == 11 && phone.trim().all { it.isDigit() }
 
@@ -207,6 +239,48 @@ private fun PhoneLoginContent(
         }
     }
 
+    if (isRegistering) {
+        OutlinedTextField(
+            value = nickname,
+            onValueChange = { if (it.length <= 30) onNicknameChange(it) },
+            label = { Text("昵称（可选）") },
+            placeholder = { Text("请输入昵称") },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+            shape = RoundedCornerShape(12.dp)
+        )
+        OutlinedTextField(
+            value = inviteCode,
+            onValueChange = { if (it.length <= 32) onInviteCodeChange(it) },
+            label = { Text("邀请码（可选）") },
+            placeholder = { Text("如有邀请码，请填写") },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            shape = RoundedCornerShape(12.dp)
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(
+                checked = agreedToTerms,
+                onCheckedChange = onAgreedChange
+            )
+            Text(
+                text = "我已阅读并同意用户服务协议与隐私保护指引",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+
     phoneState.error?.let {
         Text(
             text = it,
@@ -220,7 +294,8 @@ private fun PhoneLoginContent(
 
     Button(
         onClick = onLogin,
-        enabled = !phoneState.isLoggingIn && phoneValid && smsCode.isNotBlank(),
+        enabled = !phoneState.isLoggingIn && phoneValid && smsCode.isNotBlank() &&
+                (!isRegistering || agreedToTerms),
         modifier = Modifier
             .fillMaxWidth()
             .height(50.dp),
@@ -233,8 +308,18 @@ private fun PhoneLoginContent(
                 strokeWidth = 2.dp
             )
         } else {
-            Text(text = "登录", style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = if (isRegistering) "注册" else "登录",
+                style = MaterialTheme.typography.titleMedium
+            )
         }
+    }
+
+    TextButton(
+        onClick = onToggleRegister,
+        modifier = Modifier.padding(top = 8.dp)
+    ) {
+        Text(if (isRegistering) "已有账号？返回登录" else "还没有账号？立即注册")
     }
 }
 

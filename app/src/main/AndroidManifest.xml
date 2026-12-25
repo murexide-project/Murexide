@@ -49,6 +49,12 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".ui.webview.WebViewActivity"
+            android:exported="false"
+            android:label="网页"
+            android:theme="@style/Theme.Murexide" />
+
+        <activity
             android:name=".ui.share.ShareReceiverActivity"
             android:exported="true"
             android:excludeFromRecents="true"
