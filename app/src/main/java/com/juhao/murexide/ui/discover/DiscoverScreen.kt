@@ -19,23 +19,30 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,18 +64,21 @@ import com.juhao.murexide.data.BotBanner
 import com.juhao.murexide.data.BotStoreItem
 import com.juhao.murexide.data.GroupCategoryItem
 import com.juhao.murexide.data.GroupRecommendItem
+import com.juhao.murexide.ui.community.plus
 import com.juhao.murexide.ui.components.AppLoadingIndicator
-import com.juhao.murexide.ui.components.AppSearchBar
 import com.juhao.murexide.ui.components.Avatar
 import com.juhao.murexide.ui.components.CapsuleTabBar
+import com.juhao.murexide.ui.components.EmptyPlaceholder
 import com.juhao.murexide.ui.components.SettingsGroupHeader
 import com.juhao.murexide.ui.components.SettingsGroupSurface
 import com.juhao.murexide.ui.components.StyledScaffold
 import com.juhao.murexide.ui.conversationdetail.ConversationDetailActivity
 import com.juhao.murexide.ui.icons.AppIcons
+import com.juhao.murexide.ui.icons.AutoMirroredIcon
 import com.juhao.murexide.utils.UrlSchemeHandler
 import com.juhao.murexide.utils.isYunhuImageUrl
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,7 +98,11 @@ fun DiscoverScreen(
     )
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val groupSearchState by viewModel.groupSearchState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val searchBarState = rememberSearchBarState()
+    val textFieldState = rememberTextFieldState()
+    val scope = rememberCoroutineScope()
 
     val tabs = listOf(
         DiscoverTab.BOTS to "机器人广场",
@@ -96,9 +110,60 @@ fun DiscoverScreen(
     )
     val selectedIndex = tabs.indexOfFirst { it.first == uiState.currentTab }.coerceAtLeast(0)
 
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }
+            .collect { query -> viewModel.searchGroups(query) }
+    }
+
+    val openGroup: (GroupRecommendItem) -> Unit = { group ->
+        ConversationDetailActivity.start(
+            context = context,
+            chatId = group.groupId,
+            chatType = 2,
+            chatName = group.name,
+            chatAvatar = group.avatarUrl
+        )
+    }
+
+    val inputField = @Composable {
+        SearchBarDefaults.InputField(
+            textFieldState = textFieldState,
+            searchBarState = searchBarState,
+            onSearch = { scope.launch { searchBarState.animateToCollapsed() } },
+            placeholder = { Text("搜索群聊") },
+            leadingIcon = {
+                if (searchBarState.targetValue != SearchBarValue.Collapsed) {
+                    IconButton(onClick = {
+                        scope.launch { searchBarState.animateToCollapsed() }
+                    }) {
+                        AutoMirroredIcon(AppIcons.ArrowBack, contentDescription = "返回")
+                    }
+                } else {
+                    Icon(AppIcons.Search, contentDescription = null)
+                }
+            },
+            trailingIcon = {
+                if (textFieldState.text.isNotEmpty()) {
+                    IconButton(onClick = { textFieldState.clearText() }) {
+                        Icon(AppIcons.Close, contentDescription = "清除")
+                    }
+                }
+            }
+        )
+    }
+
     StyledScaffold(
         modifier = modifier,
         title = { Text("发现") },
+        actions = if (uiState.currentTab == DiscoverTab.GROUPS) {
+            {
+                IconButton(onClick = {
+                    scope.launch { searchBarState.animateToExpanded() }
+                }) {
+                    Icon(AppIcons.Search, contentDescription = "搜索")
+                }
+            }
+        } else null,
         extraContent = {
             CapsuleTabBar(
                 tabs = tabs.map { it.second },
@@ -108,55 +173,94 @@ fun DiscoverScreen(
             )
         }
     ) { contentPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(contentPadding)
-        ) {
-            when (uiState.currentTab) {
-                DiscoverTab.BOTS -> BotsTabContent(
-                    banners = uiState.banners,
-                    bots = uiState.bots,
-                    isLoading = uiState.isLoadingBots,
-                    isRefreshing = uiState.isRefreshingBots,
-                    innerPadding = innerPadding,
-                    onRefresh = viewModel::refreshBots,
-                    onBannerClick = { banner -> openBanner(context, banner) },
-                    onBotClick = { bot ->
-                        ConversationDetailActivity.start(
-                            context = context,
-                            chatId = bot.chatId,
-                            chatType = bot.chatTypeValue,
-                            chatName = bot.nickname,
-                            chatAvatar = bot.avatarUrl
-                        )
-                    }
-                )
+        val combinedPadding = innerPadding + contentPadding
+        when (uiState.currentTab) {
+            DiscoverTab.BOTS -> BotsTabContent(
+                banners = uiState.banners,
+                bots = uiState.bots,
+                isLoading = uiState.isLoadingBots,
+                isRefreshing = uiState.isRefreshingBots,
+                contentPadding = combinedPadding,
+                onRefresh = viewModel::refreshBots,
+                onBannerClick = { banner -> openBanner(context, banner) },
+                onBotClick = { bot ->
+                    ConversationDetailActivity.start(
+                        context = context,
+                        chatId = bot.chatId,
+                        chatType = bot.chatTypeValue,
+                        chatName = bot.nickname,
+                        chatAvatar = bot.avatarUrl
+                    )
+                }
+            )
 
-                DiscoverTab.GROUPS -> GroupsTabContent(
-                    categories = uiState.categories,
-                    selectedParent = uiState.selectedParent,
-                    selectedCategoryId = uiState.selectedCategoryId,
-                    keyword = uiState.keyword,
-                    groups = uiState.groups,
-                    isLoading = uiState.isLoadingGroups,
-                    isRefreshing = uiState.isRefreshingGroups,
-                    innerPadding = innerPadding,
-                    onKeywordChange = viewModel::onKeywordChange,
-                    onClearKeyword = viewModel::clearKeyword,
-                    onParentSelected = viewModel::selectParent,
-                    onCategorySelected = viewModel::selectCategory,
-                    onRefresh = viewModel::refreshGroups,
-                    onGroupClick = { group ->
-                        ConversationDetailActivity.start(
-                            context = context,
-                            chatId = group.groupId,
-                            chatType = 2,
-                            chatName = group.name,
-                            chatAvatar = group.avatarUrl
-                        )
+            DiscoverTab.GROUPS -> GroupsTabContent(
+                categories = uiState.categories,
+                selectedParent = uiState.selectedParent,
+                selectedCategoryId = uiState.selectedCategoryId,
+                groups = uiState.groups,
+                isLoading = uiState.isLoadingGroups,
+                isRefreshing = uiState.isRefreshingGroups,
+                contentPadding = combinedPadding,
+                onParentSelected = viewModel::selectParent,
+                onCategorySelected = viewModel::selectCategory,
+                onRefresh = viewModel::refreshGroups,
+                onGroupClick = openGroup
+            )
+        }
+    }
+
+    ExpandedFullScreenSearchBar(
+        state = searchBarState,
+        inputField = inputField
+    ) {
+        val listState = rememberLazyListState()
+        when {
+            groupSearchState.isSearching && groupSearchState.results.isEmpty() -> Box(
+                Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                AppLoadingIndicator()
+            }
+
+            groupSearchState.error != null && groupSearchState.results.isEmpty() -> EmptyPlaceholder(
+                modifier = Modifier.fillMaxSize(),
+                icon = AppIcons.Warning,
+                title = "搜索失败",
+                subtitle = groupSearchState.error
+            )
+
+            groupSearchState.results.isEmpty() && groupSearchState.hasSearched -> EmptyPlaceholder(
+                modifier = Modifier.fillMaxSize(),
+                icon = AppIcons.Search,
+                title = "未找到相关群聊",
+                subtitle = "换个关键词试试"
+            )
+
+            groupSearchState.results.isEmpty() -> EmptyPlaceholder(
+                modifier = Modifier.fillMaxSize(),
+                icon = AppIcons.Inbox,
+                title = "搜索群聊",
+                subtitle = "输入关键词开始搜索"
+            )
+
+            else -> LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = innerPadding
+            ) {
+                itemsIndexed(
+                    groupSearchState.results,
+                    key = { _, group -> "search_${group.groupId}:${group.id}" }
+                ) { index, group ->
+                    SettingsGroupSurface(
+                        isTop = index == 0,
+                        isBottom = index == groupSearchState.results.lastIndex,
+                        onClick = { openGroup(group) }
+                    ) {
+                        GroupRow(group = group)
                     }
-                )
+                }
             }
         }
     }
@@ -169,7 +273,7 @@ private fun BotsTabContent(
     bots: List<BotStoreItem>,
     isLoading: Boolean,
     isRefreshing: Boolean,
-    innerPadding: PaddingValues,
+    contentPadding: PaddingValues,
     onRefresh: () -> Unit,
     onBannerClick: (BotBanner) -> Unit,
     onBotClick: (BotStoreItem) -> Unit
@@ -179,37 +283,39 @@ private fun BotsTabContent(
         onRefresh = onRefresh,
         modifier = Modifier.fillMaxSize()
     ) {
-        when {
-            isLoading && bots.isEmpty() && banners.isEmpty() -> {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    AppLoadingIndicator()
-                }
-            }
-
-            bots.isEmpty() && banners.isEmpty() -> {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = contentPadding
+        ) {
+            when {
+                isLoading && bots.isEmpty() && banners.isEmpty() -> {
                     item {
                         Box(
-                            Modifier.fillParentMaxSize(),
+                            Modifier.fillMaxWidth().height(280.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AppLoadingIndicator()
+                        }
+                    }
+                }
+
+                bots.isEmpty() && banners.isEmpty() -> {
+                    item {
+                        Box(
+                            Modifier.fillMaxWidth().height(280.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("暂无内容", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
-            }
 
-            else -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        top = 12.dp,
-                        bottom = innerPadding.calculateBottomPadding() + 12.dp
-                    )
-                ) {
+                else -> {
                     if (banners.isNotEmpty()) {
                         item {
-                            BotBannerPager(banners = banners, onBannerClick = onBannerClick)
+                            Box(Modifier.padding(top = 4.dp, bottom = 4.dp)) {
+                                BotBannerPager(banners = banners, onBannerClick = onBannerClick)
+                            }
                         }
                     }
 
@@ -374,103 +480,97 @@ private fun GroupsTabContent(
     categories: List<GroupCategoryItem>,
     selectedParent: GroupCategoryItem?,
     selectedCategoryId: Int,
-    keyword: String,
     groups: List<GroupRecommendItem>,
     isLoading: Boolean,
     isRefreshing: Boolean,
-    innerPadding: PaddingValues,
-    onKeywordChange: (String) -> Unit,
-    onClearKeyword: () -> Unit,
+    contentPadding: PaddingValues,
     onParentSelected: (GroupCategoryItem?) -> Unit,
     onCategorySelected: (Int) -> Unit,
     onRefresh: () -> Unit,
     onGroupClick: (GroupRecommendItem) -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        AppSearchBar(
-            query = keyword,
-            onQueryChange = onKeywordChange,
-            placeholder = "搜索群聊",
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-        )
-
-        if (categories.isNotEmpty()) {
-            val parentLabels = listOf("全部") + categories.map { it.name }
-            val parentSelectedIndex = categories.indexOfFirst { it.id == selectedParent?.id } + 1
-            CapsuleTabBar(
-                tabs = parentLabels,
-                selectedTabIndex = parentSelectedIndex,
-                onTabSelected = { index ->
-                    onParentSelected(if (index == 0) null else categories[index - 1])
-                },
-                modifier = Modifier.padding(vertical = 4.dp)
-            )
-
-            val parent = selectedParent
-            val subItems = parent?.subItems
-            if (parent != null && !subItems.isNullOrEmpty()) {
-                val subLabels = listOf("全部") + subItems.map { it.name }
-                val subSelectedIndex = if (selectedCategoryId == parent.id) {
-                    0
-                } else {
-                    subItems.indexOfFirst { it.id == selectedCategoryId } + 1
-                }
-                CapsuleTabBar(
-                    tabs = subLabels,
-                    selectedTabIndex = subSelectedIndex,
-                    onTabSelected = { index ->
-                        onCategorySelected(if (index == 0) parent.id else subItems[index - 1].id)
-                    },
-                    modifier = Modifier.padding(vertical = 4.dp)
-                )
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        PullToRefreshBox(
-            isRefreshing = isRefreshing,
-            onRefresh = onRefresh,
-            modifier = Modifier.fillMaxSize()
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = contentPadding
         ) {
+            if (categories.isNotEmpty()) {
+                val parentLabels = listOf("全部") + categories.map { it.name }
+                val parentSelectedIndex = categories.indexOfFirst { it.id == selectedParent?.id } + 1
+                item(key = "parent_categories") {
+                    CapsuleTabBar(
+                        tabs = parentLabels,
+                        selectedTabIndex = parentSelectedIndex,
+                        onTabSelected = { index ->
+                            onParentSelected(if (index == 0) null else categories[index - 1])
+                        },
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
+                }
+
+                val parent = selectedParent
+                val subItems = parent?.subItems
+                if (parent != null && !subItems.isNullOrEmpty()) {
+                    val subLabels = listOf("全部") + subItems.map { it.name }
+                    val subSelectedIndex = if (selectedCategoryId == parent.id) {
+                        0
+                    } else {
+                        subItems.indexOfFirst { it.id == selectedCategoryId } + 1
+                    }
+                    item(key = "sub_categories") {
+                        CapsuleTabBar(
+                            tabs = subLabels,
+                            selectedTabIndex = subSelectedIndex,
+                            onTabSelected = { index ->
+                                onCategorySelected(if (index == 0) parent.id else subItems[index - 1].id)
+                            },
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
+                    }
+                }
+                item(key = "categories_spacer") {
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+
             when {
                 isLoading && groups.isEmpty() -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        AppLoadingIndicator()
+                    item(key = "groups_loading") {
+                        Box(
+                            Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AppLoadingIndicator()
+                        }
                     }
                 }
 
                 groups.isEmpty() -> {
-                    LazyColumn(modifier = Modifier.fillMaxSize()) {
-                        item {
-                            Box(
-                                Modifier.fillParentMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "没有找到相关群聊",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                    item(key = "groups_empty") {
+                        Box(
+                            Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "没有找到相关群聊",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
 
                 else -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            bottom = innerPadding.calculateBottomPadding() + 12.dp
-                        )
-                    ) {
-                        itemsIndexed(groups, key = { _, group -> group.groupId }) { index, group ->
-                            SettingsGroupSurface(
-                                isTop = index == 0,
-                                isBottom = index == groups.lastIndex,
-                                onClick = { onGroupClick(group) }
-                            ) {
-                                GroupRow(group = group)
-                            }
+                    itemsIndexed(groups, key = { _, group -> group.groupId }) { index, group ->
+                        SettingsGroupSurface(
+                            isTop = index == 0,
+                            isBottom = index == groups.lastIndex,
+                            onClick = { onGroupClick(group) }
+                        ) {
+                            GroupRow(group = group)
                         }
                     }
                 }

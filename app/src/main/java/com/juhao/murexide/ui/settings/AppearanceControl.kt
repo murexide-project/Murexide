@@ -91,6 +91,7 @@ fun AppearanceControl(
     val floatBottomBarEnabled by settingsStorage.isFloatBottomBarEnabledFlow.collectAsStateWithLifecycle(initialValue = true)
     val floatingTopBarEnabled by settingsStorage.floatingTopBarFlow.collectAsStateWithLifecycle(initialValue = true)
     val mergeStickyEnabled by settingsStorage.mergeStickyFlow.collectAsStateWithLifecycle(initialValue = false)
+    val customFont by settingsStorage.customFontFlow.collectAsStateWithLifecycle(initialValue = "")
     val homeBottomBarRoutes by settingsStorage.homeBottomBarItemsFlow.collectAsStateWithLifecycle(
         initialValue = defaultHomeNavRoutes
     )
@@ -125,6 +126,7 @@ fun AppearanceControl(
             add("appearance_theme_mode")
             if (isDark) add("appearance_oled")
             add("appearance_theme_color")
+            add("appearance_font")
             add("appearance_advanced_materials")
             add("header_interface")
             add("appearance_background")
@@ -241,6 +243,22 @@ fun AppearanceControl(
                     onCustomClick = { showCustomColorDialog = true }
                 )
             }
+        }
+        item {
+            SettingsItem(
+                icon = AppIcons.TextFields,
+                title = "应用字体",
+                subtitle = if (customFont.isBlank()) "系统字体" else customFont,
+                isTop = false,
+                isBottom = false,
+                id = "appearance_font",
+                highlightId = highlightId,
+                onClick = {
+                    context.startActivity(
+                        Intent(context, SettingsActivity::class.java).putExtra("page", 11)
+                    )
+                }
+            )
         }
         item {
             SettingsItem(

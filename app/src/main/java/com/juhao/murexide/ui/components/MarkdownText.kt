@@ -1000,6 +1000,7 @@ private data class MarkdownBlockquoteBlock(
 private val blockquoteLineRegex = Regex("^\\s*>\\s?")
 private val orderedListItemRegex = Regex("^\\d+\\..*")
 private val markdownH1Regex = Regex("^\\s{0,3}#\\s+.+$")
+private val detailsTagRegex = Regex("<details\\b[^>]*>|</details\\s*>", RegexOption.IGNORE_CASE)
 
 private fun extractBlockquoteBlock(lines: List<String>, startIndex: Int): MarkdownBlockquoteBlock? {
     val firstLine = lines.getOrNull(startIndex) ?: return null
@@ -1040,12 +1041,22 @@ private fun extractDetailsBlock(lines: List<String>, startIndex: Int): MarkdownD
         .trimEnd()
         .takeIf { it.isNotBlank() }
 
-    val buffer = StringBuilder(startLine.substring(detailsStart))
+    val buffer = StringBuilder()
     var index = startIndex
+    var scanFrom = 0
+    var depth = 0
     var summary: String? = null
     var contentStartInBuffer = -1
+    var closingStart = -1
+    var closingEnd = -1
 
     while (true) {
+        if (index == startIndex) {
+            buffer.append(startLine.substring(detailsStart))
+        } else {
+            buffer.append('\n').append(lines[index])
+        }
+
         if (summary == null) {
             val summaryStart = buffer.indexOf("<summary", ignoreCase = true)
             if (summaryStart != -1) {
@@ -1060,14 +1071,32 @@ private fun extractDetailsBlock(lines: List<String>, startIndex: Int): MarkdownD
             }
         }
 
-        val detailsEnd = buffer.indexOf("</details>", ignoreCase = true)
-        if (detailsEnd != -1) {
-            val rawContent = if (contentStartInBuffer in 0 until detailsEnd) {
-                buffer.substring(contentStartInBuffer, detailsEnd)
+        var searchFrom = scanFrom
+        while (true) {
+            val match = detailsTagRegex.find(buffer, searchFrom) ?: break
+            searchFrom = match.range.last + 1
+            if (match.value.startsWith("</", ignoreCase = true)) {
+                depth--
+                if (depth <= 0) {
+                    closingStart = match.range.first
+                    closingEnd = match.range.last + 1
+                    break
+                }
             } else {
-                buffer.substring(detailsEnd.coerceAtMost(buffer.length))
+                depth++
             }
-            val suffix = buffer.substring(detailsEnd + "</details>".length)
+        }
+        scanFrom = searchFrom
+
+        if (closingStart != -1) {
+            val openingTagEnd = buffer.indexOf('>').let { if (it >= 0) it + 1 else 0 }
+            val contentStart = if (contentStartInBuffer in 0..closingStart) {
+                contentStartInBuffer
+            } else {
+                openingTagEnd.coerceAtMost(closingStart)
+            }
+            val rawContent = buffer.substring(contentStart, closingStart)
+            val suffix = buffer.substring(closingEnd)
                 .trimStart('\n')
                 .takeIf { it.isNotBlank() }
 
@@ -1082,7 +1111,6 @@ private fun extractDetailsBlock(lines: List<String>, startIndex: Int): MarkdownD
 
         if (index + 1 >= lines.size) break
         index++
-        buffer.append('\n').append(lines[index])
     }
 
     return null
@@ -1097,9 +1125,11 @@ private fun MarkdownDetailsBlock(
     onImageClick: ((String) -> Unit)?,
     highlightKeyword: String
 ) {
+    val context = LocalContext.current
     val detailsCacheKey = remember(summary, contentMarkdown) {
         summary + "\u0000" + contentMarkdown
     }
+    val summaryMarkdown = remember(summary) { normalizeDetailsSummary(summary) }
     var expanded by remember(detailsCacheKey) {
         mutableStateOf(MarkdownRendererCache.getDetailsExpanded(detailsCacheKey))
     }
@@ -1120,11 +1150,15 @@ private fun MarkdownDetailsBlock(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = summary,
-                color = textColor,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
+            MarkdownText(
+                markdown = summaryMarkdown,
+                onLinkClicked = { url ->
+                    try {
+                        openMarkdownLink(context, url)
+                    } catch (_: Exception) {
+                    }
+                },
+                persistRenderState = true,
                 modifier = Modifier.weight(1f)
             )
             Icon(
@@ -1148,6 +1182,25 @@ private fun MarkdownDetailsBlock(
         }
     }
 }
+
+private fun normalizeDetailsSummary(summary: String): String =
+    summary.lines().joinToString("\n") { line ->
+        val trimmed = line.trim()
+        if (trimmed.isBlank()) {
+            ""
+        } else {
+            strippedHeading(trimmed)
+                .replace(Regex("^(\\d+)\\.\\s+")) { match ->
+                    match.groupValues[1] + "\\. "
+                }
+                .replace(Regex("^([-+*])\\s+")) { match ->
+                    "\\" + match.groupValues[1] + " "
+                }
+        }
+    }.trim()
+
+private fun strippedHeading(line: String): String =
+    line.replace(Regex("^#{1,6}\\s+"), "")
 
 private fun openMarkdownLink(context: Context, url: String) {
     if (com.juhao.murexide.utils.UrlSchemeHandler.isYunhuScheme(url)) {

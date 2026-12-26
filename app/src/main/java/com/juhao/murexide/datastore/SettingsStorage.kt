@@ -50,6 +50,7 @@ class SettingsStorage(private val context: Context) {
     companion object {
         private val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
         private val THEME_COLOR_KEY = stringPreferencesKey("theme_color")
+        private val CUSTOM_FONT_KEY = stringPreferencesKey("custom_font")
         private val LOADING_INDICATOR_STYLE_KEY = stringPreferencesKey("loading_indicator_style")
         private val NOTIFICATION_ENABLED_KEY = booleanPreferencesKey("notification_enabled")
         private val SQUARE_AVATAR_KEY = booleanPreferencesKey("square_avatar")
@@ -135,6 +136,14 @@ class SettingsStorage(private val context: Context) {
     val themeColorFlow = preferenceFlow(THEME_COLOR_KEY, "DYNAMIC")
     suspend fun getThemeColor() = getPreference(THEME_COLOR_KEY, "DYNAMIC")
     suspend fun setThemeColor(mode: String) = setPreference(THEME_COLOR_KEY, mode)
+
+    val customFontFlow = preferenceFlow(CUSTOM_FONT_KEY, "")
+    suspend fun setCustomFont(fileName: String) {
+        dataStore.edit {
+            if (fileName.isBlank()) it.remove(CUSTOM_FONT_KEY)
+            else it[CUSTOM_FONT_KEY] = fileName
+        }
+    }
 
     val loadingIndicatorStyleFlow: Flow<LoadingIndicatorStyle> = dataStore.data.map { preferences ->
         LoadingIndicatorStyle.entries.firstOrNull {

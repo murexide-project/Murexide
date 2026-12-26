@@ -26,11 +26,18 @@ data class DiscoverUiState(
     val categories: List<GroupCategoryItem> = emptyList(),
     val selectedParent: GroupCategoryItem? = null,
     val selectedCategoryId: Int = 0,
-    val keyword: String = "",
     val groups: List<GroupRecommendItem> = emptyList(),
     val isLoadingGroups: Boolean = false,
     val isRefreshingGroups: Boolean = false,
     val error: String? = null
+)
+
+data class GroupSearchUiState(
+    val keyword: String = "",
+    val isSearching: Boolean = false,
+    val results: List<GroupRecommendItem> = emptyList(),
+    val error: String? = null,
+    val hasSearched: Boolean = false
 )
 
 class DiscoverViewModel(
@@ -41,6 +48,9 @@ class DiscoverViewModel(
 
     private val _uiState = MutableStateFlow(DiscoverUiState())
     val uiState: StateFlow<DiscoverUiState> = _uiState.asStateFlow()
+
+    private val _groupSearchState = MutableStateFlow(GroupSearchUiState())
+    val groupSearchState: StateFlow<GroupSearchUiState> = _groupSearchState.asStateFlow()
 
     private var searchJob: Job? = null
 
@@ -124,19 +134,44 @@ class DiscoverViewModel(
         loadGroups()
     }
 
-    fun onKeywordChange(value: String) {
-        _uiState.update { it.copy(keyword = value) }
+    fun searchGroups(keyword: String) {
+        _groupSearchState.update { it.copy(keyword = keyword) }
         searchJob?.cancel()
+        if (keyword.isBlank()) {
+            _groupSearchState.update {
+                it.copy(
+                    isSearching = false,
+                    results = emptyList(),
+                    error = null,
+                    hasSearched = false
+                )
+            }
+            return
+        }
         searchJob = viewModelScope.launch {
             delay(300)
-            loadGroups()
+            _groupSearchState.update { it.copy(isSearching = true, error = null) }
+            repository.getRecommendedGroups(0, keyword)
+                .onSuccess { list ->
+                    _groupSearchState.update {
+                        it.copy(
+                            isSearching = false,
+                            results = list,
+                            error = null,
+                            hasSearched = true
+                        )
+                    }
+                }
+                .onFailure { e ->
+                    _groupSearchState.update {
+                        it.copy(
+                            isSearching = false,
+                            error = e.message,
+                            hasSearched = true
+                        )
+                    }
+                }
         }
-    }
-
-    fun clearKeyword() {
-        searchJob?.cancel()
-        _uiState.update { it.copy(keyword = "") }
-        loadGroups()
     }
 
     fun loadGroups(refresh: Boolean = false) {
@@ -148,7 +183,7 @@ class DiscoverViewModel(
                     isRefreshingGroups = refresh && it.groups.isNotEmpty()
                 )
             }
-            repository.getRecommendedGroups(state.selectedCategoryId, state.keyword)
+            repository.getRecommendedGroups(state.selectedCategoryId, "")
                 .onSuccess { list ->
                     _uiState.update {
                         it.copy(

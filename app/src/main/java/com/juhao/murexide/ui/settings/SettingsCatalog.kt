@@ -23,7 +23,8 @@ val SettingsPageTitles: Map<Int, String> = mapOf(
     7 to "账号设置",
     8 to "高级材质",
     9 to "分块文件传输",
-    10 to "开发者选项"
+    10 to "开发者选项",
+    11 to "应用字体"
 )
 
 val AllSettingsIndex: List<SettingsItemSpec> = listOf(
@@ -31,6 +32,7 @@ val AllSettingsIndex: List<SettingsItemSpec> = listOf(
     SettingsItemSpec("appearance_oled", 1, "外观", "纯黑模式", AppIcons.Contrast),
     SettingsItemSpec("appearance_theme_color", 1, "外观", "主题颜色", AppIcons.Draw),
     SettingsItemSpec("appearance_advanced_materials", 1, "外观", "高级材质", AppIcons.Opacity),
+    SettingsItemSpec("appearance_font", 11, "外观", "应用字体", AppIcons.TextFields),
     SettingsItemSpec("materials_enabled", 8, "高级材质", "启用高级材质", AppIcons.Opacity),
     SettingsItemSpec("materials_frosted", 8, "高级材质", "毛玻璃（模糊）", AppIcons.Opacity),
     SettingsItemSpec("materials_liquid", 8, "高级材质", "液态玻璃", AppIcons.Opacity),

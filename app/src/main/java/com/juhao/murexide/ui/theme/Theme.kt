@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.text.font.FontFamily
+import com.juhao.murexide.data.local.FontRepository
 import com.juhao.murexide.datastore.MaterialOutline
 import com.juhao.murexide.datastore.AdvancedMaterialMode
 import com.juhao.murexide.datastore.SettingsStorage
@@ -134,6 +136,13 @@ fun MurexideTheme(
 
     val themeMode by UiState.themeMode
     val themeColor by UiState.themeColor
+    val fontRepository = remember(context.applicationContext) {
+        FontRepository(context.applicationContext)
+    }
+    val customFont by settingsStorage.customFontFlow.collectAsState(initial = "")
+    val appFontFamily = remember(customFont, fontRepository) {
+        fontRepository.fontFamily(customFont)
+    }
     val loadingIndicatorStyle by settingsStorage.loadingIndicatorStyleFlow.collectAsState(
         initial = LoadingIndicatorStyle.CONTAINED
     )
@@ -198,7 +207,7 @@ fun MurexideTheme(
 
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
-        typography = Typography(),
+        typography = remember(appFontFamily) { murexideTypography(appFontFamily) },
         content = {
             val backdrop = if (liquidGlassEnabled && windowBackdrop) rememberLayerBackdrop() else null
             CompositionLocalProvider(
@@ -231,6 +240,28 @@ fun MurexideTheme(
                 }
             }
         }
+    )
+}
+
+private fun murexideTypography(fontFamily: FontFamily?): Typography {
+    val base = Typography()
+    if (fontFamily == null) return base
+    return base.copy(
+        displayLarge = base.displayLarge.copy(fontFamily = fontFamily),
+        displayMedium = base.displayMedium.copy(fontFamily = fontFamily),
+        displaySmall = base.displaySmall.copy(fontFamily = fontFamily),
+        headlineLarge = base.headlineLarge.copy(fontFamily = fontFamily),
+        headlineMedium = base.headlineMedium.copy(fontFamily = fontFamily),
+        headlineSmall = base.headlineSmall.copy(fontFamily = fontFamily),
+        titleLarge = base.titleLarge.copy(fontFamily = fontFamily),
+        titleMedium = base.titleMedium.copy(fontFamily = fontFamily),
+        titleSmall = base.titleSmall.copy(fontFamily = fontFamily),
+        bodyLarge = base.bodyLarge.copy(fontFamily = fontFamily),
+        bodyMedium = base.bodyMedium.copy(fontFamily = fontFamily),
+        bodySmall = base.bodySmall.copy(fontFamily = fontFamily),
+        labelLarge = base.labelLarge.copy(fontFamily = fontFamily),
+        labelMedium = base.labelMedium.copy(fontFamily = fontFamily),
+        labelSmall = base.labelSmall.copy(fontFamily = fontFamily)
     )
 }
 

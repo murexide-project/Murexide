@@ -122,6 +122,7 @@ fun SettingsScreen(
                 1 -> AppearanceControl(highlightId, contentPadding = padding)
                 8 -> AdvancedMaterialsControl(highlightId, contentPadding = padding)
                 9 -> SplitFileControl(highlightId, contentPadding = padding)
+                11 -> FontControl(highlightId, contentPadding = padding)
                 2 -> BubbleControl(highlightId, contentPadding = padding)
                 3 -> ActionControl(highlightId, contentPadding = padding)
                 4 -> UpdateControl(highlightId, contentPadding = padding)
