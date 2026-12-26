@@ -798,7 +798,15 @@ private object MarkdownRendererCache {
     private val markdownRenderBlockCache = createLruCache<String, List<String>>(MARKDOWN_RENDER_BLOCK_CACHE_SIZE)
 
     fun getNormalizedMarkdown(markdown: String): String = normalizedMarkdownCache.cached(markdown) {
-        processTaskLists(normalizeLoosePipeTables(normalizeHeadingSpacing(normalizeSingleTildeStrikethrough(markdown))))
+        processTaskLists(
+            normalizeLoosePipeTables(
+                normalizeHeadingSpacing(
+                    normalizeSingleTildeStrikethrough(
+                        normalizeHtmlParagraphs(markdown)
+                    )
+                )
+            )
+        )
     }
 
     fun getSegments(markdown: String): List<MarkdownSegment> = segmentCache.cached(markdown) {
@@ -1610,6 +1618,53 @@ private fun normalizeSingleTildeStrikethrough(markdown: String): String {
     }
 
     return output.toString()
+}
+
+private val htmlParagraphOpenRegex = Regex("<p\\b[^>]*>", RegexOption.IGNORE_CASE)
+private val htmlParagraphCloseRegex = Regex("</p\\s*>", RegexOption.IGNORE_CASE)
+private val htmlBreakRegex = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
+
+private fun normalizeHtmlParagraphs(markdown: String): String {
+    if (!markdown.contains('<')) return markdown
+
+    val output = StringBuilder(markdown.length)
+    var inFence = false
+
+    markdown.lineSequence().forEachIndexed { index, line ->
+        if (index > 0) output.append('\n')
+
+        val trimmed = line.trimStart()
+        if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
+            output.append(line)
+            inFence = !inFence
+            return@forEachIndexed
+        }
+
+        output.append(if (inFence) line else normalizeHtmlParagraphLine(line))
+    }
+
+    return output.toString()
+}
+
+private fun normalizeHtmlParagraphLine(line: String): String {
+    if (!line.contains('<')) return line
+
+    val parts = line.split('`')
+    return buildString(line.length) {
+        parts.forEachIndexed { index, part ->
+            if (index > 0) append('`')
+            append(
+                if (index % 2 == 0) {
+                    part
+                        .replace(htmlParagraphOpenRegex, "\n")
+                        .replace(htmlParagraphCloseRegex, "\n")
+                        .replace(htmlBreakRegex, "  \n")
+                } else {
+                    part
+                }
+            )
+        }
+    }
 }
 
 private fun normalizeSingleTildeInLine(line: String): String {
