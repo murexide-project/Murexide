@@ -21,21 +21,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,7 +58,12 @@ import com.juhao.murexide.data.BotStoreItem
 import com.juhao.murexide.data.GroupCategoryItem
 import com.juhao.murexide.data.GroupRecommendItem
 import com.juhao.murexide.ui.components.AppLoadingIndicator
+import com.juhao.murexide.ui.components.AppSearchBar
 import com.juhao.murexide.ui.components.Avatar
+import com.juhao.murexide.ui.components.CapsuleTabBar
+import com.juhao.murexide.ui.components.SettingsGroupHeader
+import com.juhao.murexide.ui.components.SettingsGroupSurface
+import com.juhao.murexide.ui.components.StyledScaffold
 import com.juhao.murexide.ui.conversationdetail.ConversationDetailActivity
 import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.utils.UrlSchemeHandler
@@ -96,24 +96,20 @@ fun DiscoverScreen(
     )
     val selectedIndex = tabs.indexOfFirst { it.first == uiState.currentTab }.coerceAtLeast(0)
 
-    Scaffold(
-        topBar = {
-            Column {
-                TopAppBar(title = { Text("发现") })
-                PrimaryTabRow(selectedTabIndex = selectedIndex) {
-                    tabs.forEachIndexed { index, (tab, label) ->
-                        Tab(
-                            selected = selectedIndex == index,
-                            onClick = { viewModel.selectTab(tab) },
-                            text = { Text(label) }
-                        )
-                    }
-                }
-            }
+    StyledScaffold(
+        modifier = modifier,
+        title = { Text("发现") },
+        extraContent = {
+            CapsuleTabBar(
+                tabs = tabs.map { it.second },
+                selectedTabIndex = selectedIndex,
+                onTabSelected = { index -> viewModel.selectTab(tabs[index].first) },
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
         }
     ) { contentPadding ->
         Box(
-            modifier = modifier
+            modifier = Modifier
                 .fillMaxSize()
                 .padding(contentPadding)
         ) {
@@ -219,20 +215,16 @@ private fun BotsTabContent(
 
                     if (bots.isNotEmpty()) {
                         item {
-                            Text(
-                                text = "推荐机器人",
-                                modifier = Modifier.padding(
-                                    start = 20.dp,
-                                    end = 20.dp,
-                                    top = 20.dp,
-                                    bottom = 8.dp
-                                ),
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            SettingsGroupHeader("推荐机器人")
                         }
-                        items(bots, key = { it.chatId }) { bot ->
-                            BotRow(bot = bot, onClick = { onBotClick(bot) })
+                        itemsIndexed(bots, key = { _, bot -> bot.chatId }) { index, bot ->
+                            SettingsGroupSurface(
+                                isTop = index == 0,
+                                isBottom = index == bots.lastIndex,
+                                onClick = { onBotClick(bot) }
+                            ) {
+                                BotRow(bot = bot)
+                            }
                         }
                     }
                 }
@@ -270,7 +262,7 @@ private fun BotBannerPager(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(156.dp)
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(24.dp))
                     .clickable { onBannerClick(banner) }
             ) {
                 AsyncImage(
@@ -331,14 +323,12 @@ private fun BotBannerPager(
 
 @Composable
 private fun BotRow(
-    bot: BotStoreItem,
-    onClick: () -> Unit
+    bot: BotStoreItem
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Avatar(url = bot.avatarUrl, size = 52.dp)
@@ -397,69 +387,42 @@ private fun GroupsTabContent(
     onGroupClick: (GroupRecommendItem) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            value = keyword,
-            onValueChange = onKeywordChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            placeholder = { Text("搜索群聊") },
-            leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
-            trailingIcon = {
-                if (keyword.isNotEmpty()) {
-                    IconButton(onClick = onClearKeyword) {
-                        Icon(AppIcons.Close, contentDescription = "清除")
-                    }
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(28.dp)
+        AppSearchBar(
+            query = keyword,
+            onQueryChange = onKeywordChange,
+            placeholder = "搜索群聊",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )
 
         if (categories.isNotEmpty()) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                item {
-                    FilterChip(
-                        selected = selectedParent == null,
-                        onClick = { onParentSelected(null) },
-                        label = { Text("全部") }
-                    )
-                }
-                items(categories, key = { it.id }) { category ->
-                    FilterChip(
-                        selected = selectedParent?.id == category.id,
-                        onClick = { onParentSelected(category) },
-                        label = { Text(category.name) }
-                    )
-                }
-            }
+            val parentLabels = listOf("全部") + categories.map { it.name }
+            val parentSelectedIndex = categories.indexOfFirst { it.id == selectedParent?.id } + 1
+            CapsuleTabBar(
+                tabs = parentLabels,
+                selectedTabIndex = parentSelectedIndex,
+                onTabSelected = { index ->
+                    onParentSelected(if (index == 0) null else categories[index - 1])
+                },
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
 
             val parent = selectedParent
             val subItems = parent?.subItems
             if (parent != null && !subItems.isNullOrEmpty()) {
-                LazyRow(
-                    modifier = Modifier.padding(top = 8.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    item {
-                        FilterChip(
-                            selected = selectedCategoryId == parent.id,
-                            onClick = { onCategorySelected(parent.id) },
-                            label = { Text("全部") }
-                        )
-                    }
-                    items(subItems, key = { it.id }) { sub ->
-                        FilterChip(
-                            selected = selectedCategoryId == sub.id,
-                            onClick = { onCategorySelected(sub.id) },
-                            label = { Text(sub.name) }
-                        )
-                    }
+                val subLabels = listOf("全部") + subItems.map { it.name }
+                val subSelectedIndex = if (selectedCategoryId == parent.id) {
+                    0
+                } else {
+                    subItems.indexOfFirst { it.id == selectedCategoryId } + 1
                 }
+                CapsuleTabBar(
+                    tabs = subLabels,
+                    selectedTabIndex = subSelectedIndex,
+                    onTabSelected = { index ->
+                        onCategorySelected(if (index == 0) parent.id else subItems[index - 1].id)
+                    },
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
             }
         }
 
@@ -500,8 +463,14 @@ private fun GroupsTabContent(
                             bottom = innerPadding.calculateBottomPadding() + 12.dp
                         )
                     ) {
-                        items(groups, key = { it.groupId }) { group ->
-                            GroupRow(group = group, onClick = { onGroupClick(group) })
+                        itemsIndexed(groups, key = { _, group -> group.groupId }) { index, group ->
+                            SettingsGroupSurface(
+                                isTop = index == 0,
+                                isBottom = index == groups.lastIndex,
+                                onClick = { onGroupClick(group) }
+                            ) {
+                                GroupRow(group = group)
+                            }
                         }
                     }
                 }
@@ -512,14 +481,12 @@ private fun GroupsTabContent(
 
 @Composable
 private fun GroupRow(
-    group: GroupRecommendItem,
-    onClick: () -> Unit
+    group: GroupRecommendItem
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Avatar(url = group.avatarUrl, size = 52.dp)

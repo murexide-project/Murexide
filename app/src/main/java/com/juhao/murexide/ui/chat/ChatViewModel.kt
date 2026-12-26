@@ -1019,8 +1019,7 @@ class ChatViewModel(
         val sendToken = activeSendToken
 
         launchSend {
-            val obfuscateMessage = sendTypeOverride == "obfuscated"
-            val contentType = if (obfuscateMessage) MessageItem.CONTENT_TYPE_MARKDOWN else when (sendTypeOverride ?: state.sendType) {
+            val contentType = when (sendTypeOverride ?: state.sendType) {
                 "markdown" -> MessageItem.CONTENT_TYPE_MARKDOWN
                 "html" -> MessageItem.CONTENT_TYPE_HTML
                 else -> MessageItem.CONTENT_TYPE_TEXT
@@ -1032,9 +1031,7 @@ class ChatViewModel(
             val mentionedIds = MentionUtils.mentionedUserIds(state.inputText, state.mentions)
 
             val content = MessageContent(
-                text = if (obfuscateMessage) {
-                    MxMessageCodec.encode(state.inputText, settingsStorage.getMessageObfuscationPlaceholder())
-                } else state.inputText,
+                text = state.inputText,
                 mentionedId = mentionedIds,
                 quoteMsgText = state.replyTo?.getQuoteText(),
                 quoteImageUrl = state.replyTo?.imageUrl,
@@ -1671,9 +1668,9 @@ class ChatViewModel(
             it.copy(
                 editingMessage = message,
                 draftText = if (it.draftText.isEmpty()) it.inputText else it.draftText,
-                inputText = message.readableContent,
-                inputSelectionStart = message.readableContent.length,
-                inputSelectionEnd = message.readableContent.length,
+                inputText = message.content,
+                inputSelectionStart = message.content.length,
+                inputSelectionEnd = message.content.length,
                 mentions = emptyList(),
                 sendType = when (message.contentType) {
                     MessageItem.CONTENT_TYPE_MARKDOWN -> "markdown"
@@ -1708,8 +1705,7 @@ class ChatViewModel(
         if (state.inputText.isBlank() || state.isSending) return
 
         launchSend(errorPrefix = "编辑失败: ") {
-            val obfuscateMessage = sendTypeOverride == "obfuscated" || message.isObfuscated
-            val contentType = if (obfuscateMessage) MessageItem.CONTENT_TYPE_MARKDOWN else when (sendTypeOverride ?: state.sendType) {
+            val contentType = when (sendTypeOverride ?: state.sendType) {
                 "markdown" -> MessageItem.CONTENT_TYPE_MARKDOWN
                 "html" -> MessageItem.CONTENT_TYPE_HTML
                 else -> MessageItem.CONTENT_TYPE_TEXT
@@ -1718,9 +1714,7 @@ class ChatViewModel(
                 _toastMessage.emit("当前群聊不允许发送此消息类型")
                 return@launchSend
             }
-            val newContent = if (obfuscateMessage) {
-                MxMessageCodec.encode(state.inputText, settingsStorage.getMessageObfuscationPlaceholder())
-            } else state.inputText
+            val newContent = state.inputText
             val content = MessageContent(text = newContent)
 
             repository.editMessage(

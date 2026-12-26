@@ -75,14 +75,10 @@ fun ActionControl(
     val appLockEnabled by settingsStorage.appLockEnabledFlow.collectAsStateWithLifecycle(initialValue = false)
     val lockOnBackground by settingsStorage.appLockLockOnBackgroundFlow.collectAsStateWithLifecycle(initialValue = true)
     val enterKeyToSend by settingsStorage.enterKeyToSendFlow.collectAsStateWithLifecycle(initialValue = false)
-    val messageObfuscationPlaceholder by settingsStorage.messageObfuscationPlaceholderFlow.collectAsStateWithLifecycle(initialValue = "请使用 MX 客户端查看此消息"
-    )
     val blockedUserIds by UiState.blockedUserIds
     var blockedUserIdsDraft by remember { mutableStateOf("") }
     var showBlockedUsersDialog by remember { mutableStateOf(false) }
     var savingBlockedUsers by remember { mutableStateOf(false) }
-    var placeholderDraft by remember { mutableStateOf("") }
-    var showPlaceholderDialog by remember { mutableStateOf(false) }
     val swipeToReplyEnabled by settingsStorage.swipeToReplyEnabledFlow.collectAsStateWithLifecycle(initialValue = true)
 
     var showSetPinDialog by remember { mutableStateOf(false) }
@@ -139,7 +135,6 @@ fun ActionControl(
             add("action_enter_send")
             add("action_swipe_reply")
             add("action_blocked_users")
-            add("action_obfuscation_placeholder")
             add("action_app_lock")
             if (appLockEnabled) {
                 add("action_lock_background")
@@ -283,21 +278,6 @@ fun ActionControl(
             )
         }
         item {
-            SettingsItem(
-                icon = AppIcons.Edit,
-                title = "混淆消息占位文本",
-                subtitle = messageObfuscationPlaceholder,
-                isTop = false,
-                isBottom = false,
-                id = "action_obfuscation_placeholder",
-                highlightId = highlightId,
-                onClick = {
-                    placeholderDraft = messageObfuscationPlaceholder
-                    showPlaceholderDialog = true
-                }
-            )
-        }
-        item {
             SettingsSwitchItem(
                 icon = AppIcons.Lock,
                 title = "应用锁",
@@ -408,41 +388,6 @@ fun ActionControl(
                     enabled = !savingBlockedUsers,
                     onClick = { showBlockedUsersDialog = false }
                 ) { Text("取消") }
-            }
-        )
-    }
-
-    if (showPlaceholderDialog) {
-        AlertDialog(
-            onDismissRequest = { showPlaceholderDialog = false },
-            icon = { Icon(AppIcons.Key, contentDescription = null) },
-            title = { Text("混淆消息占位文本") },
-            text = {
-                Column {
-                    Text("其他客户端显示的文本。字符偏移属于可逆混淆，MX 客户端会自动还原消息。")
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = placeholderDraft,
-                        onValueChange = { placeholderDraft = it },
-                        label = { Text("占位文本") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = placeholderDraft.isNotBlank(),
-                    onClick = {
-                        scope.launch {
-                            settingsStorage.setMessageObfuscationPlaceholder(placeholderDraft)
-                            showPlaceholderDialog = false
-                        }
-                    }
-                ) { Text("保存") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPlaceholderDialog = false }) { Text("取消") }
             }
         )
     }

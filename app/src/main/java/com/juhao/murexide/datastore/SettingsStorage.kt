@@ -84,7 +84,6 @@ class SettingsStorage(private val context: Context) {
         private val APP_LOCK_PIN_HASH_KEY = stringPreferencesKey("app_lock_pin_hash")
         private val APP_LOCK_LOCK_ON_BACKGROUND_KEY = booleanPreferencesKey("app_lock_lock_on_background")
         private val ENTER_KEY_TO_SEND_KEY = booleanPreferencesKey("enter_key_to_send")
-        private val MESSAGE_OBFUSCATION_PLACEHOLDER_KEY = stringPreferencesKey("message_encryption_placeholder")
         private val BLOCKED_USER_IDS_KEY = stringSetPreferencesKey("blocked_user_ids")
         private val SWIPE_TO_REPLY_ENABLED_KEY = booleanPreferencesKey("swipe_to_reply_enabled")
         private val FLOATING_TOP_BAR_KEY = booleanPreferencesKey("floating_top_bar_key")
@@ -313,13 +312,6 @@ class SettingsStorage(private val context: Context) {
     val enterKeyToSendFlow = preferenceFlow(ENTER_KEY_TO_SEND_KEY, false)
     suspend fun getEnterKeyToSend() = getPreference(ENTER_KEY_TO_SEND_KEY, false)
     suspend fun setEnterKeyToSend(enabled: Boolean) = setPreference(ENTER_KEY_TO_SEND_KEY, enabled)
-
-    val messageObfuscationPlaceholderFlow = preferenceFlow(
-        MESSAGE_OBFUSCATION_PLACEHOLDER_KEY, "请使用 MX 客户端查看此消息"
-    )
-    suspend fun getMessageObfuscationPlaceholder() = messageObfuscationPlaceholderFlow.first()
-    suspend fun setMessageObfuscationPlaceholder(text: String) =
-        setPreference(MESSAGE_OBFUSCATION_PLACEHOLDER_KEY, text.ifBlank { "请使用 MX 客户端查看此消息" })
 
     val blockedUserIdsFlow = preferenceFlow(BLOCKED_USER_IDS_KEY, emptySet<String>())
     suspend fun setBlockedUserIds(userIds: Set<String>) = setPreference(

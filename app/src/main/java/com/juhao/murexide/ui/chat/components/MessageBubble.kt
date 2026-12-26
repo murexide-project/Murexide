@@ -562,7 +562,6 @@ private fun MessageBubbleBody(
             && !message.isRecalled
 
         val hasQuote = message.quoteMsgText != null
-        val footerInLayout = message.isObfuscated && !message.isRecalled
 
         AvatarBubbleTheme(
             avatarUrl = message.senderAvatar,
@@ -697,34 +696,20 @@ private fun MessageBubbleBody(
                                             )
                                         }
                                     }
-                                    if (footerInLayout) {
-                                        MessageFooter(
-                                            timestampDisplay = timestampDisplay,
-                                            isEdited = message.isEdited,
-                                            isRecalled = message.isRecalled,
-                                            isObfuscated = message.isObfuscated,
-                                            modifier = Modifier
-                                                .align(Alignment.End)
-                                                .padding(top = 4.dp)
-                                        )
-                                    }
                                 }
 
-                                if (!footerInLayout) {
-                                    MessageFooter(
-                                        timestampDisplay = timestampDisplay,
-                                        isEdited = message.isEdited,
-                                        isRecalled = message.isRecalled,
-                                        isObfuscated = message.isObfuscated,
-                                        modifier = Modifier
-                                            .align(Alignment.BottomEnd)
-                                            .padding(4.dp)
-                                            .then(
-                                                if (hideCard) Modifier.background(cardColor.copy(alpha = 0.6f), RoundedCornerShape(24.dp)) else Modifier
-                                            )
-                                            .padding(horizontal = 4.dp, vertical = 2.dp)
-                                    )
-                                }
+                                MessageFooter(
+                                    timestampDisplay = timestampDisplay,
+                                    isEdited = message.isEdited,
+                                    isRecalled = message.isRecalled,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(4.dp)
+                                        .then(
+                                            if (hideCard) Modifier.background(cardColor.copy(alpha = 0.6f), RoundedCornerShape(24.dp)) else Modifier
+                                        )
+                                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                                )
                             }
                         }
                     }
@@ -837,7 +822,7 @@ private fun MessageMenu(
 
     if (showSelectTextDialog) {
         SelectTextDialog(
-            text = message.readableContent,
+            text = message.content,
             onDismiss = { showSelectTextDialog = false }
         )
     }
@@ -877,7 +862,7 @@ private fun MessageMenu(
                             openedSection = null
                             showMenuChanged(null)
                             scope.launch {
-                                clipboardManager.setClipEntry(ClipEntry(ClipData.newPlainText("msg", message.readableContent)))
+                                clipboardManager.setClipEntry(ClipEntry(ClipData.newPlainText("msg", message.content)))
                             }
                             Toast.makeText(context, "复制成功", Toast.LENGTH_SHORT).show()
                         },
@@ -1046,30 +1031,21 @@ private fun MessageContentRouter(
     onA2uiAction: (MessageButton) -> Unit,
     onSelectionClick: () -> Unit
 ) {
-    val footerInLayout = message.isObfuscated && !message.isRecalled
-    val reserve = remember(timestampDisplay, message.isEdited, message.isRecalled, footerInLayout) {
-        if (footerInLayout) {
-            ""
-        } else {
-            val timeCharCount = timestampDisplay.length + if (message.isEdited && !message.isRecalled) 4 else 0
-            val count = (timeCharCount * 2).coerceAtLeast(6)
-            "\u202F".repeat(count)
-        }
+    val reserve = remember(timestampDisplay, message.isEdited, message.isRecalled) {
+        val timeCharCount = timestampDisplay.length + if (message.isEdited && !message.isRecalled) 4 else 0
+        val count = (timeCharCount * 2).coerceAtLeast(6)
+        "\u202F".repeat(count)
     }
 
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val timeTextStyle = remember { TextStyle(fontSize = 10.sp, lineHeight = 16.sp) }
-    val textReserveWidthPx = remember(timestampDisplay, message.isEdited, message.isRecalled, footerInLayout, density) {
-        if (footerInLayout) {
-            null
-        } else {
-            val timeText = timestampDisplay + if (message.isEdited && !message.isRecalled) " 已编辑" else ""
-            textMeasurer.measure(
-                text = AnnotatedString(timeText),
-                style = timeTextStyle
-            ).size.width + with(density) { 16.dp.roundToPx() }
-        }
+    val textReserveWidthPx = remember(timestampDisplay, message.isEdited, message.isRecalled, density) {
+        val timeText = timestampDisplay + if (message.isEdited && !message.isRecalled) " 已编辑" else ""
+        textMeasurer.measure(
+            text = AnnotatedString(timeText),
+            style = timeTextStyle
+        ).size.width + with(density) { 16.dp.roundToPx() }
     }
     
     if (message.isRecalled) {
@@ -1097,7 +1073,7 @@ private fun MessageContentRouter(
                 )
             } else {
                 MessageText(
-                    text = message.readableContent,
+                    text = message.content,
                     bodyStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                     trailingReserveWidthPx = textReserveWidthPx
                 )
@@ -1105,13 +1081,13 @@ private fun MessageContentRouter(
         }
 
         MessageItem.CONTENT_TYPE_MARKDOWN -> MarkdownContent(
-            text = message.readableContent + reserve,
+            text = message.content + reserve,
             isSelected = isSelected,
             onMarkdownImageClick = onMarkdownImageClick
         )
 
         MessageItem.CONTENT_TYPE_HTML -> HtmlContent(
-            text = message.readableContent + reserve,
+            text = message.content + reserve,
             isMine = isMine,
             incomingAttachmentBackgroundColor = incomingAttachmentBackgroundColor,
             context = context
@@ -1722,18 +1698,9 @@ private fun MessageFooter(
     timestampDisplay: String,
     isEdited: Boolean,
     isRecalled: Boolean,
-    isObfuscated: Boolean,
     modifier: Modifier = Modifier
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (isObfuscated && !isRecalled) {
-            Icon(
-                imageVector = AppIcons.Key,
-                contentDescription = "已还原混淆消息",
-                modifier = Modifier.padding(end = 4.dp).size(12.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-            )
-        }
         Text(
             text = timestampDisplay,
             fontSize = 10.sp,

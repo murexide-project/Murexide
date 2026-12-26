@@ -74,13 +74,12 @@ private val SendFormatOptions = listOf(
     SendFormatOption(type = null, label = "取消"),
     SendFormatOption(type = "text", label = "文本"),
     SendFormatOption(type = "html", label = "HTML"),
-    SendFormatOption(type = "obfuscated", label = "混淆"),
     SendFormatOption(type = "markdown", label = "Markdown")
 )
 
 private fun sendTypeToContentType(type: String): Int? = when (type) {
     "text" -> MessageItem.CONTENT_TYPE_TEXT
-    "markdown", "obfuscated" -> MessageItem.CONTENT_TYPE_MARKDOWN
+    "markdown" -> MessageItem.CONTENT_TYPE_MARKDOWN
     "html" -> MessageItem.CONTENT_TYPE_HTML
     else -> null
 }
@@ -536,12 +535,6 @@ private fun FormatSendButton(
                                     )
                                     "html" -> Icon(
                                         imageVector = AppIcons.Code,
-                                        contentDescription = null,
-                                        tint = iconTint,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    "obfuscated" -> Icon(
-                                        imageVector = AppIcons.Key,
                                         contentDescription = null,
                                         tint = iconTint,
                                         modifier = Modifier.size(16.dp)
