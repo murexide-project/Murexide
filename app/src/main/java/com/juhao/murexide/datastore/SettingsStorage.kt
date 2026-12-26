@@ -84,6 +84,7 @@ class SettingsStorage(private val context: Context) {
         private val BLOCKED_USER_IDS_KEY = stringSetPreferencesKey("blocked_user_ids")
         private val SWIPE_TO_REPLY_ENABLED_KEY = booleanPreferencesKey("swipe_to_reply_enabled")
         private val FLOATING_TOP_BAR_KEY = booleanPreferencesKey("floating_top_bar_key")
+        private val ONBOARDING_COMPLETED_KEY = booleanPreferencesKey("onboarding_completed")
     }
 
     internal suspend fun getStartupSettings(): StartupSettings {
@@ -117,6 +118,12 @@ class SettingsStorage(private val context: Context) {
             if (url.isBlank()) it.remove(BASE_URL_KEY) else it[BASE_URL_KEY] = url
         }
     }
+
+    suspend fun isOnboardingCompleted(): Boolean =
+        getPreference(ONBOARDING_COMPLETED_KEY, false)
+
+    suspend fun setOnboardingCompleted(completed: Boolean) =
+        setPreference(ONBOARDING_COMPLETED_KEY, completed)
 
     val themeModeFlow = preferenceFlow(THEME_MODE_KEY, "system")
     suspend fun getThemeMode() = getPreference(THEME_MODE_KEY, "system")

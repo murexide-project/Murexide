@@ -4,6 +4,7 @@ import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AutoMirroredIcon
 
 import android.content.Intent
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -22,6 +23,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.juhao.murexide.datastore.AccountStorage
+import com.juhao.murexide.datastore.SettingsStorage
 import com.juhao.murexide.datastore.UserAccount
 import com.juhao.murexide.network.WebSocketManager
 import com.juhao.murexide.repository.AuthRepository
@@ -246,6 +248,10 @@ private fun SettingsHomeScreen(
     val accountStorage = remember(context.applicationContext) {
         AccountStorage.getInstance(context.applicationContext)
     }
+    val settingsStorage = remember(context.applicationContext) {
+        SettingsStorage(context.applicationContext)
+    }
+    val scope = rememberCoroutineScope()
     val wsManager = remember { WebSocketManager.getInstance() }
 
     val connected by wsManager.connectionState.collectAsState()
@@ -408,6 +414,25 @@ private fun SettingsHomeScreen(
                     isTop = false,
                     isBottom = false,
                     onClick = { onOpenPage(4) }
+                )
+            }
+            item {
+                SettingsItem(
+                    icon = AppIcons.Refresh,
+                    title = "重置引导状态",
+                    subtitle = "取消完成状态，下次启动重新显示引导页",
+                    isTop = false,
+                    isBottom = false,
+                    onClick = {
+                        scope.launch {
+                            settingsStorage.setOnboardingCompleted(false)
+                            Toast.makeText(
+                                context,
+                                "已取消引导页完成状态",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
                 )
             }
             item {

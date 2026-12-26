@@ -300,10 +300,7 @@ fun WebViewScreen(
 
                             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                                 val url = request?.url?.toString() ?: return false
-                                if (UrlSchemeHandler.isYunhuScheme(url)) {
-                                    UrlSchemeHandler.handle(context, url)
-                                    return true
-                                }
+                                if (BrowserLauncher.openInApp(context, url)) return true
                                 if (!url.startsWith("http://") && !url.startsWith("https://")) {
                                     viewModel.requestExternalJump(url)
                                     return true

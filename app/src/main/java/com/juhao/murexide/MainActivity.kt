@@ -71,6 +71,7 @@ import com.juhao.murexide.ui.conversation.ConversationListScreen
 import com.juhao.murexide.ui.conversation.CreationActivity
 import com.juhao.murexide.ui.login.LoginActivity
 import com.juhao.murexide.ui.mine.MineScreen
+import com.juhao.murexide.ui.onboarding.OnboardingActivity
 import com.juhao.murexide.ui.theme.MurexideTheme
 import com.juhao.murexide.ui.theme.UiState
 import com.juhao.murexide.datastore.SettingsStorage
@@ -528,8 +529,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val accountStorage = AccountStorage.getInstance(this)
+        val settingsStorage = SettingsStorage(this)
 
         lifecycleScope.launch {
+            if (!settingsStorage.isOnboardingCompleted()) {
+                OnboardingActivity.start(this@MainActivity)
+                finish()
+                return@launch
+            }
+
             val account = accountStorage.getCurrentUserInfo()
             if (account == null || account.token.isEmpty()) {
                 LoginActivity.start(this@MainActivity)
