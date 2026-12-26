@@ -38,13 +38,14 @@ import com.juhao.murexide.utils.AppForegroundState
 import com.juhao.murexide.utils.NotificationHelper
 import com.juhao.murexide.utils.isYunhuImageUrl
 import com.juhao.murexide.plugin.PluginActivityTracker
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 class MyApplication : Application(), ImageLoaderFactory {
@@ -55,6 +56,7 @@ class MyApplication : Application(), ImageLoaderFactory {
     private val settingsStorage by lazy { SettingsStorage(this) }
 
     private val wsDeviceId by lazy { UUID.randomUUID().toString().replace("-", "") }
+    private val startupComplete = CompletableDeferred<Unit>()
 
     @Volatile
     private var appLockEnabled: Boolean = false
@@ -62,19 +64,19 @@ class MyApplication : Application(), ImageLoaderFactory {
     @Volatile
     private var appLockLockOnBackground: Boolean = true
 
-    private val activityLifecycleCallbacks = object : ActivityLifecycleCallbacks {
-
-        private fun showGateIfLocked(activity: Activity) {
-            if (!appLockEnabled || AppLockState.unlocked) return
-            if (activity is GateActivity || AppLockState.gateVisible) return
-            AppLockState.gateVisible = true
-            try {
-                activity.startActivity(GateActivity.intentFor(activity))
-            } catch (error: Exception) {
-                AppLockState.gateVisible = false
-                throw error
-            }
+    private fun showGateIfLocked(activity: Activity) {
+        if (!appLockEnabled || AppLockState.unlocked) return
+        if (activity is GateActivity || AppLockState.gateVisible) return
+        AppLockState.gateVisible = true
+        try {
+            activity.startActivity(GateActivity.intentFor(activity))
+        } catch (error: Exception) {
+            AppLockState.gateVisible = false
+            throw error
         }
+    }
+
+    private val activityLifecycleCallbacks = object : ActivityLifecycleCallbacks {
 
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
             showGateIfLocked(activity)
@@ -104,8 +106,6 @@ class MyApplication : Application(), ImageLoaderFactory {
         super.onCreate()
     
         val plugins = applicationScope.async(Dispatchers.IO) { PluginLoader.load(this@MyApplication) }
-        val startup = runBlocking { settingsStorage.getStartupSettings() }
-        NetworkClient.customBaseUrl = startup.customBaseUrl
         applicationScope.launch {
             settingsStorage.customBaseUrlFlow.collect { url ->
                 if (NetworkClient.customBaseUrl != url) {
@@ -115,17 +115,8 @@ class MyApplication : Application(), ImageLoaderFactory {
                 }
             }
         }
-        appLockEnabled = startup.appLockEnabled
-        appLockLockOnBackground = startup.lockOnBackground
-        UiState.themeMode.value = startup.themeMode
-        UiState.themeColor.value = startup.themeColor
-        UiState.squareAvatar.value = startup.squareAvatar
-        UiState.blockedUserIds.value = startup.blockedUserIds
-
-        LocalCache.initialize(this, applicationScope, startup.cacheEnabled)
         NotificationHelper.createNotificationChannel(this)
         PluginNotification.ensureChannel(this)
-        PluginManager.init(this, runBlocking { plugins.await() })
         registerActivityLifecycleCallbacks(PluginActivityTracker)
         registerActivityLifecycleCallbacks(PluginActivityCallbacks())
         AppForegroundState.init(this)
@@ -135,22 +126,51 @@ class MyApplication : Application(), ImageLoaderFactory {
                 UiState.blockedUserIds.value = userIds
             }
         }
-        initWebSocket()
         registerActivityLifecycleCallbacks(activityLifecycleCallbacks)
         observePluginEvents()
-        CacheSyncCoordinator(
-            dismissConversationNotification = { chatId ->
-                val account = accountStorage.getCurrentUserInfo()
-                if (account != null && account.token.isNotEmpty()) {
-                    conversationRepository.dismissNotification(account.token, chatId)
-                        .onFailure { error ->
-                            Log.w("MyApplication", "Failed to mark $chatId as read", error)
-                        }
-                }
-            }
-        ).start(applicationScope)
         observeNetworkStatus()
         observeMessages(this)
+        applicationScope.launch {
+            try {
+                val startup = withContext(Dispatchers.IO) { settingsStorage.getStartupSettings() }
+                NetworkClient.customBaseUrl = startup.customBaseUrl
+                appLockEnabled = startup.appLockEnabled
+                appLockLockOnBackground = startup.lockOnBackground
+                UiState.themeMode.value = startup.themeMode
+                UiState.themeColor.value = startup.themeColor
+                UiState.squareAvatar.value = startup.squareAvatar
+                UiState.blockedUserIds.value = startup.blockedUserIds
+                LocalCache.initialize(this@MyApplication, applicationScope, startup.cacheEnabled)
+                withContext(Dispatchers.IO) { accountStorage.getCurrentAccount() }
+                val loadedPlugins = withContext(Dispatchers.IO) { plugins.await() }
+                PluginManager.init(this@MyApplication, loadedPlugins)
+                initWebSocket()
+                CacheSyncCoordinator(
+                    dismissConversationNotification = { chatId ->
+                        val account = accountStorage.getCurrentUserInfo()
+                        if (account != null && account.token.isNotEmpty()) {
+                            conversationRepository.dismissNotification(account.token, chatId)
+                                .onFailure { error ->
+                                    Log.w("MyApplication", "Failed to mark $chatId as read", error)
+                                }
+                        }
+                    }
+                ).start(applicationScope)
+            } catch (error: Exception) {
+                Log.e("MyApplication", "Startup initialization failed", error)
+            } finally {
+                startupComplete.complete(Unit)
+                PluginActivityTracker.currentActivity()?.let { showGateIfLocked(it) }
+            }
+        }
+    }
+
+    suspend fun awaitStartup() {
+        startupComplete.await()
+    }
+
+    fun checkAppLock(activity: Activity) {
+        showGateIfLocked(activity)
     }
 
     fun refreshAppLockState() {
@@ -195,65 +215,71 @@ class MyApplication : Application(), ImageLoaderFactory {
     private fun observeMessages(context: Context) {
         applicationScope.launch {
             WebSocketManager.getInstance().messageFlow.collect { event ->
-                when (event) {
-                    is WebSocketManager.WsEvent.NewMessage -> {
-                        if (AppForegroundState.isInForeground) {
-                            Log.d("MyApplication", "App in foreground, skip notification")
-                            return@collect
-                        }
-
-                        val msg = event.message
-                        if (msg.isRecalled || msg.isMine) {
-                            return@collect
-                        }
-
-                        val notificationAllowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            true
-                        } else {
-                            settingsStorage.notificationEnabledFlow.first()
-                        }
-
-                        if (!notificationAllowed) {
-                            Log.d("MyApplication", "Notification disabled, skip")
-                            return@collect
-                        }
-
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            val permission = Manifest.permission.POST_NOTIFICATIONS
-                            if (ContextCompat.checkSelfPermission(
-                                    this@MyApplication,
-                                    permission
-                                ) != PackageManager.PERMISSION_GRANTED
-                            ) {
-                                Log.d("MyApplication", "Notification permission denied, skip sending")
-                                return@collect
-                            }
-                        }
-
-                        val currentConversation = UiCache.conversation.value.firstOrNull { it.chatId == msg.chatId && it.chatType == msg.chatType }
-
-                        if (currentConversation?.doNotDisturb == 1) {
-                            return@collect
-                        }
-
-                        val content = msg.getDisplayContent()
-                        val chatName = currentConversation?.displayName ?: "会话"
-                        val chatAvatarBitmap = loadAvatarBitmap(context, currentConversation?.avatarUrl)
-
-                        NotificationHelper.sendNotification(
-                            context = this@MyApplication,
-                            chatId = msg.chatId,
-                            chatType = msg.chatType,
-                            chatName = chatName,
-                            chatAvatar = currentConversation?.avatarUrl,
-                            avatarBitmap = chatAvatarBitmap,
-                            content = content
-                        )
+                if (event is WebSocketManager.WsEvent.NewMessage) {
+                    applicationScope.launch {
+                        showMessageNotification(context, event)
                     }
-                    else -> { }
                 }
             }
         }
+    }
+
+    private suspend fun showMessageNotification(
+        context: Context,
+        event: WebSocketManager.WsEvent.NewMessage
+    ) {
+        if (AppForegroundState.isInForeground) {
+            Log.d("MyApplication", "App in foreground, skip notification")
+            return
+        }
+
+        val msg = event.message
+        if (msg.isRecalled || msg.isMine) {
+            return
+        }
+
+        val notificationAllowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            true
+        } else {
+            settingsStorage.notificationEnabledFlow.first()
+        }
+
+        if (!notificationAllowed) {
+            Log.d("MyApplication", "Notification disabled, skip")
+            return
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val permission = Manifest.permission.POST_NOTIFICATIONS
+            if (ContextCompat.checkSelfPermission(
+                    this@MyApplication,
+                    permission
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                Log.d("MyApplication", "Notification permission denied, skip sending")
+                return
+            }
+        }
+
+        val currentConversation = UiCache.conversation.value.firstOrNull { it.chatId == msg.chatId && it.chatType == msg.chatType }
+
+        if (currentConversation?.doNotDisturb == 1) {
+            return
+        }
+
+        val content = msg.getDisplayContent()
+        val chatName = currentConversation?.displayName ?: "会话"
+        val chatAvatarBitmap = loadAvatarBitmap(context, currentConversation?.avatarUrl)
+
+        NotificationHelper.sendNotification(
+            context = this@MyApplication,
+            chatId = msg.chatId,
+            chatType = msg.chatType,
+            chatName = chatName,
+            chatAvatar = currentConversation?.avatarUrl,
+            avatarBitmap = chatAvatarBitmap,
+            content = content
+        )
     }
 
     private suspend fun loadAvatarBitmap(context: Context, avatarUrl: String?): Bitmap? {

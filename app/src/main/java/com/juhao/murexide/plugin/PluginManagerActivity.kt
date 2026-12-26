@@ -1,5 +1,7 @@
 package com.juhao.murexide.plugin
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -69,7 +71,8 @@ private data class PendingInstall(
 @Composable
 fun PluginManagerScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val manifests by PluginManager.manifests.collectAsState()
+    val scope = rememberCoroutineScope()
+    val manifests by PluginManager.manifests.collectAsStateWithLifecycle()
     var showTutorial by remember { mutableStateOf(false) }
     var pendingInstall by remember { mutableStateOf<PendingInstall?>(null) }
     var installError by remember { mutableStateOf<String?>(null) }
@@ -79,13 +82,20 @@ fun PluginManagerScreen(onBack: () -> Unit) {
     }
 
     fun doInstall(zip: File) {
-        runCatching {
-            PluginManager.install(context, zip).getOrThrow()
-            Toast.makeText(context, "导入成功", Toast.LENGTH_SHORT).show()
-        }.onFailure {
-            installError = it.message ?: "导入失败"
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    PluginManager.install(context, zip).getOrThrow()
+                }.also {
+                    zip.delete()
+                }
+            }
+            result.onSuccess {
+                Toast.makeText(context, "导入成功", Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                installError = it.message ?: "导入失败"
+            }
         }
-        zip.delete()
     }
 
     fun parseInstallMeta(zip: File): PendingInstall? = runCatching {
@@ -298,10 +308,15 @@ fun PluginManagerScreen(onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(manifests, key = { it.id }) { m ->
+                    val sizeBytes by produceState(initialValue = 0L, m.id, m.enabled) {
+                        value = withContext(Dispatchers.IO) {
+                            PluginManager.pluginDirSize(context, m.id)
+                        }
+                    }
                     PluginCard(
                         manifest = m,
                         context = context,
-                        sizeBytes = PluginManager.pluginDirSize(context, m.id),
+                        sizeBytes = sizeBytes,
                         onManage = { PluginDetailActivity.start(context, m.id) }
                     )
                 }
@@ -317,14 +332,20 @@ private fun PluginCard(
     sizeBytes: Long,
     onManage: () -> Unit
 ) {
+    val scope = rememberCoroutineScope()
     Surface(
         onClick = {
-            PluginManager.setEnabled(context, manifest.id, !manifest.enabled)
-            Toast.makeText(
-                context,
-                if (!manifest.enabled) "已启用 ${manifest.name}" else "已停用 ${manifest.name}",
-                Toast.LENGTH_SHORT
-            ).show()
+            val enabling = !manifest.enabled
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    PluginManager.setEnabled(context, manifest.id, enabling)
+                }
+                Toast.makeText(
+                    context,
+                    if (enabling) "已启用 ${manifest.name}" else "已停用 ${manifest.name}",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         },
         modifier = Modifier
             .fillMaxWidth()
@@ -572,17 +593,22 @@ internal fun PluginDetailScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        runCatching {
-                            PluginManager.uninstall(context, manifest.id)
-                            check(PluginManager.manifestById(manifest.id) == null) {
-                                "插件未能完整删除，请重试"
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    PluginManager.uninstall(context, manifest.id)
+                                    check(PluginManager.manifestById(manifest.id) == null) {
+                                        "插件未能完整删除，请重试"
+                                    }
+                                }
                             }
-                        }.onSuccess {
-                            showDeleteConfirm = false
-                            onDismiss()
-                            Toast.makeText(context, "已删除 ${manifest.name}", Toast.LENGTH_SHORT).show()
-                        }.onFailure {
-                            deleteError = it.message ?: "删除失败，请重试"
+                            result.onSuccess {
+                                showDeleteConfirm = false
+                                onDismiss()
+                                Toast.makeText(context, "已删除 ${manifest.name}", Toast.LENGTH_SHORT).show()
+                            }.onFailure {
+                                deleteError = it.message ?: "删除失败，请重试"
+                            }
                         }
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)

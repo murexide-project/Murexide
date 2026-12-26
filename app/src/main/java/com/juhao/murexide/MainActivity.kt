@@ -1,8 +1,13 @@
 package com.juhao.murexide
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AppFilledIcons
 import com.juhao.murexide.ui.icons.AnimatedNavigationSymbol
+import com.juhao.murexide.ui.navigation.HomeNavItem
+import com.juhao.murexide.ui.navigation.defaultHomeNavRoutes
+import com.juhao.murexide.ui.navigation.homeNavItems
 
 import android.content.Intent
 import android.content.res.Configuration
@@ -103,21 +108,6 @@ import com.juhao.murexide.ui.theme.liquidGlassContentColor
 import com.juhao.murexide.ui.theme.liquidglass.LiquidBottomTabs
 import androidx.compose.material3.VerticalDivider
 
-private data class NavItem(
-    val route: String,
-    val title: String,
-    val outlineIcon: ImageVector,
-    val filledIcon: ImageVector,
-)
-
-private val navItems = listOf(
-    NavItem("conversations", "消息", AppIcons.ChatBubble, AppFilledIcons.ChatBubble),
-    NavItem("contacts", "通讯录", AppIcons.Contacts, AppFilledIcons.Contacts),
-    NavItem("community", "社区", AppIcons.Forum, AppFilledIcons.Forum),
-    NavItem("discover", "发现", AppIcons.Explore, AppFilledIcons.Explore),
-    NavItem("mine", "我的", AppIcons.Person, AppFilledIcons.Person),
-)
-
 private const val TAB_TRANSITION_DURATION_MILLIS = 300
 
 private data class HomeBadges(val conversations: Int, val contacts: Int) {
@@ -130,7 +120,7 @@ private data class HomeBadges(val conversations: Int, val contacts: Int) {
 
 @Composable
 private fun HomeNavigationIcon(
-    item: NavItem,
+    item: HomeNavItem,
     selected: Boolean,
     badges: HomeBadges
 ) {
@@ -165,7 +155,7 @@ private fun HomeNavigationIcon(
 
 @Composable
 private fun HomeNavigationText(
-    item: NavItem,
+    item: HomeNavItem,
     compact: Boolean = false,
 ) {
     val liquidGlassEnabled = LocalLiquidGlassEnabled.current
@@ -214,6 +204,7 @@ private fun HomeAccountAvatar(
 @Composable
 private fun HomeWideNavigationRail(
     currentRoute: String?,
+    navItems: List<HomeNavItem>,
     badges: HomeBadges,
     account: UserAccount,
     accounts: List<UserAccount>,
@@ -332,6 +323,7 @@ private fun HomeWideNavigationRail(
 @Composable
 private fun TelegramFloatingNavigationBar(
     currentRoute: String?,
+    navItems: List<HomeNavItem>,
     badges: HomeBadges,
     showAccountMenu: Boolean,
     accounts: List<UserAccount>,
@@ -512,7 +504,9 @@ private fun TelegramFloatingNavigationBar(
 }
 
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabSlideDirection():
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabSlideDirection(
+    navItems: List<HomeNavItem>
+):
         AnimatedContentTransitionScope.SlideDirection {
     val initialIndex = navItems.indexOfFirst { it.route == initialState.destination.route }
     val targetIndex = navItems.indexOfFirst { it.route == targetState.destination.route }
@@ -532,6 +526,9 @@ class MainActivity : ComponentActivity() {
         val settingsStorage = SettingsStorage(this)
 
         lifecycleScope.launch {
+            val app = application as? MyApplication
+            app?.awaitStartup()
+            app?.checkAppLock(this@MainActivity)
             if (!settingsStorage.isOnboardingCompleted()) {
                 OnboardingActivity.start(this@MainActivity)
                 finish()
@@ -573,8 +570,16 @@ fun MainScreen(account: UserAccount) {
     val currentRoute = navBackStackEntry?.destination?.route
 
     val settingsStorage = remember { SettingsStorage(context) }
-    val bigScreenEnabled by settingsStorage.bigScreenFlow.collectAsState(initial = true)
-    val floatBottomBarEnabled by settingsStorage.isFloatBottomBarEnabledFlow.collectAsState(initial = true)
+    val bigScreenEnabled by settingsStorage.bigScreenFlow.collectAsStateWithLifecycle(initialValue = true)
+    val floatBottomBarEnabled by settingsStorage.isFloatBottomBarEnabledFlow.collectAsStateWithLifecycle(initialValue = true)
+    val enabledBottomBarRoutes by settingsStorage.homeBottomBarItemsFlow.collectAsStateWithLifecycle(
+        initialValue = defaultHomeNavRoutes
+    )
+    val navItems = remember(enabledBottomBarRoutes) {
+        homeNavItems.filter { item ->
+            item.required || item.route in enabledBottomBarRoutes
+        }
+    }
 
     val configuration = LocalConfiguration.current
     val isBigScreen = configuration.screenWidthDp >= 600
@@ -583,12 +588,12 @@ fun MainScreen(account: UserAccount) {
     val excludedConversation = currentConversation?.takeIf { isBigScreen && bigScreenEnabled }
     val unreadCount by remember(account.id, excludedConversation?.chatId, excludedConversation?.chatType) {
         LocalCache.observeUnreadTotal(account.id, excludedConversation?.chatId, excludedConversation?.chatType)
-    }.collectAsState(initial = 0)
+    }.collectAsStateWithLifecycle(initialValue = 0)
 
     val contactViewModel = viewModel<ContactViewModel>(key = "contacts:${account.id}") {
         ContactViewModel(token)
     }
-    val contactState by contactViewModel.uiState.collectAsState()
+    val contactState by contactViewModel.uiState.collectAsStateWithLifecycle()
     val badges = HomeBadges(unreadCount, contactState.pendingRequestCount)
     var isContactNewMessagesVisible by remember { mutableStateOf(false) }
 
@@ -596,7 +601,7 @@ fun MainScreen(account: UserAccount) {
     val accountStorage = remember(context.applicationContext) {
         AccountStorage.getInstance(context.applicationContext)
     }
-    val loggedInAccounts by accountStorage.userAccountsFlow.collectAsState(initial = emptyList())
+    val loggedInAccounts by accountStorage.userAccountsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val navigateTo: (String) -> Unit = { route ->
         navController.navigate(route) {
@@ -605,6 +610,13 @@ fun MainScreen(account: UserAccount) {
             }
             launchSingleTop = true
             restoreState = true
+        }
+    }
+
+    LaunchedEffect(enabledBottomBarRoutes) {
+        val route = navController.currentDestination?.route ?: return@LaunchedEffect
+        if (navItems.none { it.route == route }) {
+            navigateTo("conversations")
         }
     }
 
@@ -748,6 +760,7 @@ fun MainScreen(account: UserAccount) {
                     } else {
                         TelegramFloatingNavigationBar(
                             currentRoute = currentRoute,
+                            navItems = navItems,
                             badges = badges,
                             showAccountMenu = showAccountMenu,
                             accounts = loggedInAccounts,
@@ -776,6 +789,7 @@ fun MainScreen(account: UserAccount) {
                 if (useWideNavigationRail) {
                     HomeWideNavigationRail(
                         currentRoute = currentRoute,
+                        navItems = navItems,
                         badges = badges,
                         account = account,
                         accounts = loggedInAccounts,
@@ -814,25 +828,25 @@ fun MainScreen(account: UserAccount) {
                         ),
                     enterTransition = {
                         slideIntoContainer(
-                            towards = tabSlideDirection(),
+                            towards = tabSlideDirection(navItems),
                             animationSpec = tween(TAB_TRANSITION_DURATION_MILLIS)
                         )
                     },
                     exitTransition = {
                         slideOutOfContainer(
-                            towards = tabSlideDirection(),
+                            towards = tabSlideDirection(navItems),
                             animationSpec = tween(TAB_TRANSITION_DURATION_MILLIS)
                         )
                     },
                     popEnterTransition = {
                         slideIntoContainer(
-                            towards = tabSlideDirection(),
+                            towards = tabSlideDirection(navItems),
                             animationSpec = tween(TAB_TRANSITION_DURATION_MILLIS)
                         )
                     },
                     popExitTransition = {
                         slideOutOfContainer(
-                            towards = tabSlideDirection(),
+                            towards = tabSlideDirection(navItems),
                             animationSpec = tween(TAB_TRANSITION_DURATION_MILLIS)
                         )
                     }

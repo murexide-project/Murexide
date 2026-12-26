@@ -31,6 +31,7 @@ import com.juhao.murexide.data.ConversationItem
 import com.juhao.murexide.data.MessageContent
 import com.juhao.murexide.data.MessageItem
 import com.juhao.murexide.data.local.LocalCache
+import com.juhao.murexide.MyApplication
 import com.juhao.murexide.datastore.AccountStorage
 import com.juhao.murexide.repository.ForwardReceiveRequest
 import com.juhao.murexide.repository.MessageRepository
@@ -102,6 +103,9 @@ class ShareReceiverActivity : ComponentActivity() {
         payloadState.value = payload
 
         lifecycleScope.launch {
+            val app = application as? MyApplication
+            app?.awaitStartup()
+            app?.checkAppLock(this@ShareReceiverActivity)
             val account = AccountStorage.getInstance(this@ShareReceiverActivity)
                 .getCurrentUserInfo()
             if (account == null || account.token.isBlank()) {

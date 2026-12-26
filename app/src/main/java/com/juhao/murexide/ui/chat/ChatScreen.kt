@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.chat
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AutoMirroredIcon
 
@@ -206,7 +208,7 @@ private fun ChatComposer(
     onSwitchAccount: (UserAccount) -> Unit,
     placeholder: String = ""
 ) {
-    val composerState by viewModel.composerState.collectAsState()
+    val composerState by viewModel.composerState.collectAsStateWithLifecycle()
     if (isRecordingVoice) {
         VoiceRecordingBar(
             seconds = voiceRecordingSeconds,
@@ -277,7 +279,7 @@ fun ChatScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val clipboardManager = LocalClipboard.current
-    val uiState by viewModel.screenState.collectAsState()
+    val uiState by viewModel.screenState.collectAsStateWithLifecycle()
     val themeColor by UiState.themeColor
     val chatBackgroundColor = if (themeColor == "WHITE") {
         MaterialTheme.colorScheme.surfaceContainer
@@ -293,7 +295,7 @@ fun ChatScreen(
             }
         }
     )
-    val forwardState by forwardViewModel.uiState.collectAsState()
+    val forwardState by forwardViewModel.uiState.collectAsStateWithLifecycle()
     val liveRoomsViewModel: LiveRoomsViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
         key = "live_rooms_${chatType}_$chatId",
         factory = remember(viewModel.token, chatId, viewModel.currentUserId) {
@@ -309,7 +311,7 @@ fun ChatScreen(
             }
         }
     )
-    val liveRoomsState by liveRoomsViewModel.uiState.collectAsState()
+    val liveRoomsState by liveRoomsViewModel.uiState.collectAsStateWithLifecycle()
     var showLiveRoomsSheet by rememberSaveable(chatId) { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val forwardSendingState = rememberUpdatedState(forwardState.isSending)
@@ -319,9 +321,9 @@ fun ChatScreen(
             value != SheetValue.Hidden || !forwardSendingState.value
         }
     )
-    val expressions by viewModel.stickerPanel.collectAsState()
+    val expressions by viewModel.stickerPanel.collectAsStateWithLifecycle()
     val instructionPanel = uiState.instructionPanel
-    val instructionForm by viewModel.instructionForm.collectAsState()
+    val instructionForm by viewModel.instructionForm.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val inputFocusRequester = remember { FocusRequester() }
@@ -482,7 +484,7 @@ fun ChatScreen(
     var showMoreMenu by remember { mutableStateOf(false) }
     var showEditNickNameDialog by remember { mutableStateOf(false) }
 
-    val recallDialog by viewModel.recallDialog.collectAsState()
+    val recallDialog by viewModel.recallDialog.collectAsStateWithLifecycle()
 
     val listState = rememberLazyListState()
 
@@ -529,19 +531,19 @@ fun ChatScreen(
         else uiState.messages.getOrNull(viewModel.getJumpTargetIndex())?.msgId
     }
 
-    val downloadingFiles by viewModel.downloadingFiles.collectAsState()
+    val downloadingFiles by viewModel.downloadingFiles.collectAsStateWithLifecycle()
 
     val settingsStorage = remember { SettingsStorage(context) }
-    val bubbleCornerRadius by settingsStorage.bubbleCornerRadiusFlow.collectAsState(initial = 18f)
-    val bubbleOpacity by settingsStorage.bubbleOpacityFlow.collectAsState(initial = 0.9f)
-    val bubbleAvatarTheme by settingsStorage.bubbleAvatarThemeFlow.collectAsState(initial = true)
-    val showMyBubbleAvatarSetting by settingsStorage.showMyBubbleAvatarFlow.collectAsState(initial = true)
-    val showMsgTagsSetting by settingsStorage.showMsgTagsFlow.collectAsState(initial = false)
-    val swipeToReplyEnabled by settingsStorage.swipeToReplyEnabledFlow.collectAsState(initial = true)
+    val bubbleCornerRadius by settingsStorage.bubbleCornerRadiusFlow.collectAsStateWithLifecycle(initialValue = 18f)
+    val bubbleOpacity by settingsStorage.bubbleOpacityFlow.collectAsStateWithLifecycle(initialValue = 0.9f)
+    val bubbleAvatarTheme by settingsStorage.bubbleAvatarThemeFlow.collectAsStateWithLifecycle(initialValue = true)
+    val showMyBubbleAvatarSetting by settingsStorage.showMyBubbleAvatarFlow.collectAsStateWithLifecycle(initialValue = true)
+    val showMsgTagsSetting by settingsStorage.showMsgTagsFlow.collectAsStateWithLifecycle(initialValue = false)
+    val swipeToReplyEnabled by settingsStorage.swipeToReplyEnabledFlow.collectAsStateWithLifecycle(initialValue = true)
 
-    val showBackground by settingsStorage.showBackgroundFlow.collectAsState(initial = true)
-    val backgroundOpacity by settingsStorage.backgroundOpacityFlow.collectAsState(initial = 0.5f)
-    val backgroundBlur by settingsStorage.backgroundBlurFlow.collectAsState(initial = 0f)
+    val showBackground by settingsStorage.showBackgroundFlow.collectAsStateWithLifecycle(initialValue = true)
+    val backgroundOpacity by settingsStorage.backgroundOpacityFlow.collectAsStateWithLifecycle(initialValue = 0.5f)
+    val backgroundBlur by settingsStorage.backgroundBlurFlow.collectAsStateWithLifecycle(initialValue = 0f)
     val backgroundBlurPx = with(LocalDensity.current) { backgroundBlur.dp.toPx() }
     val legacyBackgroundBlurPx = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
         backgroundBlurPx

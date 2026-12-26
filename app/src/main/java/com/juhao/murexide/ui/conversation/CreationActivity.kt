@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.conversation
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -87,7 +89,7 @@ fun CreationScreen(
     onCreated: (com.juhao.murexide.data.CreatedChat) -> Unit,
     viewModel: CreationViewModel
 ) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     
     val scrollState = rememberScrollState()
     

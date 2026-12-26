@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.settings
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -32,7 +34,7 @@ fun WebSocketControl(
     val scope = rememberCoroutineScope()
     val wsManager = remember { WebSocketManager.getInstance() }
 
-    val connected by wsManager.connectionState.collectAsState()
+    val connected by wsManager.connectionState.collectAsStateWithLifecycle()
     var wsEnabled by remember { mutableStateOf(true) }
     var batteryOptimizationIgnored by remember { mutableStateOf(isIgnoringBatteryOptimizations(context)) }
 

@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.community
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -75,8 +77,8 @@ fun CommunityScreen(
         }
     )
 
-    val uiState by viewModel.uiState.collectAsState()
-    val searchState by viewModel.searchState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val searchState by viewModel.searchState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     var selectedPostId by remember(token) { mutableStateOf<Int?>(null) }

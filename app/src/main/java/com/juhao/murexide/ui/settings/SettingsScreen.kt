@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.settings
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AutoMirroredIcon
 
@@ -254,10 +256,10 @@ private fun SettingsHomeScreen(
     val scope = rememberCoroutineScope()
     val wsManager = remember { WebSocketManager.getInstance() }
 
-    val connected by wsManager.connectionState.collectAsState()
+    val connected by wsManager.connectionState.collectAsStateWithLifecycle()
     var currentAccount by remember { mutableStateOf<UserAccount?>(null) }
 
-    val pluginFunctions by PluginManager.functions.collectAsState()
+    val pluginFunctions by PluginManager.functions.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) { currentAccount = accountStorage.getCurrentAccount() }
 

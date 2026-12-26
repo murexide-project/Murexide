@@ -1,8 +1,12 @@
 package com.juhao.murexide.ui.settings
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import android.content.Intent
 import com.juhao.murexide.datastore.AdvancedMaterialMode
 import com.juhao.murexide.ui.icons.AppIcons
+import com.juhao.murexide.ui.navigation.defaultHomeNavRoutes
+import com.juhao.murexide.ui.navigation.homeNavItems
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
@@ -73,23 +77,23 @@ fun AppearanceControl(
     val themeMode by UiState.themeMode
     val themeColor by UiState.themeColor
     val squareAvatar by UiState.squareAvatar
-    val loadingIndicatorStyle by settingsStorage.loadingIndicatorStyleFlow.collectAsState(
-        initial = LoadingIndicatorStyle.CONTAINED
+    val loadingIndicatorStyle by settingsStorage.loadingIndicatorStyleFlow.collectAsStateWithLifecycle(initialValue = LoadingIndicatorStyle.CONTAINED
     )
 
-    val advancedMaterialsEnabled by settingsStorage.advancedMaterialsEnabledFlow.collectAsState(
-        initial = SettingsStorage.advancedMaterialsEnabledByDefault
+    val advancedMaterialsEnabled by settingsStorage.advancedMaterialsEnabledFlow.collectAsStateWithLifecycle(initialValue = SettingsStorage.advancedMaterialsEnabledByDefault
     )
-    val materialMode by settingsStorage.advancedMaterialModeFlow.collectAsState(
-        initial = AdvancedMaterialMode.FROSTED
+    val materialMode by settingsStorage.advancedMaterialModeFlow.collectAsStateWithLifecycle(initialValue = AdvancedMaterialMode.FROSTED
     )
-    val showBackground by settingsStorage.showBackgroundFlow.collectAsState(initial = true)
+    val showBackground by settingsStorage.showBackgroundFlow.collectAsStateWithLifecycle(initialValue = true)
     var backgroundOpacity by remember { mutableFloatStateOf(0.5f) }
     var backgroundBlur by remember { mutableFloatStateOf(0f) }
 
-    val floatBottomBarEnabled by settingsStorage.isFloatBottomBarEnabledFlow.collectAsState(initial = true)
-    val floatingTopBarEnabled by settingsStorage.floatingTopBarFlow.collectAsState(initial = true)
-    val mergeStickyEnabled by settingsStorage.mergeStickyFlow.collectAsState(initial = false)
+    val floatBottomBarEnabled by settingsStorage.isFloatBottomBarEnabledFlow.collectAsStateWithLifecycle(initialValue = true)
+    val floatingTopBarEnabled by settingsStorage.floatingTopBarFlow.collectAsStateWithLifecycle(initialValue = true)
+    val mergeStickyEnabled by settingsStorage.mergeStickyFlow.collectAsStateWithLifecycle(initialValue = false)
+    val homeBottomBarRoutes by settingsStorage.homeBottomBarItemsFlow.collectAsStateWithLifecycle(
+        initialValue = defaultHomeNavRoutes
+    )
 
     val isDark = usesDarkTheme(themeMode, isSystemInDarkTheme())
     var showCustomColorDialog by remember { mutableStateOf(false) }
@@ -133,6 +137,9 @@ fun AppearanceControl(
             add("appearance_float_bar")
             add("appearance_float_top_bar")
             add("appearance_merge_sticky")
+            homeNavItems.forEach { item ->
+                add("appearance_home_bottom_${item.route}")
+            }
         }
     }
 
@@ -514,6 +521,31 @@ fun AppearanceControl(
                 isTop = false,
                 isBottom = true,
                 id = "appearance_merge_sticky",
+                highlightId = highlightId
+            )
+        }
+        item { SettingsGroupHeader("主页底栏") }
+        itemsIndexed(
+            items = homeNavItems,
+            key = { _, item -> item.route }
+        ) { index, item ->
+            val route = item.route
+            val required = item.required
+            SettingsSwitchItem(
+                icon = item.outlineIcon,
+                title = item.title,
+                subtitle = if (required) "主页底栏必选项" else "在主页底栏显示此入口",
+                checked = required || route in homeBottomBarRoutes,
+                onCheckedChange = { enabled ->
+                    if (!required) {
+                        val updated = if (enabled) homeBottomBarRoutes + route else homeBottomBarRoutes - route
+                        scope.launch { settingsStorage.setHomeBottomBarItems(updated) }
+                    }
+                },
+                isEnabled = !required,
+                isTop = index == 0,
+                isBottom = index == homeNavItems.lastIndex,
+                id = "appearance_home_bottom_$route",
                 highlightId = highlightId
             )
         }

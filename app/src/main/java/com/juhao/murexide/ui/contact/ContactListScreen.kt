@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.contact
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AutoMirroredIcon
 
@@ -72,7 +74,7 @@ fun ContactListScreen(
     onContactClick: (ContactItem) -> Unit,
     onNewMessagesVisibilityChanged: (Boolean) -> Unit = {}
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var showNewMessages by rememberSaveable { mutableStateOf(false) }
 

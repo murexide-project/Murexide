@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.settings
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -24,7 +26,7 @@ import java.io.IOException
 internal fun DeveloperControl(highlightId: String?, contentPadding: PaddingValues) {
     val context = LocalContext.current.applicationContext
     val storage = remember(context) { SettingsStorage(context) }
-    val current by storage.customBaseUrlFlow.collectAsState(NetworkClient.customBaseUrl)
+    val current by storage.customBaseUrlFlow.collectAsStateWithLifecycle(initialValue = NetworkClient.customBaseUrl)
     var editing by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().padding(contentPadding).verticalScroll(rememberScrollState())) {

@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.settings
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import com.juhao.murexide.ui.icons.AppIcons
 
 import androidx.compose.foundation.layout.*
@@ -31,9 +33,9 @@ fun BubbleControl(
     val scope = rememberCoroutineScope()
 
     var bubbleCornerRadius by remember { mutableFloatStateOf(16f) }
-    val showMyBubbleAvatar by settingsStorage.showMyBubbleAvatarFlow.collectAsState(initial = true)
-    val showMsgTags by settingsStorage.showMsgTagsFlow.collectAsState(initial = true)
-    val bubbleAvatarTheme by settingsStorage.bubbleAvatarThemeFlow.collectAsState(initial = true)
+    val showMyBubbleAvatar by settingsStorage.showMyBubbleAvatarFlow.collectAsStateWithLifecycle(initialValue = true)
+    val showMsgTags by settingsStorage.showMsgTagsFlow.collectAsStateWithLifecycle(initialValue = true)
+    val bubbleAvatarTheme by settingsStorage.bubbleAvatarThemeFlow.collectAsStateWithLifecycle(initialValue = true)
     var bubbleOpacity by remember { mutableFloatStateOf(0.9f) }
 
     LaunchedEffect(Unit) {

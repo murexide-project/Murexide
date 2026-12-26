@@ -11,15 +11,22 @@ internal data class MarkdownCodeOptions(
 
 internal data class MarkdownCodeLine(val text: String, val notation: Set<String>)
 
+private val codeTitleRegex = Regex("""(?:^|\s)title=(?:"([^"]*)"|'([^']*)'|([^\s]+))""")
+private val codeLanguageRegex = Regex("^[A-Za-z0-9_+.-]+")
+private val codeRangesRegex = Regex("\\{([0-9, \\-]+)\\}")
+private val codeCollapsedRegex = Regex(":collapsed-lines=(\\d+)")
+private val codeMarkerRegex = Regex("\\[!code (\\+\\+|--|focus|highlight|warning|error)(?::(\\d+))?]")
+private val codeTrailingCommentRegex = Regex("\\s*(?://|#|/\\*\\s*\\*/|<!--\\s*-->)\\s*$")
+
 internal fun parseMarkdownCodeOptions(info: String?): MarkdownCodeOptions {
     val raw = info.orEmpty().take(4096)
-    val titleMatch = Regex("""(?:^|\s)title=(?:"([^"]*)"|'([^']*)'|([^\s]+))""").find(raw)
+    val titleMatch = codeTitleRegex.find(raw)
     val title = titleMatch?.let { match ->
         (match.groups[1]?.value ?: match.groups[2]?.value ?: match.groups[3]?.value)?.take(256)
     }
     val flags = if (titleMatch == null) raw else raw.removeRange(titleMatch.range)
-    val language = Regex("^[A-Za-z0-9_+.-]+").find(flags.trim())?.value
-    val ranges = Regex("\\{([0-9, \\-]+)\\}").find(flags)?.groupValues?.get(1)
+    val language = codeLanguageRegex.find(flags.trim())?.value
+    val ranges = codeRangesRegex.find(flags)?.groupValues?.get(1)
         ?.split(',')?.take(128)?.mapNotNull { item ->
             val ends = item.trim().split('-', limit = 2)
             val start = ends[0].trim().toIntOrNull() ?: return@mapNotNull null
@@ -27,7 +34,7 @@ internal fun parseMarkdownCodeOptions(info: String?): MarkdownCodeOptions {
             if (start <= 0 || end < start) null else start..end
         }.orEmpty()
     val collapsed = if (":no-collapsed-lines" in flags || ":collapsed-lines" !in flags) null else {
-        (Regex(":collapsed-lines=(\\d+)").find(flags)?.groupValues?.get(1)
+        (codeCollapsedRegex.find(flags)?.groupValues?.get(1)
             ?.toIntOrNull() ?: 15).coerceIn(1, 10_000)
     }
     return MarkdownCodeOptions(
@@ -39,7 +46,7 @@ internal fun parseMarkdownCodeOptions(info: String?): MarkdownCodeOptions {
 }
 
 internal fun markdownCodeLines(code: String): List<MarkdownCodeLine> {
-    val marker = Regex("\\[!code (\\+\\+|--|focus|highlight|warning|error)(?::(\\d+))?]")
+    val marker = codeMarkerRegex
     val source = code.lines()
     val flags = List(source.size) { mutableSetOf<String>() }
     val display = source.mapIndexed { index, line ->
@@ -86,7 +93,7 @@ internal fun markdownCodeLines(code: String): List<MarkdownCodeLine> {
             val cleaned = (
                 line.substring(0, commentStart) + marker.replace(comment, "") + line.substring(commentEnd)
             ).trimEnd()
-            cleaned.replace(Regex("\\s*(?://|#|/\\*\\s*\\*/|<!--\\s*-->)\\s*$"), "")
+            cleaned.replace(codeTrailingCommentRegex, "")
         }
     }
     return display.mapIndexed { index, text -> MarkdownCodeLine(text, flags[index]) }

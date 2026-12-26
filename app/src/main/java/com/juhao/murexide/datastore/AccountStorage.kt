@@ -94,6 +94,9 @@ class AccountStorage private constructor(context: Context) {
     @Volatile
     private var currentUserIdSnapshot: String? = null
 
+    @Volatile
+    private var currentAccountSnapshot: UserAccount? = null
+
     private fun loadOrCreateSecretKey(): SecretKey {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         if (keyStore.containsAlias(KEY_ALIAS)) {
@@ -156,10 +159,15 @@ class AccountStorage private constructor(context: Context) {
 
     private suspend fun readStoredAccounts(): StoredAccounts = withContext(Dispatchers.IO) {
         val preferences = dataStore.data.first()
+        val accounts = decodeAccounts(preferences[ACCOUNTS_KEY])
+        val currentUserId = preferences[CURRENT_USER_ID_KEY]
         StoredAccounts(
-            accounts = decodeAccounts(preferences[ACCOUNTS_KEY]),
-            currentUserId = preferences[CURRENT_USER_ID_KEY]
-        ).also { currentUserIdSnapshot = it.currentUserId }
+            accounts = accounts,
+            currentUserId = currentUserId
+        ).also {
+            currentUserIdSnapshot = currentUserId
+            currentAccountSnapshot = accounts.find { account -> account.id == currentUserId }
+        }
     }
 
     private suspend fun updateStoredAccounts(
@@ -187,7 +195,10 @@ class AccountStorage private constructor(context: Context) {
             updated = normalized
         }
 
-        checkNotNull(updated).also { currentUserIdSnapshot = it.currentUserId }
+        checkNotNull(updated).also {
+            currentUserIdSnapshot = it.currentUserId
+            currentAccountSnapshot = it.accounts.find { account -> account.id == it.currentUserId }
+        }
     }
 
     suspend fun getDefaultAccount(): UserAccount {
@@ -284,6 +295,7 @@ class AccountStorage private constructor(context: Context) {
             }
         }
         currentUserIdSnapshot = null
+        currentAccountSnapshot = null
     }
 
     suspend fun getAccounts(): List<UserAccount> = readStoredAccounts().accounts
@@ -316,11 +328,17 @@ class AccountStorage private constructor(context: Context) {
             dataStore.edit { preferences -> preferences.remove(CURRENT_USER_ID_KEY) }
         }
         currentUserIdSnapshot = null
+        currentAccountSnapshot = null
     }
 
     suspend fun getCurrentUserId(): String? = withContext(Dispatchers.IO) {
-        dataStore.data.first()[CURRENT_USER_ID_KEY]
-    }.also { currentUserIdSnapshot = it }
+        val preferences = dataStore.data.first()
+        val userId = preferences[CURRENT_USER_ID_KEY]
+        val accounts = decodeAccounts(preferences[ACCOUNTS_KEY])
+        currentUserIdSnapshot = userId
+        currentAccountSnapshot = accounts.find { account -> account.id == userId }
+        userId
+    }
 
     val currentUserIdFlow: Flow<String?> = dataStore.data
         .map { preferences ->
@@ -338,6 +356,7 @@ class AccountStorage private constructor(context: Context) {
                 emptyList()
             }
             currentUserId?.let { id -> accounts.find { it.id == id } }
+                .also { currentAccountSnapshot = it }
         }
         .catch { emit(null) }
         .distinctUntilChanged()
@@ -357,6 +376,8 @@ class AccountStorage private constructor(context: Context) {
         .distinctUntilChanged()
 
     fun getCurrentUserIdSync(): String? = currentUserIdSnapshot
+
+    fun getCurrentAccountSync(): UserAccount? = currentAccountSnapshot
 
     suspend fun updateCurrentToken(token: String) {
         updateStoredAccounts { stored ->

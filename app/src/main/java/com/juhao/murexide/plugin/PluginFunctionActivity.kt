@@ -1,5 +1,7 @@
 package com.juhao.murexide.plugin
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -45,9 +47,9 @@ class PluginFunctionActivity : ComponentActivity() {
 @Composable
 private fun PluginFunctionScreen(entryId: String, onBack: () -> Unit) {
     val context = LocalContext.current
-    val plugins by PluginSession.plugins.collectAsState()
-    val entries by PluginManager.functions.collectAsState()
-    val pageTick by PluginSession.pageTick.collectAsState()
+    val plugins by PluginSession.plugins.collectAsStateWithLifecycle()
+    val entries by PluginManager.functions.collectAsStateWithLifecycle()
+    val pageTick by PluginSession.pageTick.collectAsStateWithLifecycle()
     val entry = entries.firstOrNull { it.id == entryId }
     val plugin = plugins.firstOrNull { owner -> owner.pages.any { it.id == entryId } }
     val pluginId = plugin?.manifest?.id
@@ -65,7 +67,7 @@ private fun PluginFunctionScreen(entryId: String, onBack: () -> Unit) {
     val runtime = remember(plugin, entry) { PluginScripts.openPage(context, pluginId, entry) }
     DisposableEffect(runtime) { onDispose { runtime.close() } }
     LaunchedEffect(pageTick, runtime) { runtime.refresh() }
-    val rendered by runtime.content.collectAsState()
+    val rendered by runtime.content.collectAsStateWithLifecycle()
     StyledScaffold(
         title = { Text(entry.title) },
         navigationIcon = { IconButton(onClick = onBack) { Icon(AppIcons.ArrowBack, "返回") } }

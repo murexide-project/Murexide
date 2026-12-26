@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.conversationdetail
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -23,6 +25,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.juhao.murexide.MainActivity
+import com.juhao.murexide.MyApplication
 import com.juhao.murexide.datastore.AccountStorage
 import com.juhao.murexide.datastore.SettingsStorage
 import com.juhao.murexide.repository.ShareRepository
@@ -55,7 +58,7 @@ class ConversationDetailActivity : ComponentActivity() {
         setContent {
             MurexideTheme {
                 val settingsStorage = remember { SettingsStorage(this@ConversationDetailActivity) }
-                val bigScreenEnabled = settingsStorage.bigScreenFlow.collectAsState(initial = true).value
+                val bigScreenEnabled = settingsStorage.bigScreenFlow.collectAsStateWithLifecycle(initialValue = true).value
                 val bigScreenMode = LocalConfiguration.current.screenWidthDp >= 600 && bigScreenEnabled
                 val account = accountState.value
                 val state = detailState.value
@@ -163,6 +166,9 @@ class ConversationDetailActivity : ComponentActivity() {
         }
 
         lifecycleScope.launch {
+            val app = application as? MyApplication
+            app?.awaitStartup()
+            app?.checkAppLock(this@ConversationDetailActivity)
             val account = runCatching {
                 AccountStorage.getInstance(this@ConversationDetailActivity)
                     .getCurrentAccount()

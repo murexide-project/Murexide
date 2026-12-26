@@ -1,5 +1,7 @@
 package com.juhao.murexide.plugin
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -23,7 +25,7 @@ class PluginDetailActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MurexideTheme {
-                val manifests by PluginManager.manifests.collectAsState()
+                val manifests by PluginManager.manifests.collectAsStateWithLifecycle()
                 val manifest = manifests.firstOrNull { it.id == pluginId }
                 if (manifest == null) {
                     LaunchedEffect(Unit) { finish() }

@@ -169,22 +169,21 @@ internal class LiveScreenPipe(bufferSize: Int) {
     }
 
     fun write(header: ByteArray, payload: ByteArray, offset: Int, length: Int) {
-        synchronized(output) {
-            output.write(header)
-            output.write(payload, offset, length)
-            output.flush()
-        }
+        output.write(header)
+        output.write(payload, offset, length)
+        output.flush()
     }
 
     fun writePcm(bytes: ByteArray, offset: Int, length: Int) {
         val header = ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putInt(length).array()
-        synchronized(output) { output.write(header); output.write(bytes, offset, length); output.flush() }
+        output.write(header)
+        output.write(bytes, offset, length)
+        output.flush()
     }
 
-    @Synchronized
     fun close() {
-        runCatching { output.close() }
         runCatching { input.close() }
+        runCatching { output.close() }
     }
 }
 

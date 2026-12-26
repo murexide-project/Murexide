@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.mine
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AutoMirroredIcon
 
@@ -47,7 +49,7 @@ fun EditProfileScreen(
     )
 ) {
     val context = LocalContext.current
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
     val applicationContext = context.applicationContext
     val regions by produceState(

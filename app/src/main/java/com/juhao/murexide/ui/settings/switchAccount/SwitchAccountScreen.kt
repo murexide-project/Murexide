@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.settings.switchAccount
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AutoMirroredIcon
 
@@ -54,8 +56,8 @@ fun Greeting(
         AccountStorage.getInstance(context.applicationContext)
     }
 
-    val accounts = accountStorage.userAccountsFlow.collectAsState(initial = emptyList()).value
-    val currentAccount = accountStorage.currentTokenFlow.collectAsState(initial = "").value
+    val accounts = accountStorage.userAccountsFlow.collectAsStateWithLifecycle(initialValue = emptyList()).value
+    val currentAccount = accountStorage.currentTokenFlow.collectAsStateWithLifecycle(initialValue = "").value
 
     StyledScaffold(
         title = { Text(if (isChooseMode) "现有账号" else "切换账号") },

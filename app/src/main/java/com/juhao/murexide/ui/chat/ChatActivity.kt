@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.chat
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -24,6 +26,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.juhao.murexide.MyApplication
 import com.juhao.murexide.datastore.AccountStorage
 import com.juhao.murexide.datastore.SettingsStorage
 import com.juhao.murexide.datastore.UserAccount
@@ -73,7 +76,7 @@ class ChatActivity : ComponentActivity() {
                 } else {
                     val backUnreadCount by remember(account.id, chatId, chatType) {
                         LocalCache.observeUnreadTotal(account.id, chatId, chatType)
-                    }.collectAsState(initial = 0)
+                    }.collectAsStateWithLifecycle(initialValue = 0)
 
                     val chatViewModel: ChatViewModel = viewModel(
                         key = "chat_${chatId}_$chatType",
@@ -124,6 +127,9 @@ class ChatActivity : ComponentActivity() {
         }
 
         lifecycleScope.launch {
+            val app = application as? MyApplication
+            app?.awaitStartup()
+            app?.checkAppLock(this@ChatActivity)
             val account = runCatching { accountStorage.getCurrentUserInfo() }.getOrNull()
             if (account == null || account.token.isEmpty()) {
                 finish()

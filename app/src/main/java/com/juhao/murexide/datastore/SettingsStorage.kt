@@ -10,6 +10,9 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.juhao.murexide.ui.navigation.defaultHomeNavRoutes
+import com.juhao.murexide.ui.navigation.normalizeHomeNavRoutes
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -53,6 +56,7 @@ class SettingsStorage(private val context: Context) {
         private val BIG_SCREEN_KEY = booleanPreferencesKey("big_screen")
         private val UPDATE_CHANNEL_KEY = stringPreferencesKey("update_channel")
         private val FLOAT_BOTTOM_BAR_KEY = booleanPreferencesKey("float_bottom_bar")
+        private val HOME_BOTTOM_BAR_ITEMS_KEY = stringSetPreferencesKey("home_bottom_bar_items")
         private val SHOW_STICKY_KEY = booleanPreferencesKey("show_sticky")
         private val MERGE_STICKY_KEY = booleanPreferencesKey("merge_sticky")
         private val MSG_SHOW_TAGS_KEY = booleanPreferencesKey("msg_show_tags")
@@ -170,6 +174,15 @@ class SettingsStorage(private val context: Context) {
     val isFloatBottomBarEnabledFlow = preferenceFlow(FLOAT_BOTTOM_BAR_KEY, true)
     suspend fun getFloatBottomBar() = getPreference(FLOAT_BOTTOM_BAR_KEY, true)
     suspend fun setFloatBottomBar(value: Boolean) = setPreference(FLOAT_BOTTOM_BAR_KEY, value)
+
+    val homeBottomBarItemsFlow: Flow<Set<String>> =
+        preferenceFlow(HOME_BOTTOM_BAR_ITEMS_KEY, defaultHomeNavRoutes)
+            .map { normalizeHomeNavRoutes(it) }
+            .distinctUntilChanged()
+    suspend fun getHomeBottomBarItems(): Set<String> =
+        normalizeHomeNavRoutes(getPreference(HOME_BOTTOM_BAR_ITEMS_KEY, defaultHomeNavRoutes))
+    suspend fun setHomeBottomBarItems(routes: Set<String>) =
+        setPreference(HOME_BOTTOM_BAR_ITEMS_KEY, normalizeHomeNavRoutes(routes))
 
     val floatingTopBarFlow = preferenceFlow(FLOATING_TOP_BAR_KEY, true)
     suspend fun getFloatingTopBar() = getPreference(FLOATING_TOP_BAR_KEY, true)

@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.sticker
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -52,9 +54,9 @@ fun StickerDetailScreen(
     previewStickerUrl: String? = null,
     onBack: () -> Unit
 ) {
-    val state by viewModel.uiState.collectAsState()
-    val pendingUpload by viewModel.pendingUpload.collectAsState()
-    val uploadProgress by viewModel.uploadProgress.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val pendingUpload by viewModel.pendingUpload.collectAsStateWithLifecycle()
+    val uploadProgress by viewModel.uploadProgress.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val density = LocalDensity.current

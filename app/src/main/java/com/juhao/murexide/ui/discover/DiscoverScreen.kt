@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.discover
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -85,7 +87,7 @@ fun DiscoverScreen(
         }
     )
 
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     val tabs = listOf(

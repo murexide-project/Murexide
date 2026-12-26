@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,7 +52,7 @@ internal fun FloatingTopBar(
     val context = LocalContext.current
     val floatingEnabled by remember { SettingsStorage(context.applicationContext) }
         .floatingTopBarFlow
-        .collectAsState(initial = true)
+        .collectAsStateWithLifecycle(initialValue = true)
     val liquidGlassEnabled = LocalLiquidGlassEnabled.current
     val liquidGlassBlur = LocalLiquidGlassBlur.current
     val controlSize = 48.dp

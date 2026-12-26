@@ -2,8 +2,6 @@ package com.juhao.murexide.plugin
 
 import android.content.Context
 import com.juhao.murexide.datastore.AccountStorage
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -30,9 +28,7 @@ class PluginContext(
 
         val permissions = PluginSession.findPlugin(pluginId)?.manifest?.permissions.orEmpty()
         if (PluginPermissions.ALL in permissions || PluginPermissions.READ_ACCOUNT in permissions) {
-            val account = runCatching {
-                runBlocking { AccountStorage.getInstance(context).currentAccountFlow.first() }
-            }.getOrNull()
+            val account = AccountStorage.getInstance(context).getCurrentAccountSync()
             env["account.loggedIn"] = account != null
             if (account != null) {
                 env["account.id"] = account.id

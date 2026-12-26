@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.conversation
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AutoMirroredIcon
 
@@ -85,10 +87,10 @@ fun ConversationListScreen(
         }
     )
 
-    val drafts by viewModel.drafts.collectAsState()
-    val uiState by viewModel.uiState.collectAsState()
-    val isRefreshing by viewModel.isRefreshing.collectAsState()
-    val filter by viewModel.filter.collectAsState()
+    val drafts by viewModel.drafts.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val filter by viewModel.filter.collectAsStateWithLifecycle()
 
     val themeColor by UiState.themeColor
     val listContainerColor = if (themeColor == "WHITE") {
@@ -98,7 +100,7 @@ fun ConversationListScreen(
     }
 
     val listState = rememberLazyListState()
-    val stickyIds by viewModel.stickyIds.collectAsState()
+    val stickyIds by viewModel.stickyIds.collectAsStateWithLifecycle()
     val pullToRefreshState = rememberPullToRefreshState()
 
     var openSwipeKey by remember { mutableStateOf<String?>(null) }
@@ -130,10 +132,10 @@ fun ConversationListScreen(
 
     val scope = rememberCoroutineScope()
     val settingsStorage = remember { SettingsStorage(context) }
-    val mergeSticky by settingsStorage.mergeStickyFlow.collectAsState(initial = false)
-    val isStickyExpanded by settingsStorage.showStickyFlow.collectAsState(initial = true)
+    val mergeSticky by settingsStorage.mergeStickyFlow.collectAsStateWithLifecycle(initialValue = false)
+    val isStickyExpanded by settingsStorage.showStickyFlow.collectAsStateWithLifecycle(initialValue = true)
 
-    val searchState by searchViewModel.uiState.collectAsState()
+    val searchState by searchViewModel.uiState.collectAsStateWithLifecycle()
     val searchBarState = rememberSearchBarState()
     val textFieldState = rememberTextFieldState()
     val scopeSearch = rememberCoroutineScope()

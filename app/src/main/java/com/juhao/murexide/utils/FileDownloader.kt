@@ -11,6 +11,7 @@ import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.juhao.murexide.network.NetworkClient
@@ -71,6 +72,7 @@ object FileDownloader {
         onError: (String) -> Unit,
         onCallCreated: ((okhttp3.Call) -> Unit)? = null
     ) = withContext(Dispatchers.IO) {
+        var call: okhttp3.Call? = null
         try {
             val safeFileName = sanitizeDownloadFileName(fileName)
             val request = Request.Builder()
@@ -78,11 +80,12 @@ object FileDownloader {
                 .addHeader("Referer", FILE_DOWNLOAD_REFERER)
                 .build()
     
-            val call = client.newCall(request)
-            onCallCreated?.invoke(call)
-            val isCancelled = { call.isCanceled() }
+            val activeCall = client.newCall(request)
+            call = activeCall
+            onCallCreated?.invoke(activeCall)
+            val isCancelled = { activeCall.isCanceled() }
     
-            val savedPath = call.execute().use { response ->
+            val savedPath = activeCall.execute().use { response ->
                 if (!response.isSuccessful) {
                     withContext(Dispatchers.Main) {
                         onError("HTTP ${response.code}")
@@ -119,10 +122,14 @@ object FileDownloader {
                 openFile(context, savedPath, safeFileName)
             }
         } catch (e: IOException) {
+            if (call?.isCanceled() == true) return@withContext
             withContext(Dispatchers.Main) {
                 onError(e.message ?: "网络错误")
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
+            if (call?.isCanceled() == true) return@withContext
             withContext(Dispatchers.Main) {
                 onError(e.message ?: "下载失败")
             }

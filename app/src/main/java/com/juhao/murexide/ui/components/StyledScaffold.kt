@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -43,7 +45,7 @@ fun StyledScaffold(
     val context = LocalContext.current
     val floatingEnabled by remember { SettingsStorage(context.applicationContext) }
         .floatingTopBarFlow
-        .collectAsState(initial = true)
+        .collectAsStateWithLifecycle(initialValue = true)
     val hazeState = rememberHazeState()
     val liquidGlassEnabled = LocalLiquidGlassEnabled.current
     val liquidBackdrop = if (liquidGlassEnabled) rememberLayerBackdrop() else null

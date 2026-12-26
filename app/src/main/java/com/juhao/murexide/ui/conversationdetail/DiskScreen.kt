@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.conversationdetail
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -39,7 +41,7 @@ fun DiskScreen(
     canManage: Boolean,
     onBack: () -> Unit
 ) {
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showCreateDialog by remember { mutableStateOf(false) }

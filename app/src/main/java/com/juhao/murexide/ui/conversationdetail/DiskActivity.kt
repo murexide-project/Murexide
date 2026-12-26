@@ -7,16 +7,24 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.juhao.murexide.datastore.AccountStorage
+import com.juhao.murexide.ui.components.AppLoadingIndicator
 import com.juhao.murexide.ui.theme.MurexideTheme
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 
 class DiskActivity : ComponentActivity() {
     private var token: String = ""
     private var chatId: String = ""
     private var canManage: Boolean = false
+    private val tokenState = mutableStateOf<String?>(null)
 
     private val viewModel: DiskViewModel by viewModels {
         object : ViewModelProvider.Factory {
@@ -31,16 +39,29 @@ class DiskActivity : ComponentActivity() {
         enableEdgeToEdge()
         chatId = intent.getStringExtra(EXTRA_CHAT_ID).orEmpty()
         canManage = intent.getBooleanExtra(EXTRA_CAN_MANAGE, false)
-        token = runBlocking { AccountStorage.getInstance(this@DiskActivity).getCurrentToken() }.orEmpty()
         setContent {
             MurexideTheme {
-                DiskScreen(
-                    viewModel = viewModel,
-                    token = token,
-                    canManage = canManage,
-                    onBack = { finish() }
-                )
+                val loadedToken = tokenState.value
+                if (loadedToken == null) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AppLoadingIndicator()
+                    }
+                } else {
+                    DiskScreen(
+                        viewModel = viewModel,
+                        token = loadedToken,
+                        canManage = canManage,
+                        onBack = { finish() }
+                    )
+                }
             }
+        }
+        lifecycleScope.launch {
+            token = AccountStorage.getInstance(this@DiskActivity).getCurrentToken().orEmpty()
+            tokenState.value = token
         }
     }
 

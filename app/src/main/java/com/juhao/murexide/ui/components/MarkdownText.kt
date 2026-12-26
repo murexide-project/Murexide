@@ -998,6 +998,8 @@ private data class MarkdownBlockquoteBlock(
 )
 
 private val blockquoteLineRegex = Regex("^\\s*>\\s?")
+private val orderedListItemRegex = Regex("^\\d+\\..*")
+private val markdownH1Regex = Regex("^\\s{0,3}#\\s+.+$")
 
 private fun extractBlockquoteBlock(lines: List<String>, startIndex: Int): MarkdownBlockquoteBlock? {
     val firstLine = lines.getOrNull(startIndex) ?: return null
@@ -1326,7 +1328,7 @@ private fun processLineBreaks(text: String): String {
                 trimmedLine.startsWith(">") ||
                 trimmedLine.startsWith("|") ||
                 trimmedLine.startsWith("```") ||
-                trimmedLine.matches(Regex("^\\d+\\..*")) ||
+                trimmedLine.matches(orderedListItemRegex) ||
                 line.trimEnd().endsWith("  ")
 
         val nextLineIsSpecial = if (i + 1 < lines.size) {
@@ -1339,7 +1341,7 @@ private fun processLineBreaks(text: String): String {
                     nextTrimmed.startsWith(">") ||
                     nextTrimmed.startsWith("|") ||
                     nextTrimmed.startsWith("```") ||
-                    nextTrimmed.matches(Regex("^\\d+\\..*"))
+                    nextTrimmed.matches(orderedListItemRegex)
         } else {
             true
         }
@@ -1502,8 +1504,6 @@ private fun normalizeHeadingSpacing(markdown: String): String {
 
     val output = mutableListOf<String>()
     var inFence = false
-    val h1Regex = Regex("^\\s{0,3}#\\s+.+$")
-
     for (index in lines.indices) {
         val line = lines[index]
         val trimmed = line.trimStart()
@@ -1514,7 +1514,7 @@ private fun normalizeHeadingSpacing(markdown: String): String {
             continue
         }
 
-        if (!inFence && h1Regex.matches(line)) {
+        if (!inFence && markdownH1Regex.matches(line)) {
             if (output.isNotEmpty() && output.last().isNotBlank()) {
                 output += ""
             }

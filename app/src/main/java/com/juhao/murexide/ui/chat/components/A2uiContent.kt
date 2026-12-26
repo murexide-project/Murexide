@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.chat.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import androidx.a2ui.compose.runtime.A2uiComponentReference
 import androidx.a2ui.compose.runtime.A2uiComponentScope
 import androidx.a2ui.compose.runtime.A2uiMessageParser
@@ -126,7 +128,7 @@ internal fun A2uiContent(
         }
         var error by remember { mutableStateOf<String?>(null) }
         var warning by remember { mutableStateOf<String?>(null) }
-        val surfaces by processor.activeSurfaces.collectAsState()
+        val surfaces by processor.activeSurfaces.collectAsStateWithLifecycle()
 
         LaunchedEffect(processor) {
             launch(Dispatchers.Default) {

@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.mine
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import com.juhao.murexide.ui.icons.AppIcons
 
 import android.app.Activity
@@ -48,8 +50,8 @@ fun MineScreen(
 ) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
-    val uiState by viewModel.uiState.collectAsState()
-    val inviteCodeState by viewModel.inviteCodeState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val inviteCodeState by viewModel.inviteCodeState.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         viewModel.eventFlow.collectLatest { event ->

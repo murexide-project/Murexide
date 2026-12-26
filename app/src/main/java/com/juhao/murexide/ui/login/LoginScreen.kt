@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.login
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.util.Base64
@@ -33,8 +35,8 @@ fun LoginScreen(
     viewModel: LoginViewModel
 ) {
     val context = LocalContext.current
-    val uiState by viewModel.uiState.collectAsState()
-    val phoneState by viewModel.phoneState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val phoneState by viewModel.phoneState.collectAsStateWithLifecycle()
 
     var loginMode by remember { mutableStateOf(LoginMode.PHONE) }
     var phone by remember { mutableStateOf("") }

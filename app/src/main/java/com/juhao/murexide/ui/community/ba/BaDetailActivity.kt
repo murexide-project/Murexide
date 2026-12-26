@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.community.ba
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -13,9 +15,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import com.juhao.murexide.MyApplication
 import com.juhao.murexide.datastore.SettingsStorage
 import com.juhao.murexide.datastore.AccountStorage
 import com.juhao.murexide.ui.theme.MurexideTheme
+import kotlinx.coroutines.launch
 
 class BaDetailActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -29,28 +34,34 @@ class BaDetailActivity : ComponentActivity() {
             return
         }
 
-        val viewModel: BaDetailViewModel by viewModels {
-            object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return BaDetailViewModel(
-                        accountStorage = AccountStorage.getInstance(this@BaDetailActivity),
-                        baId = baId
-                    ) as T
+        lifecycleScope.launch {
+            val app = application as? MyApplication
+            app?.awaitStartup()
+            app?.checkAppLock(this@BaDetailActivity)
+            if (isFinishing || isDestroyed) return@launch
+            val viewModel: BaDetailViewModel by viewModels {
+                object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                        return BaDetailViewModel(
+                            accountStorage = AccountStorage.getInstance(this@BaDetailActivity),
+                            baId = baId
+                        ) as T
+                    }
                 }
             }
-        }
 
-        setContent {
-            MurexideTheme {
-                val settingsStorage = remember { SettingsStorage(this@BaDetailActivity) }
-                val bigScreenEnabled = settingsStorage.bigScreenFlow.collectAsState(initial = true).value
-                val bigScreenMode = LocalConfiguration.current.screenWidthDp >= 600 && bigScreenEnabled
-                BaDetailScreen(
-                    bigScreenMode = bigScreenMode,
-                    onBackClick = { finish() },
-                    viewModel = viewModel
-                )
+            setContent {
+                MurexideTheme {
+                    val settingsStorage = remember { SettingsStorage(this@BaDetailActivity) }
+                    val bigScreenEnabled = settingsStorage.bigScreenFlow.collectAsStateWithLifecycle(initialValue = true).value
+                    val bigScreenMode = LocalConfiguration.current.screenWidthDp >= 600 && bigScreenEnabled
+                    BaDetailScreen(
+                        bigScreenMode = bigScreenMode,
+                        onBackClick = { finish() },
+                        viewModel = viewModel
+                    )
+                }
             }
         }
     }

@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.chat.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import com.juhao.murexide.ui.icons.AppIcons
 
 import android.Manifest
@@ -89,10 +91,10 @@ fun ScreenshotBottomSheet(
         }
     )
 
-    val hideSenderInfo by settingsStorage.screenshotHideSenderInfoFlow.collectAsState(initial = false)
-    val hideMyInfo by settingsStorage.screenshotHideMyInfoFlow.collectAsState(initial = false)
-    val hideSessionInfo by settingsStorage.screenshotHideSessionInfoFlow.collectAsState(initial = false)
-    val hideImages by settingsStorage.screenshotHideImagesFlow.collectAsState(initial = false)
+    val hideSenderInfo by settingsStorage.screenshotHideSenderInfoFlow.collectAsStateWithLifecycle(initialValue = false)
+    val hideMyInfo by settingsStorage.screenshotHideMyInfoFlow.collectAsStateWithLifecycle(initialValue = false)
+    val hideSessionInfo by settingsStorage.screenshotHideSessionInfoFlow.collectAsStateWithLifecycle(initialValue = false)
+    val hideImages by settingsStorage.screenshotHideImagesFlow.collectAsStateWithLifecycle(initialValue = false)
 
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true
@@ -263,7 +265,7 @@ private fun ScreenshotContent(
 ) {
     val context = LocalContext.current
     val settingsStorage = remember(context) { SettingsStorage(context) }
-    val bubbleAvatarTheme by settingsStorage.bubbleAvatarThemeFlow.collectAsState(initial = true)
+    val bubbleAvatarTheme by settingsStorage.bubbleAvatarThemeFlow.collectAsStateWithLifecycle(initialValue = true)
     val anonymousCache = remember { mutableMapOf<String, String>() }
     var counter by remember { mutableIntStateOf(0) }
     

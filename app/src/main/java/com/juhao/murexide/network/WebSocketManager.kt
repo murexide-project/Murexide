@@ -66,7 +66,7 @@ class WebSocketManager private constructor() {
     private val _connectionState = MutableStateFlow(false)
     val connectionState: StateFlow<Boolean> = _connectionState.asStateFlow()
 
-    private val _messageFlow = MutableSharedFlow<WsEvent>()
+    private val _messageFlow = MutableSharedFlow<WsEvent>(extraBufferCapacity = 256)
     val messageFlow: SharedFlow<WsEvent> = _messageFlow.asSharedFlow()
 
     private val _invitationFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)

@@ -118,6 +118,9 @@ class ChatViewModel(
     private var sendGeneration = 0L
     private var uploadJob: Job? = null
     private var streamPersistJob: Job? = null
+    private var streamFlushJob: Job? = null
+    private val pendingStreamContent = mutableMapOf<String, StringBuilder>()
+    private val pendingStreamPersistIds = mutableSetOf<String>()
     private var mentionSearchJob: Job? = null
     private var voiceRecorder: com.juhao.murexide.utils.VoiceRecorder? = null
     private var voiceTimerJob: Job? = null
@@ -2092,19 +2095,58 @@ class ChatViewModel(
     }
 
     fun updateStreamMessage(msgId: String, content: String) {
-        _uiState.update {
-            it.copy(
-                messages = it.messages.map { msg ->
-                    if (msg.msgId == msgId) msg.copy(content = msg.content + content) else msg
-                }
-            )
+        if (content.isEmpty()) return
+        pendingStreamContent.getOrPut(msgId) { StringBuilder() }.append(content)
+        if (streamFlushJob?.isActive == true) return
+        streamFlushJob = viewModelScope.launch {
+            delay(40.milliseconds)
+            flushStreamMessages()
         }
-        streamPersistJob?.cancel()
+    }
+
+    private fun flushStreamMessages() {
+        if (pendingStreamContent.isEmpty()) return
+        val pending = pendingStreamContent.entries.associate { it.key to it.value.toString() }
+        pendingStreamContent.clear()
+        var changedIds: Set<String> = emptySet()
+        _uiState.update { state ->
+            val positions = HashMap<String, Int>()
+            state.messages.forEachIndexed { index, message ->
+                if (message.msgId in pending) positions[message.msgId] = index
+            }
+            if (positions.isEmpty()) {
+                changedIds = emptySet()
+                return@update state
+            }
+            val messages = state.messages.toMutableList()
+            positions.forEach { (id, index) ->
+                val appended = pending[id] ?: return@forEach
+                messages[index] = messages[index].copy(content = messages[index].content + appended)
+            }
+            changedIds = positions.keys
+            state.copy(messages = messages)
+        }
+        if (changedIds.isNotEmpty()) {
+            scheduleStreamPersist(changedIds)
+        }
+    }
+
+    private fun scheduleStreamPersist(msgIds: Collection<String>) {
+        pendingStreamPersistIds.addAll(msgIds)
+        if (streamPersistJob?.isActive == true) return
         streamPersistJob = viewModelScope.launch {
             delay(500L.milliseconds)
-            val message = _uiState.value.messages.firstOrNull { it.msgId == msgId } ?: return@launch
-            LocalCache.currentAccountId()?.let { accountId ->
-                LocalCache.cacheMessages(accountId, listOf(message))
+            if (pendingStreamContent.isNotEmpty()) {
+                flushStreamMessages()
+            }
+            val ids = pendingStreamPersistIds.toSet()
+            pendingStreamPersistIds.clear()
+            if (ids.isEmpty()) return@launch
+            val messages = _uiState.value.messages.filter { it.msgId in ids }
+            if (messages.isNotEmpty()) {
+                LocalCache.currentAccountId()?.let { accountId ->
+                    LocalCache.cacheMessages(accountId, messages)
+                }
             }
         }
     }

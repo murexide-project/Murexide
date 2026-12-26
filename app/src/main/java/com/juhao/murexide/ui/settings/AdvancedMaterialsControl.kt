@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.settings
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import android.os.Build
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.Canvas
@@ -48,18 +50,16 @@ fun AdvancedMaterialsControl(
     val context = LocalContext.current
     val storage = remember(context) { SettingsStorage(context.applicationContext) }
     val scope = rememberCoroutineScope()
-    val enabled by storage.advancedMaterialsEnabledFlow.collectAsState(
-        initial = SettingsStorage.advancedMaterialsEnabledByDefault
+    val enabled by storage.advancedMaterialsEnabledFlow.collectAsStateWithLifecycle(initialValue = SettingsStorage.advancedMaterialsEnabledByDefault
     )
-    val mode by storage.advancedMaterialModeFlow.collectAsState(
-        initial = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    val mode by storage.advancedMaterialModeFlow.collectAsStateWithLifecycle(initialValue = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             AdvancedMaterialMode.LIQUID
         } else {
             AdvancedMaterialMode.FROSTED
         }
     )
     val selectedOutline = LocalMaterialOutline.current
-    val savedBlur by storage.liquidGlassBlurFlow.collectAsState(initial = 3f)
+    val savedBlur by storage.liquidGlassBlurFlow.collectAsStateWithLifecycle(initialValue = 3f)
     var blur by remember { mutableFloatStateOf(3f) }
     LaunchedEffect(savedBlur) { blur = savedBlur }
     val showBlur = enabled && mode == AdvancedMaterialMode.LIQUID &&

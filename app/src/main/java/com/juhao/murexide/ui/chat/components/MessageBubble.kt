@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.chat.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AutoMirroredIcon
 
@@ -1212,7 +1214,7 @@ private fun AudioContent(
         AudioPlaybackManager.state
             .map { it.messageId == message.msgId && it.isPlaying }
             .distinctUntilChanged()
-    }.collectAsState(initial = false)
+    }.collectAsStateWithLifecycle(initialValue = false)
     val durationText = formatAudioDuration(audioDuration)
     val audioWidth = (120 + audioDuration * 4).coerceIn(120, 240).dp
 

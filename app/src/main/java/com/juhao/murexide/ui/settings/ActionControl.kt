@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.settings
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import com.juhao.murexide.ui.icons.AppIcons
 
 import android.Manifest
@@ -59,7 +61,7 @@ fun ActionControl(
             context.startActivity(intent)
         }
     } else {
-        val enabledState by settingsStorage.notificationEnabledFlow.collectAsState(initial = true)
+        val enabledState by settingsStorage.notificationEnabledFlow.collectAsStateWithLifecycle(initialValue = true)
         Pair(enabledState) { checked: Boolean ->
             scope.launch { settingsStorage.setNotificationEnabled(checked) }
             Unit
@@ -69,12 +71,11 @@ fun ActionControl(
     var bigScreen by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) { bigScreen = settingsStorage.getBigScreen() }
 
-    val cacheEnabled by settingsStorage.cacheEnabledFlow.collectAsState(initial = true)
-    val appLockEnabled by settingsStorage.appLockEnabledFlow.collectAsState(initial = false)
-    val lockOnBackground by settingsStorage.appLockLockOnBackgroundFlow.collectAsState(initial = true)
-    val enterKeyToSend by settingsStorage.enterKeyToSendFlow.collectAsState(initial = false)
-    val messageObfuscationPlaceholder by settingsStorage.messageObfuscationPlaceholderFlow.collectAsState(
-        initial = "请使用 MX 客户端查看此消息"
+    val cacheEnabled by settingsStorage.cacheEnabledFlow.collectAsStateWithLifecycle(initialValue = true)
+    val appLockEnabled by settingsStorage.appLockEnabledFlow.collectAsStateWithLifecycle(initialValue = false)
+    val lockOnBackground by settingsStorage.appLockLockOnBackgroundFlow.collectAsStateWithLifecycle(initialValue = true)
+    val enterKeyToSend by settingsStorage.enterKeyToSendFlow.collectAsStateWithLifecycle(initialValue = false)
+    val messageObfuscationPlaceholder by settingsStorage.messageObfuscationPlaceholderFlow.collectAsStateWithLifecycle(initialValue = "请使用 MX 客户端查看此消息"
     )
     val blockedUserIds by UiState.blockedUserIds
     var blockedUserIdsDraft by remember { mutableStateOf("") }
@@ -82,7 +83,7 @@ fun ActionControl(
     var savingBlockedUsers by remember { mutableStateOf(false) }
     var placeholderDraft by remember { mutableStateOf("") }
     var showPlaceholderDialog by remember { mutableStateOf(false) }
-    val swipeToReplyEnabled by settingsStorage.swipeToReplyEnabledFlow.collectAsState(initial = true)
+    val swipeToReplyEnabled by settingsStorage.swipeToReplyEnabledFlow.collectAsStateWithLifecycle(initialValue = true)
 
     var showSetPinDialog by remember { mutableStateOf(false) }
     var showDisableLockConfirm by remember { mutableStateOf(false) }

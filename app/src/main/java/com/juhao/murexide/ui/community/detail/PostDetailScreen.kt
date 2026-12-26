@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.community.detail
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import com.juhao.murexide.ui.icons.*
 
 import android.app.Activity
@@ -76,13 +78,13 @@ fun PostDetailScreen(
     viewModel: PostDetailViewModel,
     bigScreenMode: Boolean = false
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     
     var showShareSheet by remember { mutableStateOf(false) }
-    val isSharing by viewModel.isSharing.collectAsState()
+    val isSharing by viewModel.isSharing.collectAsStateWithLifecycle()
 
     var showMenu by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }

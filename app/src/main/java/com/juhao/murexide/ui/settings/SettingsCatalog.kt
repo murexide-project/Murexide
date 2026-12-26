@@ -46,6 +46,11 @@ val AllSettingsIndex: List<SettingsItemSpec> = listOf(
     SettingsItemSpec("appearance_float_bar", 1, "外观", "主页悬浮底栏", AppIcons.BottomBar),
     SettingsItemSpec("appearance_float_top_bar", 1, "外观", "悬浮顶栏", AppIcons.ArrowUpward),
     SettingsItemSpec("appearance_merge_sticky", 1, "外观", "合并置顶会话", AppIcons.Keep),
+    SettingsItemSpec("appearance_home_bottom_conversations", 1, "外观", "主页底栏：消息", AppIcons.ChatBubble),
+    SettingsItemSpec("appearance_home_bottom_contacts", 1, "外观", "主页底栏：通讯录", AppIcons.Contacts),
+    SettingsItemSpec("appearance_home_bottom_community", 1, "外观", "主页底栏：社区", AppIcons.Forum),
+    SettingsItemSpec("appearance_home_bottom_discover", 1, "外观", "主页底栏：发现", AppIcons.Explore),
+    SettingsItemSpec("appearance_home_bottom_mine", 1, "外观", "主页底栏：我的", AppIcons.Person),
 
     SettingsItemSpec("bubble_corner", 2, "气泡", "气泡圆角", AppIcons.RoundedCorner),
     SettingsItemSpec("bubble_opacity", 2, "气泡", "气泡不透明度", AppIcons.Opacity),

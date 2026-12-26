@@ -51,7 +51,6 @@ import com.juhao.murexide.repository.LiveRepository
 import com.juhao.murexide.ui.theme.MurexideTheme
 import com.juhao.murexide.ui.theme.UiState
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import java.io.InputStream
 
@@ -170,10 +169,12 @@ class LiveRoomActivity : ComponentActivity() {
         window.setBackgroundDrawableResource(android.R.color.transparent)
         applyWindowMode(false)
         application.registerActivityLifecycleCallbacks(activityLifecycleCallbacks)
-        val account = runCatching {
-            runBlocking { AccountStorage.getInstance(this@LiveRoomActivity).getCurrentAccount() }
-        }.getOrNull()
-        roomConfig = LiveRoomSessionConfig(
+        lifecycleScope.launch {
+            val account = runCatching {
+                AccountStorage.getInstance(this@LiveRoomActivity).getCurrentAccount()
+            }.getOrNull()
+            if (isFinishing || isDestroyed) return@launch
+            roomConfig = LiveRoomSessionConfig(
             roomId = intent.getStringExtra(LiveRoomLauncher.EXTRA_ROOM_ID).orEmpty(),
             chatId = intent.getStringExtra(LiveRoomLauncher.EXTRA_CHAT_ID).orEmpty(),
             roomTitle = intent.getStringExtra(LiveRoomLauncher.EXTRA_ROOM_TITLE).orEmpty(),
@@ -201,32 +202,33 @@ class LiveRoomActivity : ComponentActivity() {
                 }
             }
         }
-        setContent {
-            MurexideTheme(windowBackdrop = false) {
-                SideEffect { applySystemBars(minimized) }
-                Box(modifier = Modifier.fillMaxSize()) {
-                    LiveRoomScreen(
-                        config = roomConfig,
-                        state = roomState,
-                        webView = webView,
-                        minimized = minimized,
-                        onMinimize = { setRoomMinimized(true) },
-                        onExpand = { setRoomMinimized(false) },
-                        onMiniDrag = { dx, dy -> moveMiniWindowBy(dx, dy) },
-                        onToggleMic = { showAudioSourceDialog() },
-                        onToggleCamera = { showVideoSourceDialog() },
-                        onShowMenu = { showRoomMenu() },
-                        onToggleAudio = { evaluateJs("window.liveToggleMasterAudio && window.liveToggleMasterAudio()") },
-                        onToggleFullscreen = { evaluateJs("window.liveToggleFullscreen && window.liveToggleFullscreen()") },
-                        onExitFullscreen = { evaluateJs("window.liveExitFullscreen && window.liveExitFullscreen()") },
-                        onStartAudio = { evaluateJs("window.liveStartAudio && window.liveStartAudio()") },
-                        onLeave = { requestLeave() },
-                        onThemeChanged = { theme -> updateLiveTheme(theme) }
-                    )
-                    LiveRoomDialogOverlay(
-                        dialogState = activeDialog,
-                        onDismiss = { activeDialog.value = null }
-                    )
+            setContent {
+                MurexideTheme(windowBackdrop = false) {
+                    SideEffect { applySystemBars(minimized) }
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        LiveRoomScreen(
+                            config = roomConfig,
+                            state = roomState,
+                            webView = webView,
+                            minimized = minimized,
+                            onMinimize = { setRoomMinimized(true) },
+                            onExpand = { setRoomMinimized(false) },
+                            onMiniDrag = { dx, dy -> moveMiniWindowBy(dx, dy) },
+                            onToggleMic = { showAudioSourceDialog() },
+                            onToggleCamera = { showVideoSourceDialog() },
+                            onShowMenu = { showRoomMenu() },
+                            onToggleAudio = { evaluateJs("window.liveToggleMasterAudio && window.liveToggleMasterAudio()") },
+                            onToggleFullscreen = { evaluateJs("window.liveToggleFullscreen && window.liveToggleFullscreen()") },
+                            onExitFullscreen = { evaluateJs("window.liveExitFullscreen && window.liveExitFullscreen()") },
+                            onStartAudio = { evaluateJs("window.liveStartAudio && window.liveStartAudio()") },
+                            onLeave = { requestLeave() },
+                            onThemeChanged = { theme -> updateLiveTheme(theme) }
+                        )
+                        LiveRoomDialogOverlay(
+                            dialogState = activeDialog,
+                            onDismiss = { activeDialog.value = null }
+                        )
+                    }
                 }
             }
         }
@@ -266,10 +268,10 @@ class LiveRoomActivity : ComponentActivity() {
             lp.gravity = Gravity.TOP or Gravity.START
             lp.x = miniWindowX
             lp.y = miniWindowY
-            lp.flags = (lp.flags or
+            lp.flags = ((lp.flags or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_SPLIT_TOUCH or
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) and
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)) and
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS.inv()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 lp.setFitInsetsTypes(

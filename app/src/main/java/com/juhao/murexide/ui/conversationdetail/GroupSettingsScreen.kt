@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.conversationdetail
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AutoMirroredIcon
 
@@ -41,7 +43,7 @@ fun GroupSettingsScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
 
     var showMsgTypeDialog by remember { mutableStateOf(false) }

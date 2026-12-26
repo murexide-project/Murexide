@@ -1,5 +1,7 @@
 package com.juhao.murexide.ui.chat.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AutoMirroredIcon
 
@@ -163,7 +165,7 @@ fun MessageInput(
     val context = LocalContext.current
     val sendOnEnter by remember { SettingsStorage(context.applicationContext) }
         .enterKeyToSendFlow
-        .collectAsState(initial = false)
+        .collectAsStateWithLifecycle(initialValue = false)
 
     Row(
         modifier = Modifier

@@ -2,6 +2,8 @@
 
 package com.juhao.murexide.ui.webview
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import android.annotation.SuppressLint
 import android.app.DownloadManager
 import android.content.ClipData
@@ -76,6 +78,7 @@ class WebViewActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_URL = "extra_url"
         private const val EXTRA_TITLE = "extra_title"
+        private const val EXTRA_SAVED_URL = "extra_saved_url"
 
         fun start(context: Context, url: String, title: String? = null) {
             val intent = Intent(context, WebViewActivity::class.java).apply {
@@ -93,7 +96,8 @@ class WebViewActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val url = intent.getStringExtra(EXTRA_URL).orEmpty()
+        val url = savedInstanceState?.getString(EXTRA_SAVED_URL)?.takeIf { it.isNotBlank() }
+            ?: intent.getStringExtra(EXTRA_URL).orEmpty()
         val title = intent.getStringExtra(EXTRA_TITLE) ?: "加载中..."
         if (url.isBlank()) {
             finish()
@@ -113,6 +117,15 @@ class WebViewActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val currentUrl = viewModel.uiState.value.url.takeIf { it.isNotBlank() }
+            ?: intent.getStringExtra(EXTRA_URL)
+        if (!currentUrl.isNullOrBlank()) {
+            outState.putString(EXTRA_SAVED_URL, currentUrl)
+        }
+    }
 }
 
 @Composable
@@ -123,7 +136,7 @@ fun WebViewScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var webView by remember { mutableStateOf<WebView?>(null) }
 
     LaunchedEffect(initialUrl, initialTitle) {
