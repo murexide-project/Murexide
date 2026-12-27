@@ -114,7 +114,6 @@ fun ConversationDetailScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val shareState by viewModel.shareState.collectAsStateWithLifecycle()
     val backgroundUploadState by viewModel.backgroundUploadState.collectAsStateWithLifecycle()
-    val reportState by viewModel.reportState.collectAsStateWithLifecycle()
     val inviteFriendState by viewModel.inviteFriendState.collectAsStateWithLifecycle()
     LaunchedEffect(refreshSignal) {
         if (refreshSignal > 0) viewModel.loadDetail()
@@ -124,6 +123,7 @@ fun ConversationDetailScreen(
     val snackbars = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var showMore by remember { mutableStateOf(false) }
+    var showReportDialog by remember { mutableStateOf(false) }
     var showLeaveConfirm by remember { mutableStateOf(false) }
     var uploadingBackground by remember { mutableStateOf(false) }
     val groupListState = rememberLazyListState()
@@ -312,7 +312,7 @@ fun ConversationDetailScreen(
                         },
                         onClick = {
                             showMore = false
-                            viewModel.openReportDialog()
+                            showReportDialog = true
                         }
                     )
                 }
@@ -446,16 +446,17 @@ fun ConversationDetailScreen(
         )
     }
 
-    if (reportState.isOpen) {
+    if (showReportDialog && detail != null) {
         ReportDialog(
-            state = reportState,
             token = viewModel.token,
-            onDismiss = viewModel::closeReportDialog,
-            onReasonChange = viewModel::updateReportReason,
-            onContentChange = viewModel::updateReportContent,
-            onImageChange = viewModel::updateReportImage,
-            onImageUploadingChange = viewModel::setReportImageUploading,
-            onSubmit = viewModel::submitReport
+            chatId = detail.chatId,
+            chatType = detail.chatType,
+            chatName = detail.name,
+            onDismiss = { showReportDialog = false },
+            onSuccess = {
+                showReportDialog = false
+                scope.launch { snackbars.showSnackbar("举报已提交，感谢你的反馈") }
+            }
         )
     }
 
@@ -1374,187 +1375,6 @@ private fun DetailInfoCard(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ReportDialog(
-    state: ReportUiState,
-    token: String,
-    onDismiss: () -> Unit,
-    onReasonChange: (String) -> Unit,
-    onContentChange: (String) -> Unit,
-    onImageChange: (String) -> Unit,
-    onImageUploadingChange: (Boolean) -> Unit,
-    onSubmit: () -> Unit
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val imagePicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
-        scope.launch {
-            onImageUploadingChange(true)
-            QiniuUploader(
-                context = context,
-                userToken = token,
-                uploadType = 1
-            ).uploadFromUri(context, uri)
-                .onSuccess { response ->
-                    onImageChange(response.key)
-                }
-                .onFailure { e ->
-                    Toast.makeText(context, e.message ?: "截图上传失败", Toast.LENGTH_SHORT).show()
-                }
-            onImageUploadingChange(false)
-        }
-    }
-
-    val reasons = listOf(
-        "色情低俗",
-        "时政不实信息",
-        "垃圾广告",
-        "青少年不易",
-        "辱骂攻击",
-        "侵犯权益",
-        "违法犯罪",
-        "开盒网暴",
-        "其他"
-    )
-
-    AlertDialog(
-        onDismissRequest = { if (!state.isSubmitting) onDismiss() },
-        icon = { Icon(AppIcons.Report, contentDescription = null) },
-        title = { Text("举报") },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Text(
-                    text = "举报理由",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(6.dp))
-                reasons.forEach { reason ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(enabled = !state.isSubmitting) {
-                                onReasonChange(reason)
-                            },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = state.reason == reason,
-                            onClick = { onReasonChange(reason) },
-                            enabled = !state.isSubmitting
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = reason,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = state.content,
-                    onValueChange = onContentChange,
-                    label = { Text("补充说明") },
-                    minLines = 3,
-                    maxLines = 6,
-                    enabled = !state.isSubmitting,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(12.dp))
-                if (state.imageUrl.isBlank()) {
-                    OutlinedButton(
-                        onClick = {
-                            imagePicker.launch(
-                                PickVisualMediaRequest(
-                                    ActivityResultContracts.PickVisualMedia.ImageOnly
-                                )
-                            )
-                        },
-                        enabled = !state.isSubmitting && !state.isUploadingImage,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        if (state.isUploadingImage) {
-                            AppLoadingIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Spacer(Modifier.width(8.dp))
-                            Text("上传中…")
-                        } else {
-                            Icon(AppIcons.Image, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("添加截图（可选）")
-                        }
-                    }
-                } else {
-                    Box {
-                        val reportImageRequest = remember(state.imageUrl) {
-                            ImageRequest.Builder(context)
-                                .data("https://chat-img.jwznb.com/${state.imageUrl}")
-                                .setHeader("Referer", "https://myapp.jwznb.com")
-                                .crossfade(true)
-                                .build()
-                        }
-                        AsyncImage(
-                            model = reportImageRequest,
-                            contentDescription = "举报截图",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(160.dp)
-                                .clip(RoundedCornerShape(12.dp)),
-                            contentScale = ContentScale.Crop
-                        )
-                        if (!state.isSubmitting) {
-                            IconButton(
-                                onClick = { onImageChange("") },
-                                modifier = Modifier.align(Alignment.TopEnd)
-                            ) {
-                                Icon(AppIcons.Close, contentDescription = "移除截图")
-                            }
-                        }
-                    }
-                }
-                state.error?.let { error ->
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = error,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onSubmit,
-                enabled = !state.isSubmitting &&
-                        !state.isUploadingImage &&
-                        state.reason.isNotBlank() &&
-                        state.content.isNotBlank()
-            ) {
-                if (state.isSubmitting) {
-                    AppLoadingIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                } else {
-                    Text("提交")
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                enabled = !state.isSubmitting
-            ) {
-                Text("取消")
-            }
-        }
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
 private fun ShareLinkSheet(
     shareState: ShareLinkDialogState,
     onDismiss: () -> Unit,
@@ -2122,94 +1942,6 @@ private fun BotRow(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun MemberManagementDialogs(
-    kickTarget: GroupMember?,
-    gagTarget: GroupMember?,
-    adminTarget: GroupMember?,
-    showKickConfirm: Boolean,
-    showGagDialog: Boolean,
-    showAdminConfirm: Boolean,
-    onDismiss: () -> Unit,
-    onConfirmKick: () -> Unit,
-    onConfirmGag: (Int) -> Unit,
-    onConfirmAdminToggle: () -> Unit
-) {
-    val gagOptions = listOf(
-        600 to "10分钟",
-        3600 to "1小时",
-        21600 to "6小时",
-        43200 to "12小时",
-        -1 to "永久"
-    )
-    var selectedGagIndex by remember(gagTarget?.userId) { mutableIntStateOf(0) }
-    if (showKickConfirm) {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text("踢出成员") },
-            text = { Text("确定要踢出 ${kickTarget?.name ?: "该成员"} 吗？") },
-            confirmButton = {
-                TextButton(onClick = onConfirmKick) {
-                    Text("踢出", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
-        )
-    }
-    if (showGagDialog) {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text(if (gagTarget?.isGag == true) "取消禁言" else "禁言 ${gagTarget?.name ?: ""}") },
-            text = {
-                if (gagTarget?.isGag == true) {
-                    Text("确定要取消 ${gagTarget.name} 的禁言吗？")
-                } else {
-                    Column {
-                        Text("禁言时长：${gagOptions[selectedGagIndex].second}")
-                        Slider(
-                            value = selectedGagIndex.toFloat(),
-                            onValueChange = { selectedGagIndex = it.toInt() },
-                            valueRange = 0f..gagOptions.lastIndex.toFloat(),
-                            steps = gagOptions.lastIndex - 1
-                        )
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("10分钟", style = MaterialTheme.typography.labelSmall)
-                            Text("永久", style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onConfirmGag(if (gagTarget?.isGag == true) 0 else gagOptions[selectedGagIndex].first)
-                    }
-                ) { Text("确定") }
-            },
-            dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
-        )
-    }
-    if (showAdminConfirm) {
-        val target = adminTarget ?: return
-        val isAdmin = target.permissionLevel == 2
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            title = { Text(if (isAdmin) "取消管理员" else "设置管理员") },
-            text = {
-                Text(
-                    if (isAdmin) {
-                        "确定要取消 ${target.name.ifBlank { "该成员" }} 的管理员权限吗？"
-                    } else {
-                        "确定要设置 ${target.name.ifBlank { "该成员" }} 为管理员吗？"
-                    }
-                )
-            },
-            confirmButton = { TextButton(onClick = onConfirmAdminToggle) { Text("确定") } },
-            dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
-        )
     }
 }
 

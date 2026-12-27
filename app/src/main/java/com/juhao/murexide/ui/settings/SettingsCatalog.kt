@@ -96,5 +96,9 @@ val AllSettingsIndex: List<SettingsItemSpec> = listOf(
     SettingsItemSpec("screenshot_sender", 6, "截图", "隐藏发送者信息", AppIcons.Person),
     SettingsItemSpec("screenshot_my_info", 6, "截图", "信息发送方匿名化", AppIcons.PersonOutline),
     SettingsItemSpec("screenshot_session", 6, "截图", "隐藏会话信息", AppIcons.ChatBubble),
-    SettingsItemSpec("screenshot_images", 6, "截图", "隐藏图片及表情包", AppIcons.Image)
+    SettingsItemSpec("screenshot_images", 6, "截图", "隐藏图片及表情包", AppIcons.Image),
+    SettingsItemSpec("screenshot_background", 6, "截图", "截图背景", AppIcons.Image),
+    SettingsItemSpec("screenshot_background_image", 6, "截图", "选择背景图片", AppIcons.Image),
+    SettingsItemSpec("screenshot_background_preview", 6, "截图", "背景预览", AppIcons.Image),
+    SettingsItemSpec("screenshot_background_limit", 6, "截图", "消息超过 10 条时关闭背景", AppIcons.Image)
 )

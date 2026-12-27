@@ -100,7 +100,9 @@ data class ImageTextMark(
     val x: Float,
     val y: Float,
     val colorArgb: Int = android.graphics.Color.RED,
-    val sizeFraction: Float = 0.06f
+    val sizeFraction: Float = 0.06f,
+    val rotation: Float = 0f,
+    val id: Long = System.nanoTime()
 )
 
 suspend fun applyBrush(
@@ -237,7 +239,10 @@ object ImageMetadataUtils {
                     typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
                     setShadowLayer(4f, 0f, 2f, android.graphics.Color.argb(120, 0, 0, 0))
                 }
+                canvas.save()
+                canvas.rotate(mark.rotation, mark.x.coerceIn(0f, 1f) * width, mark.y.coerceIn(0f, 1f) * height)
                 canvas.drawText(mark.text, mark.x.coerceIn(0f, 1f) * width, mark.y.coerceIn(0f, 1f) * height, paint)
+                canvas.restore()
             }
         }
     }
@@ -827,7 +832,10 @@ object ImageMetadataUtils {
                     typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
                     setShadowLayer(4f, 0f, 2f, android.graphics.Color.argb(120, 0, 0, 0))
                 }
+                canvas.save()
+                canvas.rotate(mark.rotation, mark.x.coerceIn(0f, 1f) * bitmap.width, mark.y.coerceIn(0f, 1f) * bitmap.height)
                 canvas.drawText(mark.text, mark.x.coerceIn(0f, 1f) * bitmap.width, mark.y.coerceIn(0f, 1f) * bitmap.height, paint)
+                canvas.restore()
             }
         }
         val output = File.createTempFile("image_text_", ".png", context.cacheDir)

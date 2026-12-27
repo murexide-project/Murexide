@@ -33,22 +33,35 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur as blurBackground
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.Coil
+import coil.compose.AsyncImage
 import coil.compose.LocalImageLoader
+import coil.request.ImageRequest
 import androidx.compose.ui.viewinterop.AndroidView
 import com.juhao.murexide.data.MessageItem
 import com.juhao.murexide.data.MessageDisplayItem
+import com.juhao.murexide.data.local.ScreenshotBackgroundRepository
+import com.juhao.murexide.datastore.ScreenshotBackgroundMode
 import com.juhao.murexide.ui.chat.computeDisplayItems
+import com.juhao.murexide.ui.chat.ChatBackgroundBlurTransformation
 import com.juhao.murexide.ui.components.Avatar
 import com.juhao.murexide.ui.theme.MurexideTheme
+import com.juhao.murexide.ui.theme.UiState
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.*
 import java.io.File
 import java.io.IOException
@@ -77,6 +90,7 @@ fun ScreenshotBottomSheet(
     chatName: String,
     chatId: String,
     chatAvatar: String,
+    chatBackgroundUrl: String? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -84,7 +98,9 @@ fun ScreenshotBottomSheet(
     val scope = rememberCoroutineScope()
     var screenshotView by remember { mutableStateOf<View?>(null) }
     var pendingLegacyAction by remember { mutableStateOf<ScreenshotAction?>(null) }
+    val backgroundReady = remember { mutableStateOf(false) }
     val settingsStorage = remember { SettingsStorage(context) }
+    val currentChatBackgroundUrl by rememberUpdatedState(chatBackgroundUrl)
     val displayItems by rememberUpdatedState(
         remember(messages, chatType, ownerId, adminIds) {
             computeDisplayItems(messages.asReversed(), chatType, ownerId, adminIds).asReversed()
@@ -114,6 +130,9 @@ fun ScreenshotBottomSheet(
 
     val performScreenshotAction: (ScreenshotAction) -> Unit = { action ->
         scope.launch {
+            withTimeoutOrNull(5000L) {
+                snapshotFlow { backgroundReady.value }.first { it }
+            }
             val bitmap = try {
                 withContext(Dispatchers.Main) {
                     val view = checkNotNull(screenshotView) { "截图视图尚未准备好" }
@@ -207,7 +226,9 @@ fun ScreenshotBottomSheet(
                                         hideSenderInfo = hideSenderInfo,
                                         hideMyInfo = hideMyInfo,
                                         hideSessionInfo = hideSessionInfo,
-                                        hideImages = hideImages
+                                        hideImages = hideImages,
+                                        chatBackgroundUrl = currentChatBackgroundUrl,
+                                        backgroundReady = backgroundReady
                                     )
                                 }
                             }
@@ -261,103 +282,199 @@ private fun ScreenshotContent(
     hideSenderInfo: Boolean = false,
     hideMyInfo: Boolean = false,
     hideSessionInfo: Boolean = false,
-    hideImages: Boolean = false
+    hideImages: Boolean = false,
+    chatBackgroundUrl: String? = null,
+    backgroundReady: MutableState<Boolean>
 ) {
     val context = LocalContext.current
     val settingsStorage = remember(context) { SettingsStorage(context) }
     val bubbleAvatarTheme by settingsStorage.bubbleAvatarThemeFlow.collectAsStateWithLifecycle(initialValue = true)
+    val screenshotBackgroundMode by settingsStorage.screenshotBackgroundModeFlow.collectAsStateWithLifecycle(
+        initialValue = ScreenshotBackgroundMode.FOLLOW_CHAT
+    )
+    val customBackgroundPath by settingsStorage.screenshotBackgroundImageFlow.collectAsStateWithLifecycle(
+        initialValue = ""
+    )
+    val showBackground by settingsStorage.showBackgroundFlow.collectAsStateWithLifecycle(initialValue = true)
+    val backgroundOpacity by settingsStorage.backgroundOpacityFlow.collectAsStateWithLifecycle(initialValue = 0.4f)
+    val backgroundBlur by settingsStorage.backgroundBlurFlow.collectAsStateWithLifecycle(initialValue = 0f)
+    val disableBackgroundOverLimit by settingsStorage.screenshotDisableBackgroundOverLimitFlow
+        .collectAsStateWithLifecycle(initialValue = true)
+    val themeColor by UiState.themeColor
+    val backgroundRepository = remember(context.applicationContext) {
+        ScreenshotBackgroundRepository(context.applicationContext)
+    }
+    val customBackgroundFile = remember(customBackgroundPath) {
+        backgroundRepository.file(customBackgroundPath)
+    }
+    val backgroundModel: Any? = if (disableBackgroundOverLimit && displayItems.size > 10) {
+        null
+    } else {
+        when (screenshotBackgroundMode) {
+            ScreenshotBackgroundMode.FOLLOW_CHAT ->
+                chatBackgroundUrl?.takeIf { showBackground && it.isNotBlank() }
+            ScreenshotBackgroundMode.CUSTOM -> customBackgroundFile
+            ScreenshotBackgroundMode.NONE -> null
+        }
+    }
+    val blurPx = with(LocalDensity.current) { backgroundBlur.dp.toPx() }
+    val legacyBlurPx = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        blurPx
+    } else {
+        0f
+    }
+    val backgroundRequest = remember(backgroundModel, legacyBlurPx) {
+        backgroundModel?.let { model ->
+            ImageRequest.Builder(context)
+                .data(model)
+                .apply {
+                    val url = model as? String
+                    if (url != null && url.contains("jwznb.com")) {
+                        setHeader("Referer", "https://myapp.jwznb.com")
+                    }
+                    if (legacyBlurPx > 0f) {
+                        transformations(ChatBackgroundBlurTransformation(legacyBlurPx))
+                    }
+                }
+                .build()
+        }
+    }
+    LaunchedEffect(backgroundRequest) {
+        backgroundReady.value = backgroundRequest == null
+    }
     val anonymousCache = remember { mutableMapOf<String, String>() }
     var counter by remember { mutableIntStateOf(0) }
+    val hasBackground = backgroundRequest != null
+    val messageBaseColor = if (
+        screenshotBackgroundMode == ScreenshotBackgroundMode.FOLLOW_CHAT &&
+        themeColor == "WHITE"
+    ) {
+        MaterialTheme.colorScheme.surfaceContainer
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
+    val frameColor = if (hasBackground) {
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+    } else {
+        Color.Transparent
+    }
+    val messageColor = if (hasBackground) Color.Transparent else MaterialTheme.colorScheme.surface
     
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = if (hasBackground) messageBaseColor else MaterialTheme.colorScheme.surfaceContainer,
         shape = RoundedCornerShape(16.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // 会话头部
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                if (hideSessionInfo) {
-                    Surface(
-                        modifier = Modifier.size(24.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surface
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(AppIcons.VisibilityOff, contentDescription = null, modifier = Modifier.size(16.dp))
-                        }
-                    }
-                } else {
-                    Avatar(url = chatAvatar, size = 36.dp)
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Column {
-                    Text(
-                        text = if (hideSessionInfo) "会话" else chatName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    if (!hideSessionInfo) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "ID:$chatId",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                        )
-                    }
-                }
+        Box(modifier = Modifier.fillMaxWidth()) {
+            if (backgroundRequest != null) {
+                AsyncImage(
+                    model = backgroundRequest,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .matchParentSize()
+                        .alpha(backgroundOpacity)
+                        .then(
+                            if (
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                                backgroundBlur > 0f
+                            ) {
+                                Modifier.blurBackground(backgroundBlur.dp, BlurredEdgeTreatment.Rectangle)
+                            } else {
+                                Modifier
+                            }
+                        ),
+                    contentScale = ContentScale.Crop,
+                    onSuccess = { backgroundReady.value = true },
+                    onError = { backgroundReady.value = true }
+                )
             }
-
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                displayItems.forEach { item ->
-                    MessageBubble(
-                        message = item.message,
-                        avatarThemeEnabled = bubbleAvatarTheme,
-                        roleLabel = item.roleLabel,
-                        isLastFromSender = item.isLastFromSender,
-                        isFirstFromSender = item.isFirstFromSender,
-                        drawAvatar = item.isFirstFromSender,
-                        hideSenderInfo = hideSenderInfo,
-                        hideMyInfo = hideMyInfo,
-                        hideImages = hideImages,
-                        anonymousNameProvider = { senderId ->
-                            anonymousCache.getOrPut(senderId) {
-                                counter++
-                                "用户$counter"
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(frameColor)
+                        .padding(top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    if (hideSessionInfo) {
+                        Surface(
+                            modifier = Modifier.size(24.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surface
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(AppIcons.VisibilityOff, contentDescription = null, modifier = Modifier.size(16.dp))
                             }
                         }
+                    } else {
+                        Avatar(url = chatAvatar, size = 36.dp)
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Column {
+                        Text(
+                            text = if (hideSessionInfo) "会话" else chatName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (!hideSessionInfo) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "ID:$chatId",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                            )
+                        }
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(messageColor)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        displayItems.forEach { item ->
+                            MessageBubble(
+                                message = item.message,
+                                avatarThemeEnabled = bubbleAvatarTheme,
+                                roleLabel = item.roleLabel,
+                                isLastFromSender = item.isLastFromSender,
+                                isFirstFromSender = item.isFirstFromSender,
+                                drawAvatar = item.isFirstFromSender,
+                                hideSenderInfo = hideSenderInfo,
+                                hideMyInfo = hideMyInfo,
+                                hideImages = hideImages,
+                                anonymousNameProvider = { senderId ->
+                                    anonymousCache.getOrPut(senderId) {
+                                        counter++
+                                        "用户$counter"
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(frameColor)
+                        .padding(top = 8.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "由 Murexide 生成",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
                     )
                 }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .alpha(0.6f)
-                    .padding(top = 8.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "由 Murexide 生成",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                )
             }
         }
     }

@@ -280,6 +280,8 @@ fun ChatScreen(
     val scope = rememberCoroutineScope()
     val clipboardManager = LocalClipboard.current
     val uiState by viewModel.screenState.collectAsStateWithLifecycle()
+    val avatarMenuState by viewModel.avatarMenuState.collectAsStateWithLifecycle()
+    val memberActionState by viewModel.memberActionState.collectAsStateWithLifecycle()
     val themeColor by UiState.themeColor
     val chatBackgroundColor = if (themeColor == "WHITE") {
         MaterialTheme.colorScheme.surfaceContainer
@@ -337,10 +339,12 @@ fun ChatScreen(
     var inputPanelHeightPx by remember { mutableIntStateOf(0) }
 
     var currentMsgHistoryToShow by remember { mutableStateOf<String?>(null) }
+    var reportMessage by remember { mutableStateOf<MessageItem?>(null) }
     currentMsgHistoryToShow?.let {
         EditHistoryDialog(
             token = viewModel.token,
             msgId = it,
+            currentText = uiState.messages.firstOrNull { message -> message.msgId == it }?.content,
             onDismiss = {
                 currentMsgHistoryToShow = null
             }
@@ -954,6 +958,7 @@ fun ChatScreen(
             chatName = chatName,
             chatId = chatId,
             chatAvatar = chatAvatar,
+            chatBackgroundUrl = uiState.backgroundUrl,
             onDismiss = { showScreenshotSheet = false }
         )
     }
@@ -2132,18 +2137,59 @@ fun ChatScreen(
                     showMyAvatar = showMyBubbleAvatarSetting,
                     dividerMsgId = unreadDividerMsgId,
                     onAvatarClick = { message ->
-                        ConversationDetailActivity.start(
-                            context = context,
-                            chatId = message.senderId,
-                            chatType = message.senderType,
-                            chatName = message.senderName,
-                            chatAvatar = message.senderAvatar
-                        )
+                        viewModel.toggleAvatarMenu(message)
                     },
                     onAvatarLongClick = { message ->
                         if (chatType == 2 && !message.isMine) {
                             viewModel.mentionUser(message.senderId, message.senderName)
                         }
+                    },
+                    menuTargetMsgId = avatarMenuState.target?.msgId,
+                    onAvatarMenuDismiss = { msgId -> viewModel.closeAvatarMenu(msgId) },
+                    avatarMenuContent = { message ->
+                        val member = avatarMenuState.member?.takeIf { it.userId == message.senderId }
+                        val isSelf = message.senderId == viewModel.currentUserId
+                        val isBot = message.senderType == 3
+                        val targetPermission = member?.permissionLevel ?: when {
+                            message.senderId == uiState.ownerId -> 100
+                            message.senderId in uiState.adminIds -> 2
+                            else -> 0
+                        }
+                        val canManage = chatType == 2 &&
+                                uiState.permissionLevel >= 2 &&
+                                targetPermission != 100 &&
+                                !isSelf &&
+                                !isBot
+                        val canSetAdmin = chatType == 2 &&
+                                uiState.permissionLevel == 100 &&
+                                targetPermission != 100 &&
+                                !isSelf &&
+                                !isBot
+                        AvatarActionMenuContent(
+                            message = message,
+                            canManage = canManage,
+                            canSetAdmin = canSetAdmin,
+                            isTargetAdmin = targetPermission == 2,
+                            isGagged = member?.isGag == true,
+                            isLoadingMember = avatarMenuState.isLoadingMember,
+                            canReport = !isBot,
+                            onProfile = {
+                                viewModel.closeAvatarMenu()
+                                ConversationDetailActivity.start(
+                                    context = context,
+                                    chatId = message.senderId,
+                                    chatType = message.senderType,
+                                    chatName = message.senderName,
+                                    chatAvatar = message.senderAvatar
+                                )
+                            },
+                            onGagToggle = { viewModel.requestAvatarGag() },
+                            onAdminToggle = { viewModel.requestAvatarAdminToggle() },
+                            onReport = {
+                                viewModel.closeAvatarMenu()
+                                reportMessage = message
+                            }
+                        )
                     },
                     modifier = Modifier
                         .matchParentSize()
@@ -2237,6 +2283,33 @@ fun ChatScreen(
             onDismiss = { viewModel.hideMentionPicker() },
             searchQuery = uiState.mentionPicker.keyword,
             onSearchChange = { viewModel.searchMentionMembers(it) }
+        )
+    }
+
+    MemberManagementDialogs(
+        kickTarget = null,
+        gagTarget = memberActionState.gagTarget,
+        adminTarget = memberActionState.adminTarget,
+        showKickConfirm = false,
+        showGagDialog = memberActionState.showGagDialog,
+        showAdminConfirm = memberActionState.showAdminConfirm,
+        onDismiss = viewModel::dismissMemberActionDialogs,
+        onConfirmKick = {},
+        onConfirmGag = viewModel::confirmGagMember,
+        onConfirmAdminToggle = viewModel::confirmAdminToggle
+    )
+
+    reportMessage?.let { target ->
+        ReportDialog(
+            token = viewModel.token,
+            chatId = target.senderId,
+            chatType = target.senderType.takeIf { it > 0 } ?: 1,
+            chatName = target.senderName.ifBlank { "用户" },
+            onDismiss = { reportMessage = null },
+            onSuccess = {
+                reportMessage = null
+                Toast.makeText(context, "举报已提交，感谢你的反馈", Toast.LENGTH_SHORT).show()
+            }
         )
     }
 

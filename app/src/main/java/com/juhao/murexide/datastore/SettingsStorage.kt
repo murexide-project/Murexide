@@ -31,6 +31,10 @@ enum class LoadingIndicatorStyle {
     CONTAINED, CIRCULAR, WAVY
 }
 
+enum class ScreenshotBackgroundMode {
+    FOLLOW_CHAT, CUSTOM, NONE
+}
+
 internal data class StartupSettings(
     val customBaseUrl: String,
     val appLockEnabled: Boolean,
@@ -78,6 +82,10 @@ class SettingsStorage(private val context: Context) {
         private val SCREENSHOT_HIDE_MY_INFO_KEY = booleanPreferencesKey("screenshot_hide_my_info")
         private val SCREENSHOT_HIDE_SESSION_INFO_KEY = booleanPreferencesKey("screenshot_hide_session_info")
         private val SCREENSHOT_HIDE_IMAGES_KEY = booleanPreferencesKey("screenshot_hide_images")
+        private val SCREENSHOT_BACKGROUND_MODE_KEY = stringPreferencesKey("screenshot_background_mode")
+        private val SCREENSHOT_BACKGROUND_IMAGE_KEY = stringPreferencesKey("screenshot_background_image")
+        private val SCREENSHOT_DISABLE_BACKGROUND_OVER_LIMIT_KEY =
+            booleanPreferencesKey("screenshot_disable_background_over_limit")
         private val CACHE_ENABLED_KEY = booleanPreferencesKey("cache_enabled")
         private val BASE_URL_KEY = stringPreferencesKey("custom_base_url")
         private val WS_ENABLED_KEY = booleanPreferencesKey("ws_enabled")
@@ -297,6 +305,32 @@ class SettingsStorage(private val context: Context) {
     suspend fun getScreenshotHideImages() = getPreference(SCREENSHOT_HIDE_IMAGES_KEY, false)
     suspend fun setScreenshotHideImages(enabled: Boolean) =
         setPreference(SCREENSHOT_HIDE_IMAGES_KEY, enabled)
+
+    val screenshotBackgroundModeFlow: Flow<ScreenshotBackgroundMode> = dataStore.data.map { preferences ->
+        ScreenshotBackgroundMode.entries.firstOrNull {
+            it.name == preferences[SCREENSHOT_BACKGROUND_MODE_KEY]
+        } ?: ScreenshotBackgroundMode.FOLLOW_CHAT
+    }
+    suspend fun getScreenshotBackgroundMode() = screenshotBackgroundModeFlow.first()
+    suspend fun setScreenshotBackgroundMode(mode: ScreenshotBackgroundMode) =
+        setPreference(SCREENSHOT_BACKGROUND_MODE_KEY, mode.name)
+
+    val screenshotBackgroundImageFlow = preferenceFlow(SCREENSHOT_BACKGROUND_IMAGE_KEY, "")
+    suspend fun getScreenshotBackgroundImage() =
+        getPreference(SCREENSHOT_BACKGROUND_IMAGE_KEY, "")
+    suspend fun setScreenshotBackgroundImage(path: String) {
+        dataStore.edit {
+            if (path.isBlank()) it.remove(SCREENSHOT_BACKGROUND_IMAGE_KEY)
+            else it[SCREENSHOT_BACKGROUND_IMAGE_KEY] = path
+        }
+    }
+
+    val screenshotDisableBackgroundOverLimitFlow =
+        preferenceFlow(SCREENSHOT_DISABLE_BACKGROUND_OVER_LIMIT_KEY, true)
+    suspend fun getScreenshotDisableBackgroundOverLimit() =
+        getPreference(SCREENSHOT_DISABLE_BACKGROUND_OVER_LIMIT_KEY, true)
+    suspend fun setScreenshotDisableBackgroundOverLimit(enabled: Boolean) =
+        setPreference(SCREENSHOT_DISABLE_BACKGROUND_OVER_LIMIT_KEY, enabled)
 
     val cacheEnabledFlow = preferenceFlow(CACHE_ENABLED_KEY, true)
     suspend fun getCacheEnabled() = getPreference(CACHE_ENABLED_KEY, true)

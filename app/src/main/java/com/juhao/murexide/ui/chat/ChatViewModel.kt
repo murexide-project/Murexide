@@ -22,6 +22,7 @@ import com.juhao.murexide.repository.MessageRepository
 import com.juhao.murexide.repository.ForwardReceiveRequest
 import com.juhao.murexide.repository.FriendRepository
 import com.juhao.murexide.repository.GroupMemberRepository
+import com.juhao.murexide.repository.GroupRepository
 import com.juhao.murexide.utils.FileDownloader.downloadFileWithProgress
 import com.juhao.murexide.data.*
 import com.juhao.murexide.data.local.LocalCache
@@ -70,6 +71,19 @@ internal data class ChatComposerState(
     val selectionStart: Int = 0,
     val selectionEnd: Int = 0,
     val mentions: List<MentionToken> = emptyList()
+)
+
+data class AvatarMenuState(
+    val target: MessageItem? = null,
+    val member: GroupMember? = null,
+    val isLoadingMember: Boolean = false
+)
+
+data class ChatMemberActionState(
+    val gagTarget: GroupMember? = null,
+    val showGagDialog: Boolean = false,
+    val adminTarget: GroupMember? = null,
+    val showAdminConfirm: Boolean = false
 )
 
 internal fun ChatUiState.withoutComposerFields(): ChatUiState = copy(
@@ -159,6 +173,15 @@ class ChatViewModel(
     private val _recallDialog = MutableStateFlow(RecallDialogState())
     val recallDialog: StateFlow<RecallDialogState> = _recallDialog.asStateFlow()
     private val pendingRecallConfirmations = mutableMapOf<String, CompletableDeferred<Unit>>()
+
+    private val _avatarMenuState = MutableStateFlow(AvatarMenuState())
+    val avatarMenuState: StateFlow<AvatarMenuState> = _avatarMenuState.asStateFlow()
+
+    private val _memberActionState = MutableStateFlow(ChatMemberActionState())
+    val memberActionState: StateFlow<ChatMemberActionState> = _memberActionState.asStateFlow()
+
+    private var avatarMemberJob: Job? = null
+    private val groupRepository = GroupRepository()
 
     private val _stickerPanel = MutableStateFlow(StickerPanelState())
     val stickerPanel: StateFlow<StickerPanelState> = _stickerPanel.asStateFlow()
@@ -2361,6 +2384,197 @@ class ChatViewModel(
     }
 
     fun updateNickName(value: String) = _uiState.update { it.copy(myGroupNickname = value) }
+
+    fun toggleAvatarMenu(message: MessageItem) {
+        if (_avatarMenuState.value.target?.msgId == message.msgId) {
+            closeAvatarMenu()
+        } else {
+            openAvatarMenu(message)
+        }
+    }
+
+    fun openAvatarMenu(message: MessageItem) {
+        val state = _uiState.value
+        val cached = state.groupMembers.members.firstOrNull { it.userId == message.senderId }
+        val member = cached ?: GroupMember(
+            userId = message.senderId,
+            name = message.senderName,
+            avatarUrl = message.senderAvatar,
+            permissionLevel = when {
+                message.senderId == state.ownerId -> 100
+                message.senderId in state.adminIds -> 2
+                else -> 0
+            }
+        )
+        val shouldFetch = chatType == 2 && message.senderType != 3 && cached == null
+        avatarMemberJob?.cancel()
+        avatarMemberJob = null
+        _avatarMenuState.value = AvatarMenuState(
+            target = message,
+            member = member,
+            isLoadingMember = shouldFetch
+        )
+        if (shouldFetch) {
+            avatarMemberJob = viewModelScope.launch {
+                val fetched = fetchAvatarMember(message)
+                _avatarMenuState.update { current ->
+                    if (current.target?.msgId != message.msgId) {
+                        current
+                    } else {
+                        current.copy(
+                            member = fetched ?: current.member,
+                            isLoadingMember = false
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun closeAvatarMenu(expectedMsgId: String? = null) {
+        if (expectedMsgId != null && _avatarMenuState.value.target?.msgId != expectedMsgId) return
+        avatarMemberJob?.cancel()
+        avatarMemberJob = null
+        _avatarMenuState.value = AvatarMenuState()
+    }
+
+    private suspend fun fetchAvatarMember(message: MessageItem): GroupMember? {
+        val byName = groupMemberRepository.listMembers(
+            token = token,
+            groupId = chatId,
+            page = 1,
+            size = 50,
+            keywords = message.senderName
+        ).getOrNull()?.firstOrNull { it.userId == message.senderId }
+        if (byName != null) return byName
+        return groupMemberRepository.listMembers(
+            token = token,
+            groupId = chatId,
+            page = 1,
+            size = 50,
+            keywords = message.senderId
+        ).getOrNull()?.firstOrNull { it.userId == message.senderId }
+    }
+
+    private fun canManageAvatarMember(member: GroupMember): Boolean {
+        val target = _avatarMenuState.value.target ?: return false
+        return chatType == 2 &&
+                _uiState.value.permissionLevel >= 2 &&
+                member.permissionLevel != 100 &&
+                target.senderId != currentUserId &&
+                target.senderType != 3
+    }
+
+    private fun canSetAvatarAdmin(member: GroupMember): Boolean {
+        val target = _avatarMenuState.value.target ?: return false
+        return chatType == 2 &&
+                _uiState.value.permissionLevel == 100 &&
+                member.permissionLevel != 100 &&
+                target.senderId != currentUserId &&
+                target.senderType != 3
+    }
+
+    fun requestAvatarGag() {
+        if (_avatarMenuState.value.isLoadingMember) return
+        val member = _avatarMenuState.value.member ?: return
+        if (!canManageAvatarMember(member)) return
+        _memberActionState.update { it.copy(gagTarget = member, showGagDialog = true) }
+        closeAvatarMenu()
+    }
+
+    fun requestAvatarAdminToggle() {
+        if (_avatarMenuState.value.isLoadingMember) return
+        val member = _avatarMenuState.value.member ?: return
+        if (!canSetAvatarAdmin(member)) return
+        _memberActionState.update { it.copy(adminTarget = member, showAdminConfirm = true) }
+        closeAvatarMenu()
+    }
+
+    fun dismissMemberActionDialogs() {
+        _memberActionState.value = ChatMemberActionState()
+    }
+
+    fun confirmGagMember(duration: Int) {
+        val target = _memberActionState.value.gagTarget ?: return
+        dismissMemberActionDialogs()
+        viewModelScope.launch {
+            groupRepository.gagMember(token, chatId, target.userId, duration)
+                .onSuccess {
+                    val isGag = duration != 0
+                    _uiState.update { state ->
+                        state.copy(
+                            groupMembers = state.groupMembers.copy(
+                                members = state.groupMembers.members.map { member ->
+                                    if (member.userId == target.userId) {
+                                        member.copy(isGag = isGag)
+                                    } else {
+                                        member
+                                    }
+                                }
+                            )
+                        )
+                    }
+                    _avatarMenuState.update { state ->
+                        val member = state.member
+                        if (member != null && member.userId == target.userId) {
+                            state.copy(member = member.copy(isGag = isGag))
+                        } else {
+                            state
+                        }
+                    }
+                    _toastMessage.emit("${target.name} ${if (isGag) "已禁言" else "已取消禁言"}")
+                }
+                .onFailure { error ->
+                    _toastMessage.emit(error.message ?: "禁言操作失败")
+                }
+        }
+    }
+
+    fun confirmAdminToggle() {
+        val target = _memberActionState.value.adminTarget ?: return
+        if (chatType != 2 || _uiState.value.permissionLevel != 100 || target.permissionLevel == 100) {
+            dismissMemberActionDialogs()
+            return
+        }
+        val makeAdmin = target.permissionLevel != 2
+        dismissMemberActionDialogs()
+        viewModelScope.launch {
+            groupRepository.setAdmin(token, chatId, target.userId, makeAdmin)
+                .onSuccess {
+                    val newLevel = if (makeAdmin) 2 else 0
+                    _uiState.update { state ->
+                        state.copy(
+                            adminIds = if (makeAdmin) {
+                                state.adminIds + target.userId
+                            } else {
+                                state.adminIds - target.userId
+                            },
+                            groupMembers = state.groupMembers.copy(
+                                members = state.groupMembers.members.map { member ->
+                                    if (member.userId == target.userId) {
+                                        member.copy(permissionLevel = newLevel)
+                                    } else {
+                                        member
+                                    }
+                                }
+                            )
+                        )
+                    }
+                    _avatarMenuState.update { state ->
+                        val member = state.member
+                        if (member != null && member.userId == target.userId) {
+                            state.copy(member = member.copy(permissionLevel = newLevel))
+                        } else {
+                            state
+                        }
+                    }
+                    _toastMessage.emit("${target.name} ${if (makeAdmin) "已设为管理员" else "已取消管理员"}")
+                }
+                .onFailure { error ->
+                    _toastMessage.emit(error.message ?: "设置管理员失败")
+                }
+        }
+    }
 
     fun loadGroupMembers(refresh: Boolean = false) {
         val state = _uiState.value.groupMembers

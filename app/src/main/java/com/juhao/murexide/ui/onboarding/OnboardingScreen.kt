@@ -11,7 +11,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -19,6 +18,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -44,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.juhao.murexide.R
 import com.juhao.murexide.ui.icons.AppIcons
+import com.juhao.murexide.utils.BrowserLauncher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
@@ -78,6 +81,12 @@ private val onboardingPages = listOf(
         title = "按你的方式使用",
         description = "动态取色、液体玻璃、插件扩展、应用锁与多账号切换，设置里都能找到。",
         features = listOf("动态取色", "插件扩展", "应用锁")
+    ),
+    OnboardingPage(
+        eyebrow = "开源与声明",
+        title = "兴趣使然，源码开放",
+        description = "仅为个人兴趣开发，只可用于学习和测试，请于下载后 24 小时内删除。API 均来自官方网站，不提供任何破解内容。",
+        features = listOf("兴趣开发", "仅供学习", "不提供破解")
     )
 )
 
@@ -168,10 +177,22 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                 AnimatedContent(
                     targetState = isLastPage,
                     transitionSpec = {
-                        (fadeIn(tween(durationMillis = 200)) +
-                                scaleIn(initialScale = 0.9f)) togetherWith
+                        (fadeIn(tween(durationMillis = 180)) +
+                                scaleIn(
+                                    initialScale = 0.85f,
+                                    animationSpec = spring(
+                                        dampingRatio = 0.55f,
+                                        stiffness = 400f
+                                    )
+                                )) togetherWith
                                 (fadeOut(tween(durationMillis = 120)) +
-                                        scaleOut(targetScale = 0.9f))
+                                        scaleOut(
+                                            targetScale = 0.85f,
+                                            animationSpec = spring(
+                                                dampingRatio = 0.7f,
+                                                stiffness = 400f
+                                            )
+                                        ))
                     },
                     label = "primary_button_label"
                 ) { last ->
@@ -258,24 +279,15 @@ private fun OnboardingPageContent(
 ) {
     val pageOffset = ((pagerState.currentPage - index) + pagerState.currentPageOffsetFraction).absoluteValue
     val isNearby = pageOffset < 0.98f
-    val reveal = remember { Animatable(0f) }
-
-    LaunchedEffect(isNearby) {
-        if (isNearby) {
-            reveal.snapTo(0f)
-            reveal.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(
-                    durationMillis = 900,
-                    easing = FastOutSlowInEasing
-                )
-            )
-        } else {
-            reveal.snapTo(0f)
-        }
-    }
-
-    val progressValue = reveal.value
+    val heroEntrance = rememberEntrance(
+        active = isNearby,
+        dampingRatio = 0.58f,
+        stiffness = 260f
+    )
+    val eyebrowEntrance = rememberEntrance(isNearby, delayMillis = 90)
+    val titleEntrance = rememberEntrance(isNearby, delayMillis = 170)
+    val descriptionEntrance = rememberEntrance(isNearby, delayMillis = 250)
+    val featuresEntrance = rememberEntrance(isNearby, delayMillis = 330)
 
     Column(
         modifier = Modifier
@@ -292,11 +304,12 @@ private fun OnboardingPageContent(
         ) {
             OnboardingHero(
                 index = index,
-                progress = progressValue,
+                active = isNearby,
                 modifier = Modifier.graphicsLayer {
-                    val progress = elementProgress(progressValue, 0)
-                    alpha = progress
-                    translationY = (1f - progress) * 24.dp.toPx()
+                    alpha = heroEntrance.coerceIn(0f, 1f)
+                    translationY = (1f - heroEntrance) * 24.dp.toPx()
+                    scaleX = lerp(0.92f, 1f, heroEntrance)
+                    scaleY = lerp(0.92f, 1f, heroEntrance)
                 }
             )
         }
@@ -306,9 +319,8 @@ private fun OnboardingPageContent(
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.graphicsLayer {
-                val progress = elementProgress(progressValue, 1)
-                alpha = progress
-                translationY = (1f - progress) * 18.dp.toPx()
+                alpha = eyebrowEntrance.coerceIn(0f, 1f)
+                translationY = (1f - eyebrowEntrance) * 16.dp.toPx()
             }
         )
         Spacer(Modifier.height(10.dp))
@@ -319,9 +331,8 @@ private fun OnboardingPageContent(
             textAlign = TextAlign.Center,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.graphicsLayer {
-                val progress = elementProgress(progressValue, 2)
-                alpha = progress
-                translationY = (1f - progress) * 18.dp.toPx()
+                alpha = titleEntrance.coerceIn(0f, 1f)
+                translationY = (1f - titleEntrance) * 16.dp.toPx()
             }
         )
         Spacer(Modifier.height(12.dp))
@@ -331,31 +342,47 @@ private fun OnboardingPageContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.graphicsLayer {
-                val progress = elementProgress(progressValue, 3)
-                alpha = progress
-                translationY = (1f - progress) * 18.dp.toPx()
+                alpha = descriptionEntrance.coerceIn(0f, 1f)
+                translationY = (1f - descriptionEntrance) * 16.dp.toPx()
             }
         )
         Spacer(Modifier.height(18.dp))
         OnboardingFeatures(
             features = page.features,
             modifier = Modifier.graphicsLayer {
-                val progress = elementProgress(progressValue, 4)
-                alpha = progress
-                translationY = (1f - progress) * 18.dp.toPx()
+                alpha = featuresEntrance.coerceIn(0f, 1f)
+                translationY = (1f - featuresEntrance) * 16.dp.toPx()
             }
         )
         Spacer(Modifier.height(12.dp))
     }
 }
 
-private fun elementProgress(progress: Float, index: Int): Float {
-    val start = index * 0.08f
-    return ((progress - start) / 0.6f).coerceIn(0f, 1f)
-}
-
-private fun stagedProgress(progress: Float, delay: Float, duration: Float): Float {
-    return ((progress - delay) / duration).coerceIn(0f, 1f)
+@Composable
+private fun rememberEntrance(
+    active: Boolean,
+    delayMillis: Int = 0,
+    dampingRatio: Float = 0.62f,
+    stiffness: Float = 360f
+): Float {
+    val animation = remember { Animatable(0f) }
+    LaunchedEffect(active) {
+        if (active) {
+            if (delayMillis > 0) {
+                delay(delayMillis.toLong())
+            }
+            animation.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = dampingRatio,
+                    stiffness = stiffness
+                )
+            )
+        } else {
+            animation.snapTo(0f)
+        }
+    }
+    return animation.value
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -400,6 +427,10 @@ private fun PageIndicator(
             val selected = index == current
             val width by animateDpAsState(
                 targetValue = if (selected) 28.dp else 8.dp,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium
+                ),
                 label = "page_indicator_width"
             )
             Box(
@@ -420,14 +451,15 @@ private fun PageIndicator(
 @Composable
 private fun OnboardingHero(
     index: Int,
-    progress: Float,
+    active: Boolean,
     modifier: Modifier = Modifier
 ) {
     when (index) {
-        0 -> WelcomeHero(progress, modifier)
-        1 -> ChatHero(progress, modifier)
-        2 -> DiscoverHero(progress, modifier)
-        else -> PersonalizeHero(progress, modifier)
+        0 -> WelcomeHero(active, modifier)
+        1 -> ChatHero(active, modifier)
+        2 -> DiscoverHero(active, modifier)
+        3 -> PersonalizeHero(active, modifier)
+        else -> RepositoryHero(active, modifier)
     }
 }
 
@@ -468,19 +500,19 @@ private fun HeroStage(
 
 @Composable
 private fun WelcomeHero(
-    progress: Float,
+    active: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val backProgress = stagedProgress(progress, 0.04f, 0.42f)
-    val frontProgress = stagedProgress(progress, 0.16f, 0.42f)
-    val firstBadgeProgress = stagedProgress(progress, 0.34f, 0.38f)
-    val secondBadgeProgress = stagedProgress(progress, 0.46f, 0.38f)
+    val backProgress = rememberEntrance(active, dampingRatio = 0.55f, stiffness = 320f)
+    val frontProgress = rememberEntrance(active, delayMillis = 90, dampingRatio = 0.55f, stiffness = 320f)
+    val firstBadgeProgress = rememberEntrance(active, delayMillis = 230, dampingRatio = 0.52f, stiffness = 340f)
+    val secondBadgeProgress = rememberEntrance(active, delayMillis = 310, dampingRatio = 0.52f, stiffness = 340f)
     HeroStage(modifier = modifier) {
         Box(
             modifier = Modifier
                 .size(172.dp)
                 .graphicsLayer {
-                    alpha = backProgress
+                    alpha = backProgress.coerceIn(0f, 1f)
                     rotationZ = lerp(-18f, -8f, backProgress)
                     scaleX = lerp(0.7f, 1f, backProgress)
                     scaleY = lerp(0.7f, 1f, backProgress)
@@ -492,7 +524,7 @@ private fun WelcomeHero(
             modifier = Modifier
                 .size(158.dp)
                 .graphicsLayer {
-                    alpha = frontProgress
+                    alpha = frontProgress.coerceIn(0f, 1f)
                     scaleX = lerp(0.78f, 1f, frontProgress)
                     scaleY = lerp(0.78f, 1f, frontProgress)
                 }
@@ -515,7 +547,7 @@ private fun WelcomeHero(
                 .align(Alignment.TopStart)
                 .offset(x = 38.dp, y = 62.dp)
                 .graphicsLayer {
-                    alpha = firstBadgeProgress
+                    alpha = firstBadgeProgress.coerceIn(0f, 1f)
                     translationX = lerp(-28.dp.toPx(), 0f, firstBadgeProgress)
                     translationY = lerp(18.dp.toPx(), 0f, firstBadgeProgress)
                     scaleX = lerp(0.6f, 1f, firstBadgeProgress)
@@ -528,7 +560,7 @@ private fun WelcomeHero(
                 .align(Alignment.BottomEnd)
                 .offset(x = (-34).dp, y = (-66).dp)
                 .graphicsLayer {
-                    alpha = secondBadgeProgress
+                    alpha = secondBadgeProgress.coerceIn(0f, 1f)
                     translationX = lerp(28.dp.toPx(), 0f, secondBadgeProgress)
                     translationY = lerp(18.dp.toPx(), 0f, secondBadgeProgress)
                     scaleX = lerp(0.6f, 1f, secondBadgeProgress)
@@ -561,12 +593,12 @@ private fun FloatingIconBadge(
 
 @Composable
 private fun ChatHero(
-    progress: Float,
+    active: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val firstProgress = stagedProgress(progress, 0.14f, 0.36f)
-    val secondProgress = stagedProgress(progress, 0.28f, 0.36f)
-    val thirdProgress = stagedProgress(progress, 0.42f, 0.36f)
+    val firstProgress = rememberEntrance(active, delayMillis = 80, dampingRatio = 0.55f, stiffness = 320f)
+    val secondProgress = rememberEntrance(active, delayMillis = 170, dampingRatio = 0.55f, stiffness = 320f)
+    val thirdProgress = rememberEntrance(active, delayMillis = 260, dampingRatio = 0.55f, stiffness = 320f)
     HeroStage(modifier = modifier) {
         Box(
             modifier = Modifier
@@ -583,7 +615,7 @@ private fun ChatHero(
                 fromMe = false,
                 bubbleWidth = 118.dp,
                 modifier = Modifier.graphicsLayer {
-                    alpha = firstProgress
+                    alpha = firstProgress.coerceIn(0f, 1f)
                     translationX = lerp(-32.dp.toPx(), 0f, firstProgress)
                     translationY = lerp(16.dp.toPx(), 0f, firstProgress)
                     scaleX = lerp(0.86f, 1f, firstProgress)
@@ -595,7 +627,7 @@ private fun ChatHero(
                 fromMe = true,
                 bubbleWidth = 138.dp,
                 modifier = Modifier.graphicsLayer {
-                    alpha = secondProgress
+                    alpha = secondProgress.coerceIn(0f, 1f)
                     translationX = lerp(32.dp.toPx(), 0f, secondProgress)
                     translationY = lerp(16.dp.toPx(), 0f, secondProgress)
                     scaleX = lerp(0.86f, 1f, secondProgress)
@@ -607,7 +639,7 @@ private fun ChatHero(
                 fromMe = false,
                 bubbleWidth = 96.dp,
                 modifier = Modifier.graphicsLayer {
-                    alpha = thirdProgress
+                    alpha = thirdProgress.coerceIn(0f, 1f)
                     translationX = lerp(-32.dp.toPx(), 0f, thirdProgress)
                     translationY = lerp(16.dp.toPx(), 0f, thirdProgress)
                     scaleX = lerp(0.86f, 1f, thirdProgress)
@@ -699,13 +731,13 @@ private fun ChatAvatar(icon: ImageVector) {
 
 @Composable
 private fun DiscoverHero(
-    progress: Float,
+    active: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val firstProgress = stagedProgress(progress, 0.12f, 0.4f)
-    val secondProgress = stagedProgress(progress, 0.22f, 0.4f)
-    val thirdProgress = stagedProgress(progress, 0.32f, 0.4f)
-    val fourthProgress = stagedProgress(progress, 0.42f, 0.4f)
+    val firstProgress = rememberEntrance(active, delayMillis = 70, dampingRatio = 0.55f, stiffness = 320f)
+    val secondProgress = rememberEntrance(active, delayMillis = 140, dampingRatio = 0.55f, stiffness = 320f)
+    val thirdProgress = rememberEntrance(active, delayMillis = 210, dampingRatio = 0.55f, stiffness = 320f)
+    val fourthProgress = rememberEntrance(active, delayMillis = 280, dampingRatio = 0.55f, stiffness = 320f)
     HeroStage(modifier = modifier) {
         Box(
             modifier = Modifier
@@ -729,7 +761,7 @@ private fun DiscoverHero(
                     modifier = Modifier
                         .weight(1f)
                         .graphicsLayer {
-                            alpha = firstProgress
+                            alpha = firstProgress.coerceIn(0f, 1f)
                             scaleX = lerp(0.7f, 1f, firstProgress)
                             scaleY = lerp(0.7f, 1f, firstProgress)
                             rotationZ = lerp(-6f, 0f, firstProgress)
@@ -744,7 +776,7 @@ private fun DiscoverHero(
                     modifier = Modifier
                         .weight(1f)
                         .graphicsLayer {
-                            alpha = secondProgress
+                            alpha = secondProgress.coerceIn(0f, 1f)
                             scaleX = lerp(0.7f, 1f, secondProgress)
                             scaleY = lerp(0.7f, 1f, secondProgress)
                             rotationZ = lerp(6f, 0f, secondProgress)
@@ -764,7 +796,7 @@ private fun DiscoverHero(
                     modifier = Modifier
                         .weight(1f)
                         .graphicsLayer {
-                            alpha = thirdProgress
+                            alpha = thirdProgress.coerceIn(0f, 1f)
                             scaleX = lerp(0.7f, 1f, thirdProgress)
                             scaleY = lerp(0.7f, 1f, thirdProgress)
                             rotationZ = lerp(-6f, 0f, thirdProgress)
@@ -779,7 +811,7 @@ private fun DiscoverHero(
                     modifier = Modifier
                         .weight(1f)
                         .graphicsLayer {
-                            alpha = fourthProgress
+                            alpha = fourthProgress.coerceIn(0f, 1f)
                             scaleX = lerp(0.7f, 1f, fourthProgress)
                             scaleY = lerp(0.7f, 1f, fourthProgress)
                             rotationZ = lerp(6f, 0f, fourthProgress)
@@ -824,16 +856,16 @@ private fun DiscoverTile(
 
 @Composable
 private fun PersonalizeHero(
-    progress: Float,
+    active: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val firstSwatch = stagedProgress(progress, 0.1f, 0.35f)
-    val secondSwatch = stagedProgress(progress, 0.18f, 0.35f)
-    val thirdSwatch = stagedProgress(progress, 0.26f, 0.35f)
-    val fourthSwatch = stagedProgress(progress, 0.34f, 0.35f)
-    val firstRow = stagedProgress(progress, 0.4f, 0.35f)
-    val secondRow = stagedProgress(progress, 0.5f, 0.35f)
-    val lockToggle = stagedProgress(progress, 0.58f, 0.3f)
+    val firstSwatch = rememberEntrance(active, delayMillis = 60, dampingRatio = 0.5f, stiffness = 340f)
+    val secondSwatch = rememberEntrance(active, delayMillis = 120, dampingRatio = 0.5f, stiffness = 340f)
+    val thirdSwatch = rememberEntrance(active, delayMillis = 180, dampingRatio = 0.5f, stiffness = 340f)
+    val fourthSwatch = rememberEntrance(active, delayMillis = 240, dampingRatio = 0.5f, stiffness = 340f)
+    val firstRow = rememberEntrance(active, delayMillis = 300, dampingRatio = 0.6f, stiffness = 340f)
+    val secondRow = rememberEntrance(active, delayMillis = 380, dampingRatio = 0.6f, stiffness = 340f)
+    val lockToggle = rememberEntrance(active, delayMillis = 430, dampingRatio = 0.55f, stiffness = 340f)
     HeroStage(modifier = modifier) {
         Box(
             modifier = Modifier
@@ -853,7 +885,7 @@ private fun PersonalizeHero(
                 ColorSwatch(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.graphicsLayer {
-                        alpha = firstSwatch
+                        alpha = firstSwatch.coerceIn(0f, 1f)
                         translationY = lerp(-22.dp.toPx(), 0f, firstSwatch)
                         scaleX = lerp(0.3f, 1f, firstSwatch)
                         scaleY = lerp(0.3f, 1f, firstSwatch)
@@ -862,7 +894,7 @@ private fun PersonalizeHero(
                 ColorSwatch(
                     color = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.graphicsLayer {
-                        alpha = secondSwatch
+                        alpha = secondSwatch.coerceIn(0f, 1f)
                         translationY = lerp(-22.dp.toPx(), 0f, secondSwatch)
                         scaleX = lerp(0.3f, 1f, secondSwatch)
                         scaleY = lerp(0.3f, 1f, secondSwatch)
@@ -871,7 +903,7 @@ private fun PersonalizeHero(
                 ColorSwatch(
                     color = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.graphicsLayer {
-                        alpha = thirdSwatch
+                        alpha = thirdSwatch.coerceIn(0f, 1f)
                         translationY = lerp(-22.dp.toPx(), 0f, thirdSwatch)
                         scaleX = lerp(0.3f, 1f, thirdSwatch)
                         scaleY = lerp(0.3f, 1f, thirdSwatch)
@@ -880,7 +912,7 @@ private fun PersonalizeHero(
                 ColorSwatch(
                     color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.graphicsLayer {
-                        alpha = fourthSwatch
+                        alpha = fourthSwatch.coerceIn(0f, 1f)
                         translationY = lerp(-22.dp.toPx(), 0f, fourthSwatch)
                         scaleX = lerp(0.3f, 1f, fourthSwatch)
                         scaleY = lerp(0.3f, 1f, fourthSwatch)
@@ -892,7 +924,7 @@ private fun PersonalizeHero(
                 label = "应用锁",
                 toggleProgress = lockToggle,
                 modifier = Modifier.graphicsLayer {
-                    alpha = firstRow
+                    alpha = firstRow.coerceIn(0f, 1f)
                     translationY = (1f - firstRow) * 16.dp.toPx()
                 }
             )
@@ -901,7 +933,7 @@ private fun PersonalizeHero(
                 label = "插件",
                 toggleProgress = 0f,
                 modifier = Modifier.graphicsLayer {
-                    alpha = secondRow
+                    alpha = secondRow.coerceIn(0f, 1f)
                     translationY = (1f - secondRow) * 16.dp.toPx()
                 }
             )
@@ -929,15 +961,16 @@ private fun SettingPreviewRow(
     toggleProgress: Float,
     modifier: Modifier = Modifier
 ) {
+    val toggle = toggleProgress.coerceIn(0f, 1f)
     val trackColor = lerpColor(
         MaterialTheme.colorScheme.surfaceVariant,
         MaterialTheme.colorScheme.primary,
-        toggleProgress
+        toggle
     )
     val thumbColor = lerpColor(
         MaterialTheme.colorScheme.onSurfaceVariant,
         MaterialTheme.colorScheme.onPrimary,
-        toggleProgress
+        toggle
     )
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -955,7 +988,7 @@ private fun SettingPreviewRow(
                 tint = lerpColor(
                     MaterialTheme.colorScheme.onSurfaceVariant,
                     MaterialTheme.colorScheme.primary,
-                    toggleProgress
+                    toggle
                 )
             )
             Spacer(Modifier.width(8.dp))
@@ -978,12 +1011,120 @@ private fun SettingPreviewRow(
                     modifier = Modifier
                         .size(18.dp)
                         .graphicsLayer {
-                            translationX = toggleProgress * 16.dp.toPx()
+                            translationX = toggle * 16.dp.toPx()
                         }
                         .clip(CircleShape)
                         .background(thumbColor)
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun RepositoryHero(
+    active: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val cardProgress = rememberEntrance(active, delayMillis = 70, dampingRatio = 0.55f, stiffness = 320f)
+    val badgeProgress = rememberEntrance(active, delayMillis = 230, dampingRatio = 0.52f, stiffness = 340f)
+    HeroStage(modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .width(240.dp)
+                .height(150.dp)
+                .graphicsLayer {
+                    alpha = cardProgress.coerceIn(0f, 1f)
+                    scaleX = lerp(0.75f, 1f, cardProgress)
+                    scaleY = lerp(0.75f, 1f, cardProgress)
+                    translationY = lerp(24.dp.toPx(), 0f, cardProgress)
+                }
+                .clip(RoundedCornerShape(40.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .clickable {
+                    BrowserLauncher.open(
+                        context,
+                        "https://github.com/murexide-project/Murexide"
+                    )
+                }
+                .padding(20.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Code,
+                            contentDescription = null,
+                            modifier = Modifier.size(26.dp),
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "GitHub",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "Murexide",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Icon(
+                        imageVector = AppIcons.ChevronRight,
+                        contentDescription = "打开仓库",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "murexide-project",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = "查看源码",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+        }
+        FloatingIconBadge(
+            icon = AppIcons.Star,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = (-8).dp, y = (-36).dp)
+                .graphicsLayer {
+                    alpha = badgeProgress.coerceIn(0f, 1f)
+                    translationX = lerp(30.dp.toPx(), 0f, badgeProgress)
+                    translationY = lerp(16.dp.toPx(), 0f, badgeProgress)
+                    scaleX = lerp(0.6f, 1f, badgeProgress)
+                    scaleY = lerp(0.6f, 1f, badgeProgress)
+                }
+        )
     }
 }

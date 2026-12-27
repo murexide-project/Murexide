@@ -82,6 +82,7 @@ object AppIcons {
     val Explore get() = MaterialSymbols.Rounded.Explore
     val Face get() = MaterialSymbols.Rounded.Face
     val Favorite get() = MaterialSymbols.Rounded.Favorite
+    val Flip get() = MaterialSymbols.Rounded.Flip
     val FileDownload get() = MaterialSymbols.Rounded.File_download
     val FileUpload get() = MaterialSymbols.Rounded.File_upload
     val Fingerprint get() = MaterialSymbols.Rounded.Fingerprint

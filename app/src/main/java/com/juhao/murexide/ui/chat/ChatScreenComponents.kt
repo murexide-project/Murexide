@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
@@ -16,11 +17,13 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -39,6 +42,7 @@ import com.juhao.murexide.data.MessageDisplayItem
 import com.juhao.murexide.data.MessageItem
 import com.juhao.murexide.data.reconcileLoadedMessages
 import com.juhao.murexide.ui.components.Avatar
+import com.juhao.murexide.ui.components.ExpressiveDropdownMenu
 import com.juhao.murexide.ui.icons.AppIcons
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -232,6 +236,9 @@ internal fun FloatingAvatarsLayer(
     dividerMsgId: String? = null,
     onAvatarClick: (MessageItem) -> Unit,
     onAvatarLongClick: (MessageItem) -> Unit,
+    menuTargetMsgId: String? = null,
+    onAvatarMenuDismiss: (String) -> Unit = {},
+    avatarMenuContent: @Composable ColumnScope.(MessageItem) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -285,7 +292,10 @@ internal fun FloatingAvatarsLayer(
                     avatarSize = avatarSize,
                     yPx = yPx,
                     onAvatarClick = onAvatarClick,
-                    onAvatarLongClick = onAvatarLongClick
+                    onAvatarLongClick = onAvatarLongClick,
+                    menuOpen = menuTargetMsgId == anchor.message.msgId,
+                    onAvatarMenuDismiss = onAvatarMenuDismiss,
+                    avatarMenuContent = avatarMenuContent
                 )
             }
         }
@@ -299,11 +309,22 @@ private fun BoxScope.FloatingAvatarItem(
     avatarSize: Dp,
     yPx: () -> Float,
     onAvatarClick: (MessageItem) -> Unit,
-    onAvatarLongClick: (MessageItem) -> Unit
+    onAvatarLongClick: (MessageItem) -> Unit,
+    menuOpen: Boolean,
+    onAvatarMenuDismiss: (String) -> Unit,
+    avatarMenuContent: @Composable ColumnScope.(MessageItem) -> Unit
 ) {
     val currentOnClick by rememberUpdatedState(onAvatarClick)
     val currentOnLongClick by rememberUpdatedState(onAvatarLongClick)
+    val currentOnMenuDismiss by rememberUpdatedState(onAvatarMenuDismiss)
+    val currentMenuContent by rememberUpdatedState(avatarMenuContent)
     val interactionSource = remember { MutableInteractionSource() }
+
+    DisposableEffect(menuOpen) {
+        onDispose {
+            if (menuOpen) currentOnMenuDismiss(message.msgId)
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -322,6 +343,69 @@ private fun BoxScope.FloatingAvatarItem(
         Avatar(
             url = message.senderAvatar,
             size = avatarSize
+        )
+        if (menuOpen) {
+            ExpressiveDropdownMenu(
+                expanded = true,
+                onDismissRequest = { currentOnMenuDismiss(message.msgId) }
+            ) {
+                currentMenuContent(message)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ColumnScope.AvatarActionMenuContent(
+    message: MessageItem,
+    canManage: Boolean,
+    canSetAdmin: Boolean,
+    isTargetAdmin: Boolean,
+    isGagged: Boolean,
+    isLoadingMember: Boolean,
+    canReport: Boolean,
+    onProfile: () -> Unit,
+    onGagToggle: () -> Unit,
+    onAdminToggle: () -> Unit,
+    onReport: () -> Unit
+) {
+    DropdownMenuItem(
+        text = { Text(message.senderName.ifBlank { "用户" }) },
+        leadingIcon = {
+            Avatar(
+                url = message.senderAvatar,
+                size = 24.dp
+            )
+        },
+        onClick = onProfile
+    )
+    if (canManage) {
+        DropdownMenuItem(
+            text = { Text(if (isGagged) "取消禁言" else "禁言") },
+            leadingIcon = { Icon(AppIcons.MicOff, null) },
+            onClick = onGagToggle,
+            enabled = !isLoadingMember
+        )
+    }
+    if (canSetAdmin) {
+        DropdownMenuItem(
+            text = { Text(if (isTargetAdmin) "取消管理员" else "设置管理员") },
+            leadingIcon = { Icon(AppIcons.AdminPanelSettings, null) },
+            onClick = onAdminToggle,
+            enabled = !isLoadingMember
+        )
+    }
+    if (canReport) {
+        DropdownMenuItem(
+            text = { Text("举报", color = MaterialTheme.colorScheme.error) },
+            leadingIcon = {
+                Icon(
+                    AppIcons.Report,
+                    null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            onClick = onReport
         )
     }
 }
