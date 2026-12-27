@@ -177,6 +177,7 @@ dependencies {
     implementation(libs.multiplatform.markdown.renderer)
     implementation(libs.multiplatform.markdown.renderer.m3)
     implementation(libs.multiplatform.markdown.renderer.coil2)
+    implementation(libs.latex.renderer)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

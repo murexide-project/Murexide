@@ -17,6 +17,7 @@ ksp = "2.3.16"
 multiplatformMarkdownRenderer = "0.47.0-rc01"
 multiplatformMarkdownRendererM3 = "0.47.0-rc01"
 multiplatformMarkdownRendererCoil2 = "0.47.0-rc01"
+latex = "1.8.0"
 navigation = "2.9.8"
 haze = "2.3.0"
 backdrop = "2.0.2"
@@ -52,6 +53,7 @@ androidx-compose-material3-adaptive-navigation-suite = { group = "androidx.compo
 multiplatform-markdown-renderer-coil2 = { module = "com.mikepenz:multiplatform-markdown-renderer-coil2", version.ref = "multiplatformMarkdownRendererCoil2" }
 multiplatform-markdown-renderer-m3 = { module = "com.mikepenz:multiplatform-markdown-renderer-m3", version.ref = "multiplatformMarkdownRendererM3" }
 multiplatform-markdown-renderer = { module = "com.mikepenz:multiplatform-markdown-renderer", version.ref = "multiplatformMarkdownRenderer" }
+latex-renderer = { group = "io.github.huarangmeng", name = "latex-renderer", version.ref = "latex" }
 
 # OkHttp3
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }

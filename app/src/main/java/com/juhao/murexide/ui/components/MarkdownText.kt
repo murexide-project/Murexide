@@ -15,7 +15,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -36,10 +40,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -52,6 +60,10 @@ import com.mikepenz.markdown.model.MarkdownState
 import com.mikepenz.markdown.model.ReferenceLinkHandler
 import com.mikepenz.markdown.model.rememberMarkdownState
 import com.mikepenz.markdown.m3.markdownTypography
+import com.hrm.latex.renderer.Latex
+import com.hrm.latex.renderer.LatexAutoWrap
+import com.hrm.latex.renderer.measure.rememberLatexMeasurer
+import com.hrm.latex.renderer.model.LatexConfig
 import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.markdownAnnotatorConfig
 import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
@@ -82,7 +94,45 @@ fun MarkdownText(
     }
     val normalizedMarkdown = MarkdownRendererCache.getNormalizedMarkdown(displayMarkdown)
     val segments = MarkdownRendererCache.getSegments(normalizedMarkdown)
+    val inheritedFootnotes = LocalMarkdownFootnotes.current
+    val footnotes = remember(inheritedFootnotes, displayMarkdown) {
+        inheritedFootnotes ?: MarkdownFootnoteNotes(MarkdownRendererCache.getFootnoteNotes(displayMarkdown))
+    }
+    var footnoteDialog by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    val handleLink: (String) -> Unit = { url ->
+        if (url.startsWith("#fn-")) {
+            val number = url.removePrefix("#fn-").substringBefore('?').toIntOrNull()
+            if (number != null) {
+                val note = footnotes.notes[number]
+                if (note != null) {
+                    footnoteDialog = number to note
+                }
+            }
+        } else {
+            try {
+                openMarkdownLink(context, url)
+            } catch (_: Exception) {
+            }
+        }
+    }
+    val latexConfig = remember(textColor, context) {
+        LatexConfig(
+            fontSize = 16.sp,
+            theme = com.hrm.latex.renderer.model.LatexTheme.auto(
+                light = com.hrm.latex.renderer.model.LatexThemeColors(color = textColor),
+                dark = com.hrm.latex.renderer.model.LatexThemeColors(color = textColor)
+            ),
+            accessibilityEnabled = true,
+            onHyperlinkClick = { url ->
+                try {
+                    openMarkdownLink(context, url)
+                } catch (_: Exception) {
+                }
+            }
+        )
+    }
 
+    CompositionLocalProvider(LocalMarkdownFootnotes provides footnotes) {
     Column(
         modifier = modifier.background(backgroundColor),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -102,16 +152,12 @@ fun MarkdownText(
                                                 if (block.isNotBlank()) {
                                                     MarkdownTextRun(
                                                         content = block,
+                                                        latexConfig = latexConfig,
                                                         latexEnabled = latexEnabled,
                                                         highlightKeyword = highlightKeyword,
                                                         persistRenderState = persistRenderState,
                                                         enableTextSelection = enableTextSelection,
-                                                        onLinkClicked = { url ->
-                                                            try {
-                                                                openMarkdownLink(context, url)
-                                                            } catch (_: Exception) {
-                                                            }
-                                                        }
+                                                        onLinkClicked = handleLink
                                                     )
                                                 }
                                             }
@@ -136,16 +182,12 @@ fun MarkdownText(
                                                 Box {
                                                     MarkdownTextRun(
                                                         content = run.content,
+                                                        latexConfig = latexConfig,
                                                         latexEnabled = latexEnabled,
                                                         highlightKeyword = highlightKeyword,
                                                         persistRenderState = persistRenderState,
                                                         enableTextSelection = enableTextSelection,
-                                                        onLinkClicked = { url ->
-                                                            try {
-                                                                openMarkdownLink(context, url)
-                                                            } catch (_: Exception) {
-                                                            }
-                                                        }
+                                                        onLinkClicked = handleLink
                                                     )
                                                 }
                                             }
@@ -166,10 +208,7 @@ fun MarkdownText(
                         onClick = { url ->
                             val link = segment.linkUrl
                             if (link != null) {
-                                try {
-                                    openMarkdownLink(context, link)
-                                } catch (_: Exception) {
-                                }
+                                handleLink(link)
                             } else {
                                 onImageClick?.invoke(url) ?: showMediaViewer(
                                     context = context,
@@ -210,7 +249,8 @@ fun MarkdownText(
                         textColor = textColor,
                         imageReferer = imageReferer,
                         onImageClick = onImageClick,
-                        highlightKeyword = highlightKeyword
+                        highlightKeyword = highlightKeyword,
+                        onLinkClicked = handleLink
                     )
                 }
 
@@ -218,7 +258,28 @@ fun MarkdownText(
             }
         }
     }
+    footnoteDialog?.let { (number, content) ->
+        AlertDialog(
+            onDismissRequest = { footnoteDialog = null },
+            title = { Text("脚注 $number") },
+            text = {
+                MarkdownText(
+                    markdown = content,
+                    enableTextSelection = false,
+                    persistRenderState = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { footnoteDialog = null }) {
+                    Text("关闭")
+                }
+            }
+        )
+    }
+    }
 }
+
+private val LocalMarkdownFootnotes = staticCompositionLocalOf<MarkdownFootnoteNotes?> { null }
 
 @Composable
 private fun MarkdownBlockquote(
@@ -251,6 +312,7 @@ private fun MarkdownBlockquote(
 @Composable
 private fun MarkdownTextRun(
     content: String,
+    latexConfig: LatexConfig,
     latexEnabled: Boolean,
     highlightKeyword: String,
     persistRenderState: Boolean,
@@ -267,7 +329,7 @@ private fun MarkdownTextRun(
         }
     }
 
-    if (!latexEnabled) {
+    if (!latexEnabled || (content.startsWith('|') && content.lineSequence().drop(1).firstOrNull()?.let(::isPipeTableSeparator) == true)) {
         val highlightedMarkdown = MarkdownRendererCache.getHighlightedMarkdown(
             content,
             highlightKeyword
@@ -306,6 +368,7 @@ private fun MarkdownTextRun(
     if (onlyInlineLatex) {
         InlineMarkdownWithLatex(
             segments = latexSegments,
+            latexConfig = latexConfig,
             highlightKeyword = highlightKeyword,
             enableTextSelection = enableTextSelection,
             onLinkClicked = onLinkClicked
@@ -334,7 +397,20 @@ private fun MarkdownTextRun(
                     }
                 }
 
-                else -> {}
+                is MarkdownInlineSegment.LatexInline -> {
+                    LatexInlineText(
+                        latex = segment.content,
+                        latexConfig = latexConfig
+                    )
+                }
+
+                is MarkdownInlineSegment.LatexBlock -> {
+                    LatexAutoWrap(
+                        latex = segment.content,
+                        modifier = Modifier.fillMaxWidth(),
+                        config = latexConfig
+                    )
+                }
             }
         }
     }
@@ -480,6 +556,7 @@ private const val STREAMING_MARKDOWN_FRAME_MS = 50L
 @Composable
 private fun InlineMarkdownWithLatex(
     segments: List<MarkdownInlineSegment>,
+    latexConfig: LatexConfig,
     highlightKeyword: String,
     enableTextSelection: Boolean,
     onLinkClicked: (String) -> Unit
@@ -521,16 +598,68 @@ private fun InlineMarkdownWithLatex(
                                 }
                             }
 
-                            is MarkdownInlineSegment.LatexBlock -> Unit
-                            else -> {
-
+                            is MarkdownInlineSegment.LatexInline -> {
+                                LatexInlineText(
+                                    latex = segment.content,
+                                    latexConfig = latexConfig
+                                )
                             }
+
+                            is MarkdownInlineSegment.LatexBlock -> Unit
                         }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun LatexInlineText(
+    latex: String,
+    latexConfig: LatexConfig
+) {
+    val density = LocalDensity.current
+    val measurer = rememberLatexMeasurer(latexConfig)
+    val dimensions = remember(latex, latexConfig) {
+        runCatching { measurer.measure(latex, latexConfig) }.getOrNull()
+    }
+
+    if (dimensions == null) {
+        Latex(
+            latex = latex,
+            config = latexConfig
+        )
+        return
+    }
+
+    val inlineContentId = remember(latex) { "latex_inline_$latex" }
+    val annotated = remember(inlineContentId) {
+        buildAnnotatedString {
+            appendInlineContent(inlineContentId, "[latex]")
+        }
+    }
+    val inlineContent = remember(inlineContentId, dimensions, latex, latexConfig, density) {
+        mapOf(
+            inlineContentId to InlineTextContent(
+                Placeholder(
+                    width = with(density) { dimensions.widthPx.toDp().toSp() },
+                    height = with(density) { dimensions.heightPx.toDp().toSp() },
+                    placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
+                )
+            ) {
+                Latex(
+                    latex = latex,
+                    config = latexConfig
+                )
+            }
+        )
+    }
+
+    BasicText(
+        text = annotated,
+        inlineContent = inlineContent
+    )
 }
 
 @Composable
@@ -785,6 +914,7 @@ private object MarkdownRendererCache {
     private const val HIGHLIGHT_CACHE_SIZE = 1024
     private const val DETAILS_STATE_CACHE_SIZE = 256
     private const val LATEX_SEGMENT_CACHE_SIZE = 1024
+    private const val FOOTNOTE_NOTES_CACHE_SIZE = 256
     private const val MARKDOWN_STATE_CACHE_SIZE = 64
     private const val MARKDOWN_RENDER_BLOCK_CACHE_SIZE = 256
 
@@ -794,19 +924,28 @@ private object MarkdownRendererCache {
     private val highlightedMarkdownCache = createLruCache<String, String>(HIGHLIGHT_CACHE_SIZE)
     private val detailsExpandedCache = createLruCache<String, Boolean>(DETAILS_STATE_CACHE_SIZE)
     private val latexSegmentsCache = createLruCache<String, List<MarkdownInlineSegment>>(LATEX_SEGMENT_CACHE_SIZE)
+    private val footnoteNotesCache = createLruCache<String, Map<Int, String>>(FOOTNOTE_NOTES_CACHE_SIZE)
     private val markdownStateCache = createLruCache<String, MarkdownState>(MARKDOWN_STATE_CACHE_SIZE)
     private val markdownRenderBlockCache = createLruCache<String, List<String>>(MARKDOWN_RENDER_BLOCK_CACHE_SIZE)
 
     fun getNormalizedMarkdown(markdown: String): String = normalizedMarkdownCache.cached(markdown) {
+        val (footnoteMarkdown, footnotes) = normalizeMarkdownFootnotes(markdown)
+        synchronized(footnoteNotesCache) {
+            footnoteNotesCache[markdown] = footnotes.notes
+        }
         processTaskLists(
             normalizeLoosePipeTables(
                 normalizeHeadingSpacing(
                     normalizeSingleTildeStrikethrough(
-                        normalizeHtmlParagraphs(markdown)
+                        normalizeHtmlParagraphs(footnoteMarkdown)
                     )
                 )
             )
         )
+    }
+
+    fun getFootnoteNotes(markdown: String): Map<Int, String> = synchronized(footnoteNotesCache) {
+        footnoteNotesCache[markdown] ?: emptyMap()
     }
 
     fun getSegments(markdown: String): List<MarkdownSegment> = segmentCache.cached(markdown) {
@@ -1131,9 +1270,9 @@ private fun MarkdownDetailsBlock(
     textColor: Color,
     imageReferer: String?,
     onImageClick: ((String) -> Unit)?,
-    highlightKeyword: String
+    highlightKeyword: String,
+    onLinkClicked: (String) -> Unit
 ) {
-    val context = LocalContext.current
     val detailsCacheKey = remember(summary, contentMarkdown) {
         summary + "\u0000" + contentMarkdown
     }
@@ -1160,12 +1299,7 @@ private fun MarkdownDetailsBlock(
         ) {
             MarkdownText(
                 markdown = summaryMarkdown,
-                onLinkClicked = { url ->
-                    try {
-                        openMarkdownLink(context, url)
-                    } catch (_: Exception) {
-                    }
-                },
+                onLinkClicked = onLinkClicked,
                 persistRenderState = true,
                 modifier = Modifier.weight(1f)
             )
@@ -1372,12 +1506,21 @@ private fun processLineBreaks(text: String): String {
     val result = mutableListOf<String>()
 
     var i = 0
+    var inMathBlock = false
     while (i < lines.size) {
         val line = lines[i]
         val trimmedLine = line.trim()
 
         if (trimmedLine.isEmpty()) {
             result.add(line)
+            i++
+            continue
+        }
+
+        if (inMathBlock || trimmedLine.startsWith("$$") || trimmedLine.endsWith("$$")) {
+            result.add(line)
+            val delimiters = trimmedLine.split("$$").size - 1
+            if (delimiters % 2 == 1) inMathBlock = !inMathBlock
             i++
             continue
         }
