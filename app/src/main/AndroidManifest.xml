@@ -153,6 +153,10 @@
             android:exported="false"
             android:theme="@style/Theme.Murexide" />
         <activity
+            android:name=".ui.tips.TipsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Murexide" />
+        <activity
             android:name=".plugin.PluginManagerActivity"
             android:exported="false"
             android:theme="@style/Theme.Murexide" />

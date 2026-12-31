@@ -2171,9 +2171,7 @@ fun ChatScreen(
                                 !isSelf &&
                                 !isBot
                         val canMention = chatType == 2 &&
-                                !message.isMine &&
-                                !isBot &&
-                                message.senderName.isNotBlank()
+                                !message.isMine
                         AvatarActionMenuContent(
                             message = message,
                             canMention = canMention,

@@ -83,6 +83,12 @@ private val onboardingPages = listOf(
         features = listOf("动态取色", "插件扩展", "应用锁")
     ),
     OnboardingPage(
+        eyebrow = "技巧中心",
+        title = "技巧，藏在长按里",
+        description = "长按群聊头像或发送键都有惊喜。更多技巧可以在 设置 → 技巧中心 里随时查看。",
+        features = listOf("长按头像", "长按发送", "设置 → 技巧中心")
+    ),
+    OnboardingPage(
         eyebrow = "开源与声明",
         title = "兴趣使然，源码开放",
         description = "仅为个人兴趣开发，只可用于学习和测试，请于下载后 24 小时内删除。API 均来自官方网站，不提供任何破解内容。",
@@ -459,6 +465,7 @@ private fun OnboardingHero(
         1 -> ChatHero(active, modifier)
         2 -> DiscoverHero(active, modifier)
         3 -> PersonalizeHero(active, modifier)
+        4 -> TipsCenterHero(active, modifier)
         else -> RepositoryHero(active, modifier)
     }
 }
@@ -1018,6 +1025,117 @@ private fun SettingPreviewRow(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun TipsCenterHero(
+    active: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val cardProgress = rememberEntrance(active, dampingRatio = 0.55f, stiffness = 320f)
+    val firstChipProgress = rememberEntrance(active, delayMillis = 160, dampingRatio = 0.5f, stiffness = 360f)
+    val secondChipProgress = rememberEntrance(active, delayMillis = 240, dampingRatio = 0.5f, stiffness = 360f)
+    HeroStage(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .width(240.dp)
+                .height(150.dp)
+                .graphicsLayer {
+                    alpha = cardProgress.coerceIn(0f, 1f)
+                    scaleX = lerp(0.75f, 1f, cardProgress)
+                    scaleY = lerp(0.75f, 1f, cardProgress)
+                    translationY = lerp(24.dp.toPx(), 0f, cardProgress)
+                }
+                .clip(RoundedCornerShape(40.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Star,
+                        contentDescription = null,
+                        modifier = Modifier.size(26.dp),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "技巧中心",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "设置 → 技巧中心",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Icon(
+                    imageVector = AppIcons.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GestureHintChip(
+                    icon = AppIcons.Person,
+                    label = "长按头像",
+                    modifier = Modifier.graphicsLayer {
+                        alpha = firstChipProgress.coerceIn(0f, 1f)
+                        scaleX = lerp(0.6f, 1f, firstChipProgress)
+                        scaleY = lerp(0.6f, 1f, firstChipProgress)
+                    }
+                )
+                GestureHintChip(
+                    icon = AppIcons.Send,
+                    label = "长按发送",
+                    modifier = Modifier.graphicsLayer {
+                        alpha = secondChipProgress.coerceIn(0f, 1f)
+                        scaleX = lerp(0.6f, 1f, secondChipProgress)
+                        scaleY = lerp(0.6f, 1f, secondChipProgress)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GestureHintChip(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(14.dp),
+            tint = MaterialTheme.colorScheme.onPrimaryContainer
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onPrimaryContainer
+        )
     }
 }
 

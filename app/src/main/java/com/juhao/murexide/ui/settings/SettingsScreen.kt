@@ -36,6 +36,7 @@ import com.juhao.murexide.plugin.PluginFunctionActivity
 import com.juhao.murexide.plugin.PluginManager
 import com.juhao.murexide.plugin.PluginManagerActivity
 import com.juhao.murexide.ui.settings.chatbackground.ChatBackgroundActivity
+import com.juhao.murexide.ui.tips.TipsActivity
 import kotlinx.coroutines.launch
 
 private fun resolvePluginIcon(name: String?): ImageVector = when (name) {
@@ -446,6 +447,17 @@ private fun SettingsHomeScreen(
                     isTop = false,
                     isBottom = true,
                     onClick = { onOpenPage(7) }
+                )
+            }
+            item { SettingsGroupHeader("帮助") }
+            item {
+                SettingsItem(
+                    icon = AppIcons.Star,
+                    title = "技巧中心",
+                    subtitle = "发现长按、快捷操作等实用技巧",
+                    isTop = true,
+                    isBottom = true,
+                    onClick = { TipsActivity.start(context) }
                 )
             }
             if (pluginFunctions.isNotEmpty()) {
