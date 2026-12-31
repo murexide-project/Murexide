@@ -1,10 +1,14 @@
 package com.juhao.murexide.utils
 
 import android.content.Context
+import com.juhao.murexide.network.NetworkClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import com.juhao.murexide.network.NetworkClient
 import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
+
+private const val BUILD_RELEASE_PREFIX = "Murexide Cl "
 
 data class UpdateInfo(
     val version: String = "",
@@ -17,7 +21,7 @@ suspend fun checkForUpdateWithDetails(
     context: Context,
     owner: String = "murexide-project",
     repo: String = "Murexide",
-    includePreRelease: Boolean = false
+    includeBuilds: Boolean = false
 ): UpdateInfo = withContext(Dispatchers.IO) {
     try {
         val currentInfo = context.getAppVersionInfo()
@@ -27,8 +31,8 @@ suspend fun checkForUpdateWithDetails(
 
         val client = NetworkClient.okHttpClient
 
-        val url = if (includePreRelease) {
-            "https://api.github.com/repos/$owner/$repo/releases"
+        val url = if (includeBuilds) {
+            "https://api.github.com/repos/$owner/$repo/releases?per_page=100"
         } else {
             "https://api.github.com/repos/$owner/$repo/releases/latest"
         }
@@ -38,53 +42,54 @@ suspend fun checkForUpdateWithDetails(
             .header("User-Agent", "Murexide")
             .build()
 
-        val response = client.newCall(request).execute()
-        if (!response.isSuccessful) return@withContext UpdateInfo()
+        val body = client.newCall(request).execute().use { response ->
+            if (response.isSuccessful) response.body.string() else null
+        } ?: return@withContext UpdateInfo()
 
-        val body = response.body.string()
-
-        val targetRelease = if (includePreRelease) {
-            val allReleases = parseAllReleases(body)
-            allReleases.firstOrNull()
+        val targetRelease = if (includeBuilds) {
+            parseAllReleases(body)
+                .filter { release ->
+                    !release.isDraft &&
+                        release.name.startsWith(BUILD_RELEASE_PREFIX) &&
+                        release.name.removePrefix(BUILD_RELEASE_PREFIX).isNotBlank()
+                }
+                .maxByOrNull { it.publishedAt }
         } else {
-            val latestRelease = parseReleaseInfo(body)
-            val version = latestRelease.version
-            if (version.contains("-") && !version.startsWith("v")) null else latestRelease
+            parseReleaseInfo(body)?.takeUnless { release ->
+                release.isPreRelease ||
+                    release.isDraft ||
+                    (release.version.contains("-") && !release.version.startsWith("v"))
+            }
         }
 
         if (targetRelease == null) return@withContext UpdateInfo()
 
         val latestVersion = targetRelease.version
         val releaseUrl = targetRelease.url
-        val isLatestPreRelease = latestVersion.contains("-") && !latestVersion.startsWith("v")
-        val latestBaseVersion = if (isLatestPreRelease) {
-            latestVersion.substringBefore("-")
-        } else {
-            latestVersion.removePrefix("v")
-        }
-        val latestCommit = if (isLatestPreRelease) {
-            latestVersion.substringAfterLast("-")
+        val latestBaseVersion = latestVersion.removePrefix("v").substringBefore("-")
+        val latestCommit = if (includeBuilds) {
+            targetRelease.name.removePrefix(BUILD_RELEASE_PREFIX).trim().ifEmpty {
+                latestVersion.removePrefix("v").substringAfterLast("-", "")
+            }
         } else {
             ""
         }
 
         val shouldUpdate = when {
-            isSnapshot && !isLatestPreRelease -> {
-                val cmp = compareVersion(latestBaseVersion, currentBaseVersion)
-                cmp > 0 || cmp == 0
-            }
-            isSnapshot -> {
-                currentCommit != latestCommit && latestCommit.isNotEmpty()
-            }
-            else -> {
+            includeBuilds && isSnapshot ->
+                currentCommit.isNotEmpty() && latestCommit.isNotEmpty() && currentCommit != latestCommit
+            includeBuilds ->
+                compareVersion(latestBaseVersion, currentInfo.versionName) > 0
+            isSnapshot ->
+                compareVersion(latestBaseVersion, currentBaseVersion) >= 0
+            else ->
                 compareVersion(latestVersion, currentInfo.versionName) > 0
-            }
         }
 
         UpdateInfo(
-            version = latestVersion,
+            version = if (includeBuilds) targetRelease.name else latestVersion,
             releaseUrl = releaseUrl,
-            isPreRelease = isLatestPreRelease,
+            isPreRelease = includeBuilds,
             shouldUpdate = shouldUpdate
         )
     } catch (e: Exception) {
@@ -93,54 +98,39 @@ suspend fun checkForUpdateWithDetails(
     }
 }
 
-private fun parseAllReleases(json: String): List<ReleaseData> {
-    return try {
-        val releases = mutableListOf<ReleaseData>()
-        val items = json.removeSurrounding("[", "]").split("},{")
-        
-        for (item in items) {
-            val finalItem = if (!item.startsWith("{")) "{$item" else item
-            val version = finalItem
-                .substringAfter("\"tag_name\":\"")
-                .substringBefore("\"")
-            
-            val url = finalItem
-                .substringAfter("\"html_url\":\"")
-                .substringBefore("\"")
-            
-            val publishedAt = finalItem
-                .substringAfter("\"published_at\":\"")
-                .substringBefore("\"")
-            
-            releases.add(ReleaseData(version, url, publishedAt))
-        }
-        
-        releases.sortedByDescending { it.publishedAt }
-    } catch (_: Exception) {
-        emptyList()
+private fun parseAllReleases(json: String): List<ReleaseData> = try {
+    val array = JSONArray(json)
+    (0 until array.length()).mapNotNull { index ->
+        array.optJSONObject(index)?.let(::parseRelease)
     }
+} catch (_: Exception) {
+    emptyList()
 }
 
-private fun parseReleaseInfo(json: String): ReleaseData {
-    return try {
-        val version = json
-            .substringAfter("\"tag_name\":\"")
-            .substringBefore("\"")
-        val url = json
-            .substringAfter("\"html_url\":\"")
-            .substringBefore("\"")
-        val publishedAt = json
-            .substringAfter("\"published_at\":\"")
-            .substringBefore("\"")
-        ReleaseData(version, url, publishedAt)
-    } catch (_: Exception) {
-        ReleaseData("", "", "")
-    }
+private fun parseReleaseInfo(json: String): ReleaseData? = try {
+    parseRelease(JSONObject(json))
+} catch (_: Exception) {
+    null
+}
+
+private fun parseRelease(json: JSONObject): ReleaseData {
+    val tagName = json.optString("tag_name")
+    return ReleaseData(
+        name = json.optString("name").ifBlank { tagName },
+        version = tagName,
+        url = json.optString("html_url"),
+        isPreRelease = json.optBoolean("prerelease", false),
+        isDraft = json.optBoolean("draft", false),
+        publishedAt = json.optString("published_at").ifBlank { json.optString("created_at") }
+    )
 }
 
 private data class ReleaseData(
+    val name: String,
     val version: String,
     val url: String,
+    val isPreRelease: Boolean,
+    val isDraft: Boolean,
     val publishedAt: String = ""
 )
 

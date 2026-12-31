@@ -31,7 +31,6 @@ fun UpdateControl(
     val settingsStorage = remember { SettingsStorage(context) }
     val scope = rememberCoroutineScope()
 
-    val updateEnabled = context.getAppVersionInfo().commitHash != "dev"
     var loading by remember { mutableStateOf(false) }
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     var updateChannel by remember { mutableStateOf("stable") }
@@ -39,10 +38,9 @@ fun UpdateControl(
     fun check() {
         loading = true
         scope.launch {
-            val includePreRelease = updateChannel == "preRelease"
             val info = checkForUpdateWithDetails(
                 context = context,
-                includePreRelease = includePreRelease
+                includeBuilds = updateChannel == "build"
             )
             updateInfo = info
             loading = false
@@ -50,8 +48,11 @@ fun UpdateControl(
     }
 
     LaunchedEffect(Unit) {
-        updateChannel = settingsStorage.getUpdateChannel()
-        if (updateEnabled) check()
+        val savedChannel = settingsStorage.getUpdateChannel()
+        val channel = if (savedChannel == "stable") "stable" else "build"
+        if (savedChannel != channel) settingsStorage.setUpdateChannel(channel)
+        updateChannel = channel
+        check()
     }
 
     val newestVersion = updateInfo?.version ?: "null"
@@ -68,7 +69,7 @@ fun UpdateControl(
         append("当前版本: $currentVersion")
         if (shouldUpdate) {
             append("\n")
-            val type = if (updateInfo?.isPreRelease == true) "预发布版" else "正式版"
+            val type = if (updateInfo?.isPreRelease == true) "构建版" else "正式版"
             append("新版本类型：$type")
         }
     }
@@ -91,81 +92,68 @@ fun UpdateControl(
         )
     ) {
         item {
-            if (updateEnabled) {
-                SettingsGroupSurface(isTop = true, isBottom = true, id = "update_status", highlightId = highlightId) {
-                    Surface(
-                        color = cardBgColor,
-                        contentColor = cardTextColor,
-                        onClick = {
-                            if (shouldUpdate) {
-                                BrowserLauncher.open(context, updateInfo?.releaseUrl.orEmpty())
-                            } else {
-                                check()
-                            }
+            SettingsGroupSurface(isTop = true, isBottom = true, id = "update_status", highlightId = highlightId) {
+                Surface(
+                    color = cardBgColor,
+                    contentColor = cardTextColor,
+                    onClick = {
+                        if (shouldUpdate) {
+                            BrowserLauncher.open(context, updateInfo?.releaseUrl.orEmpty())
+                        } else {
+                            check()
                         }
+                    }
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            if (loading) {
-                                AppLoadingIndicator(Modifier.size(64.dp))
-                            } else {
-                                Surface(
-                                    modifier = Modifier.size(64.dp),
-                                    shape = MaterialShapes.Pill.toShape(),
-                                    color = if (shouldUpdate)
-                                        MaterialTheme.colorScheme.primary
-                                    else
-                                        MaterialTheme.colorScheme.tertiary
-                                ) {
-                                    Icon(
-                                        imageVector = if (shouldUpdate) AppIcons.Download else AppIcons.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.requiredSize(32.dp)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = when {
-                                    loading -> "正在检测更新"
-                                    shouldUpdate -> "更新可用"
-                                    else -> "已是最新版本"
-                                },
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = subtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                textAlign = TextAlign.Center
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            if (!loading && !shouldUpdate) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        if (loading) {
+                            AppLoadingIndicator(Modifier.size(64.dp))
+                        } else {
+                            Surface(
+                                modifier = Modifier.size(64.dp),
+                                shape = MaterialShapes.Pill.toShape(),
+                                color = if (shouldUpdate)
+                                    MaterialTheme.colorScheme.primary
+                                else
+                                    MaterialTheme.colorScheme.tertiary
+                            ) {
                                 Icon(
-                                    AppIcons.Refresh,
+                                    imageVector = if (shouldUpdate) AppIcons.Download else AppIcons.Check,
                                     contentDescription = null,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.requiredSize(32.dp)
                                 )
                             }
                         }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = when {
+                                loading -> "正在检测更新"
+                                shouldUpdate -> "更新可用"
+                                else -> "已是最新版本"
+                            },
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        if (!loading && !shouldUpdate) {
+                            Icon(
+                                AppIcons.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
-            } else {
-                SettingsItem(
-                    endIcon = null,
-                    icon = AppIcons.Info,
-                    title = "开发版本，更新不可用",
-                    subtitle = "获取更新请自行关注通知",
-                    isTop = true,
-                    isBottom = true,
-                    id = "update_status",
-                    highlightId = highlightId
-                )
             }
         }
 
@@ -174,15 +162,16 @@ fun UpdateControl(
             SettingsDropdownItem(
                 icon = AppIcons.List,
                 title = "更新频道",
-                subtitle = if (updateChannel == "stable") "仅检查正式版本" else "检查预发布版本",
+                subtitle = if (updateChannel == "stable") "仅检查正式版本" else "检查构建版本",
                 options = listOf(
-                    "stable" to "仅正式版",
-                    "preRelease" to "正式版 + 预发布版"
+                    "stable" to "正式版",
+                    "build" to "构建版"
                 ),
                 selectedValue = updateChannel,
                 onOptionSelected = { selected ->
                     updateChannel = selected
                     scope.launch { settingsStorage.setUpdateChannel(selected) }
+                    check()
                 },
                 isTop = true,
                 isBottom = false,
