@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.juhao.murexide.datastore.SettingsStorage
 import com.juhao.murexide.ui.components.*
 import com.juhao.murexide.ui.icons.AppIcons
@@ -30,6 +31,7 @@ fun UpdateControl(
     val context = LocalContext.current
     val settingsStorage = remember { SettingsStorage(context) }
     val scope = rememberCoroutineScope()
+    val autoUpdateCheck by settingsStorage.autoUpdateCheckFlow.collectAsStateWithLifecycle(initialValue = false)
 
     var loading by remember { mutableStateOf(false) }
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
@@ -177,6 +179,21 @@ fun UpdateControl(
                 isTop = true,
                 isBottom = false,
                 id = "update_channel",
+                highlightId = highlightId
+            )
+        }
+        item {
+            SettingsSwitchItem(
+                icon = AppIcons.Update,
+                title = "自动检查更新",
+                subtitle = "启动应用时自动检查新版本",
+                checked = autoUpdateCheck,
+                onCheckedChange = { enabled ->
+                    scope.launch { settingsStorage.setAutoUpdateCheck(enabled) }
+                },
+                isTop = false,
+                isBottom = false,
+                id = "update_auto_check",
                 highlightId = highlightId
             )
         }

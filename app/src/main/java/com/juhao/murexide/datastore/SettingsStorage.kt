@@ -60,6 +60,7 @@ class SettingsStorage(private val context: Context) {
         private val SQUARE_AVATAR_KEY = booleanPreferencesKey("square_avatar")
         private val BIG_SCREEN_KEY = booleanPreferencesKey("big_screen")
         private val UPDATE_CHANNEL_KEY = stringPreferencesKey("update_channel")
+        private val AUTO_UPDATE_CHECK_KEY = booleanPreferencesKey("auto_update_check")
         private val FLOAT_BOTTOM_BAR_KEY = booleanPreferencesKey("float_bottom_bar")
         private val HOME_BOTTOM_BAR_ITEMS_KEY = stringSetPreferencesKey("home_bottom_bar_items")
         private val SHOW_STICKY_KEY = booleanPreferencesKey("show_sticky")
@@ -178,6 +179,10 @@ class SettingsStorage(private val context: Context) {
     val updateChannelFlow = preferenceFlow(UPDATE_CHANNEL_KEY, "stable")
     suspend fun getUpdateChannel() = getPreference(UPDATE_CHANNEL_KEY, "stable")
     suspend fun setUpdateChannel(channel: String) = setPreference(UPDATE_CHANNEL_KEY, channel)
+
+    val autoUpdateCheckFlow = preferenceFlow(AUTO_UPDATE_CHECK_KEY, false)
+    suspend fun getAutoUpdateCheck() = getPreference(AUTO_UPDATE_CHECK_KEY, false)
+    suspend fun setAutoUpdateCheck(enabled: Boolean) = setPreference(AUTO_UPDATE_CHECK_KEY, enabled)
 
     val showStickyFlow = preferenceFlow(SHOW_STICKY_KEY, true)
     suspend fun getShowSticky() = getPreference(SHOW_STICKY_KEY, true)

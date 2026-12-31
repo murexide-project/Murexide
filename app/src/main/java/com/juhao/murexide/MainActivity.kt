@@ -92,6 +92,8 @@ import com.juhao.murexide.ui.components.AccountQuickSwitchMenu
 import com.juhao.murexide.ui.community.CommunityScreen
 import com.juhao.murexide.ui.discover.DiscoverScreen
 import com.juhao.murexide.ui.settings.SettingsActivity
+import com.juhao.murexide.utils.UpdateInfo
+import com.juhao.murexide.utils.checkForUpdateWithDetails
 import androidx.compose.foundation.combinedClickable
 import dev.chrisbanes.haze.HazeState
 import com.juhao.murexide.ui.theme.materialSource
@@ -602,6 +604,48 @@ fun MainScreen(account: UserAccount) {
         AccountStorage.getInstance(context.applicationContext)
     }
     val loggedInAccounts by accountStorage.userAccountsFlow.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    var pendingUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
+
+    LaunchedEffect(Unit) {
+        if (!settingsStorage.getAutoUpdateCheck()) return@LaunchedEffect
+        val info = checkForUpdateWithDetails(
+            context = context,
+            includeBuilds = settingsStorage.getUpdateChannel() != "stable"
+        )
+        if (info.shouldUpdate) pendingUpdate = info
+    }
+
+    pendingUpdate?.let { update ->
+        AlertDialog(
+            onDismissRequest = { pendingUpdate = null },
+            icon = {
+                Icon(
+                    imageVector = AppIcons.Update,
+                    contentDescription = null
+                )
+            },
+            title = { Text("发现新版本") },
+            text = { Text("新版本：${update.version}") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingUpdate = null
+                    context.startActivity(
+                        Intent(context, SettingsActivity::class.java)
+                            .putExtra("page", 4)
+                            .putExtra("highlight_id", "update_status")
+                    )
+                }) {
+                    Text("前往更新")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingUpdate = null }) {
+                    Text("稍后")
+                }
+            }
+        )
+    }
 
     val navigateTo: (String) -> Unit = { route ->
         navController.navigate(route) {

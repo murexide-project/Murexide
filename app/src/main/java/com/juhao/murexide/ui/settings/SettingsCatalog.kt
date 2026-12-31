@@ -78,6 +78,7 @@ val AllSettingsIndex: List<SettingsItemSpec> = listOf(
     SettingsItemSpec("action_screenshot", 3, "行为", "截图设置", AppIcons.Screenshot),
 
     SettingsItemSpec("update_channel", 4, "更新", "更新频道", AppIcons.List),
+    SettingsItemSpec("update_auto_check", 4, "更新", "自动检查更新", AppIcons.Refresh),
     SettingsItemSpec("update_qq", 4, "更新", "前往交流群更新", AppIcons.Download),
 
     SettingsItemSpec("ws_enable", 5, "WebSocket", "启用 WebSocket", AppIcons.Link),
