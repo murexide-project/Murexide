@@ -358,6 +358,7 @@ private fun BoxScope.FloatingAvatarItem(
 @Composable
 internal fun ColumnScope.AvatarActionMenuContent(
     message: MessageItem,
+    canMention: Boolean,
     canManage: Boolean,
     canSetAdmin: Boolean,
     isTargetAdmin: Boolean,
@@ -365,6 +366,7 @@ internal fun ColumnScope.AvatarActionMenuContent(
     isLoadingMember: Boolean,
     canReport: Boolean,
     onProfile: () -> Unit,
+    onMention: () -> Unit,
     onGagToggle: () -> Unit,
     onAdminToggle: () -> Unit,
     onReport: () -> Unit
@@ -379,6 +381,13 @@ internal fun ColumnScope.AvatarActionMenuContent(
         },
         onClick = onProfile
     )
+    if (canMention) {
+        DropdownMenuItem(
+            text = { Text("提及") },
+            leadingIcon = { Icon(AppIcons.AlternateEmail, null) },
+            onClick = onMention
+        )
+    }
     if (canManage) {
         DropdownMenuItem(
             text = { Text(if (isGagged) "取消禁言" else "禁言") },

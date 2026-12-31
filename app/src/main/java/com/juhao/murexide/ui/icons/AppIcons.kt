@@ -17,6 +17,7 @@ object AppIcons {
     val AccessTime get() = MaterialSymbols.Rounded.Schedule
     val Add get() = MaterialSymbols.Rounded.Add
     val AdminPanelSettings get() = MaterialSymbols.Rounded.Admin_panel_settings
+    val AlternateEmail get() = MaterialSymbols.Rounded.Alternate_email
     val Android get() = MaterialSymbols.Rounded.Android
     val Animation get() = MaterialSymbols.Rounded.Animation
     val ArrowBack get() = MaterialSymbols.Rounded.Arrow_back

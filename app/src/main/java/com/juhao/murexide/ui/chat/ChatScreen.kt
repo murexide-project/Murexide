@@ -2137,12 +2137,17 @@ fun ChatScreen(
                     showMyAvatar = showMyBubbleAvatarSetting,
                     dividerMsgId = unreadDividerMsgId,
                     onAvatarClick = { message ->
-                        viewModel.toggleAvatarMenu(message)
+                        viewModel.closeAvatarMenu()
+                        ConversationDetailActivity.start(
+                            context = context,
+                            chatId = message.senderId,
+                            chatType = message.senderType,
+                            chatName = message.senderName,
+                            chatAvatar = message.senderAvatar
+                        )
                     },
                     onAvatarLongClick = { message ->
-                        if (chatType == 2 && !message.isMine) {
-                            viewModel.mentionUser(message.senderId, message.senderName)
-                        }
+                        viewModel.toggleAvatarMenu(message)
                     },
                     menuTargetMsgId = avatarMenuState.target?.msgId,
                     onAvatarMenuDismiss = { msgId -> viewModel.closeAvatarMenu(msgId) },
@@ -2165,8 +2170,13 @@ fun ChatScreen(
                                 targetPermission != 100 &&
                                 !isSelf &&
                                 !isBot
+                        val canMention = chatType == 2 &&
+                                !message.isMine &&
+                                !isBot &&
+                                message.senderName.isNotBlank()
                         AvatarActionMenuContent(
                             message = message,
+                            canMention = canMention,
                             canManage = canManage,
                             canSetAdmin = canSetAdmin,
                             isTargetAdmin = targetPermission == 2,
@@ -2182,6 +2192,10 @@ fun ChatScreen(
                                     chatName = message.senderName,
                                     chatAvatar = message.senderAvatar
                                 )
+                            },
+                            onMention = {
+                                viewModel.closeAvatarMenu()
+                                viewModel.mentionUser(message.senderId, message.senderName)
                             },
                             onGagToggle = { viewModel.requestAvatarGag() },
                             onAdminToggle = { viewModel.requestAvatarAdminToggle() },
