@@ -30,16 +30,20 @@ fun Context.getAppVersionInfo(): AppVersionInfo {
             @Suppress("DEPRECATION")
             packageInfo.versionCode.toLong()
         }
-        val isSnapShotVersion = versionName.contains("-") && !versionName.startsWith("v")
-        val baseVersion = if (isSnapShotVersion) {
-            versionName.substringBefore("-")
-        } else {
-            versionName.removePrefix("v")
+        val normalizedVersion = versionName.removePrefix("v")
+        val hyphenSnapshot = versionName.contains("-") && !versionName.startsWith("v")
+        val dotParts = normalizedVersion.split(".")
+        val dotSnapshot = !versionName.startsWith("v") && dotParts.size > 3
+        val isSnapShotVersion = hyphenSnapshot || dotSnapshot
+        val baseVersion = when {
+            hyphenSnapshot -> normalizedVersion.substringBefore("-")
+            dotSnapshot -> dotParts.dropLast(1).joinToString(".")
+            else -> normalizedVersion
         }
-        val commitHash = if (isSnapShotVersion) {
-            versionName.substringAfterLast("-")
-        } else {
-            ""
+        val commitHash = when {
+            hyphenSnapshot -> normalizedVersion.substringAfterLast("-")
+            dotSnapshot -> dotParts.last()
+            else -> ""
         }
         AppVersionInfo(
             versionName = versionName,

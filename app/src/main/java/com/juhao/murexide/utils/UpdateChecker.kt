@@ -8,7 +8,7 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
-private const val BUILD_RELEASE_PREFIX = "Murexide Cl "
+private const val BUILD_RELEASE_PREFIX = "Murexide CI "
 
 data class UpdateInfo(
     val version: String = "",
@@ -51,7 +51,7 @@ suspend fun checkForUpdateWithDetails(
                 .filter { release ->
                     !release.isDraft &&
                         release.name.startsWith(BUILD_RELEASE_PREFIX) &&
-                        release.name.removePrefix(BUILD_RELEASE_PREFIX).isNotBlank()
+                        release.name.removePrefix(BUILD_RELEASE_PREFIX).trim().contains('.')
                 }
                 .maxByOrNull { it.publishedAt }
         } else {
@@ -66,11 +66,18 @@ suspend fun checkForUpdateWithDetails(
 
         val latestVersion = targetRelease.version
         val releaseUrl = targetRelease.url
-        val latestBaseVersion = latestVersion.removePrefix("v").substringBefore("-")
+        val buildVersion = if (includeBuilds) {
+            targetRelease.name.removePrefix(BUILD_RELEASE_PREFIX).trim()
+        } else {
+            ""
+        }
+        val latestBaseVersion = if (includeBuilds) {
+            buildVersion.substringBeforeLast('.', buildVersion)
+        } else {
+            latestVersion.removePrefix("v").substringBefore("-")
+        }
         val latestCommit = if (includeBuilds) {
-            targetRelease.name.removePrefix(BUILD_RELEASE_PREFIX).trim().ifEmpty {
-                latestVersion.removePrefix("v").substringAfterLast("-", "")
-            }
+            buildVersion.substringAfterLast('.', "")
         } else {
             ""
         }
@@ -87,7 +94,7 @@ suspend fun checkForUpdateWithDetails(
         }
 
         UpdateInfo(
-            version = if (includeBuilds) targetRelease.name else latestVersion,
+            version = if (includeBuilds) buildVersion else latestVersion,
             releaseUrl = releaseUrl,
             isPreRelease = includeBuilds,
             shouldUpdate = shouldUpdate

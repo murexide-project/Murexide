@@ -68,8 +68,8 @@ jobs:
           COMMIT_HASH=$(git rev-parse --short HEAD)
           echo "base_version=$BASE_VERSION" >> $GITHUB_OUTPUT
           echo "commit_hash=$COMMIT_HASH" >> $GITHUB_OUTPUT
-          FINAL_VERSION="${BASE_VERSION}-${COMMIT_HASH}"
-          RELEASE_NAME="Murexide Cl ${COMMIT_HASH}"
+          FINAL_VERSION="${BASE_VERSION}.${COMMIT_HASH}"
+          RELEASE_NAME="Murexide CI ${FINAL_VERSION}"
           echo "final_version=$FINAL_VERSION" >> $GITHUB_OUTPUT
           echo "release_name=$RELEASE_NAME" >> $GITHUB_OUTPUT
 

@@ -56,7 +56,12 @@ fun UpdateControl(
     }
 
     val newestVersion = updateInfo?.version ?: "null"
-    val currentVersion = context.getAppVersionInfo().versionName
+    val versionInfo = context.getAppVersionInfo()
+    val currentVersion = if (updateChannel == "build") {
+        versionInfo.commitHash.ifBlank { versionInfo.versionName }
+    } else {
+        versionInfo.versionName
+    }
     val shouldUpdate = updateInfo?.shouldUpdate == true
 
     val (cardBgColor, cardTextColor) = if (shouldUpdate)
