@@ -241,6 +241,7 @@ setValue(name="ready", value=true)
 | `storage` | 插件存储 | 敏感 | 可在插件私有空间持久化数据 |
 | `log` | 写入日志 | 普通 | 可写入插件日志文件 |
 | `share` | 系统分享 | 普通 | 可调用系统分享面板 |
+| `theme` | 修改主题颜色 | 普通 | 可覆盖应用主题的颜色角色 |
 | `user_bot` | 用户 Bot | 高危 | 可使用当前登录账号发送文本消息、撤回消息 |
 | `all` | 全部权限 | 高危 | 等同于授予以上全部能力，包含 `user_bot` |
 
@@ -272,6 +273,8 @@ setValue(name="ready", value=true)
 | `onAppForeground.lua` | 应用回到前台 | 时间、账号、网络等上下文 |
 
 表中附加字段通过 `extra` 或 `context.extra` 读取；宿主携带的其他事件字段也会完整保留，不限于表内列出的名称。生命周期事件目前排除应用锁入口 `GateActivity`。WS 与账号状态流首次订阅时也会产生通知，不应将每次通知都视为一次实际状态切换。
+
+定时任务不通过事件文件调度，使用第 7.9 节的定时器函数注册回调。
 
 ### 5.2 通用事件与指定页面事件
 
@@ -516,6 +519,40 @@ end
 函数使用调用时的当前登录账号，在 Lua 执行线程等待服务器响应。成功后同步应用内消息状态；账号已经切换时不会向新账号发布旧账号的本地消息事件。未登录、参数错误或服务器拒绝时返回 `{successful=false, error="原因"}`；缺少权限、插件停用或在只读模板中调用时抛出 Lua 错误，停止本次调用。撤回范围、管理权限与时限由服务器校验。
 
 事件脚本、页面及回调、`onLaunched.lua`、`onInstalled.lua` 均可使用这两个函数。自动回复应在 `onEvent/regular/onWSMsg.lua` 中筛选新消息及发送者，避免回复自己或让多个插件互相触发；不要在通用目录和 Activity 目录重复配置同一自动回复逻辑。
+
+### 7.8 setThemeColors / clearThemeColors：主题颜色覆写
+
+需要 `theme` 权限。`setThemeColors(colors={...})` 用一组颜色角色覆盖当前插件的主题颜色；所有字段名和颜色值必须有效，否则整次调用失败且不修改已有覆盖。`setThemeColors(colors={})` 与 `clearThemeColors()` 都会清除当前插件的覆盖。
+
+```lua
+setThemeColors(colors={
+  primary="#FF7A00",
+  onPrimary="#FFFFFF",
+  background="#101014",
+  onBackground="#F2F2F7",
+  surface="#101014",
+  onSurface="#F2F2F7"
+})
+```
+
+支持字段：`primary`、`onPrimary`、`primaryContainer`、`onPrimaryContainer`、`inversePrimary`、`secondary`、`onSecondary`、`secondaryContainer`、`onSecondaryContainer`、`tertiary`、`onTertiary`、`tertiaryContainer`、`onTertiaryContainer`、`background`、`onBackground`、`surface`、`onSurface`、`surfaceVariant`、`onSurfaceVariant`、`surfaceTint`、`inverseSurface`、`inverseOnSurface`、`error`、`onError`、`errorContainer`、`onErrorContainer`、`outline`、`outlineVariant`、`scrim`、`surfaceBright`、`surfaceDim`、`surfaceContainer`、`surfaceContainerHigh`、`surfaceContainerHighest`、`surfaceContainerLow`、`surfaceContainerLowest`、`primaryFixed`、`primaryFixedDim`、`onPrimaryFixed`、`onPrimaryFixedVariant`、`secondaryFixed`、`secondaryFixedDim`、`onSecondaryFixed`、`onSecondaryFixedVariant`、`tertiaryFixed`、`tertiaryFixedDim`、`onTertiaryFixed`、`onTertiaryFixedVariant`。
+
+颜色值使用 `#RRGGBB` 或 `#AARRGGBB`。覆盖立即生效，作用于整个应用（包括插件页面与浮窗），在宿主当前主题色之上叠加；多个插件同时覆盖时，后调用 `setThemeColors` 的插件优先。插件停用、卸载或同 id 覆盖安装时清除该插件的覆盖；应用进程重启后清空，需要持久的主题应在 `onLaunched.lua` 中重新调用。主题覆盖只改变 `MaterialTheme.colorScheme` 的颜色角色，不改变布局、字体、形状、状态栏明暗或界面中写死的颜色。`onInstalled.lua` 不提供此函数；模板表达式为只读，不能调用。
+
+### 7.9 定时器
+
+`setTimeout(ms=1000, callback=function() ... end)` 延时执行一次并返回定时器 id；`setInterval(ms=1000, callback=function() ... end)` 周期性执行并返回 id。`clearTimeout(id=...)` 与 `clearInterval(id=...)` 都能按 id 取消对应的定时器。`ms` 必须是 1 到 2147483647 之间的整数，支持位置参数写法 `setTimeout(1000, function() ... end)`。回调和页面点击回调一样在插件 Lua 执行线程中运行，可使用页面、浮窗、数据与宿主函数；周期回调上一次尚未执行完时会跳过该次触发。每个会话最多同时保留 128 个定时器，定时器 id 仅在创建它的 Lua 会话内有效，取消也必须在同一会话内完成。
+
+```lua
+local timerId = setInterval(ms=1000, callback=function()
+  setValue(name="tick", value=getValue(name="tick", default=0) + 1)
+end)
+setTimeout(ms=5000, callback=function()
+  clearInterval(id=timerId)
+end)
+```
+
+定时器会保持创建它的 Lua 会话：事件脚本注册的定时器在事件结束后仍继续运行，页面关闭、插件停用、重载或卸载时取消，应用进程退出后全部清空。`onInstalled.lua` 不支持定时器，模板表达式内不能注册或取消定时器。避免在每次消息事件中重复注册同一个周期定时器。
 
 ## 8. 插件页面
 

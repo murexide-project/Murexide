@@ -35,12 +35,13 @@ object PluginPermissions {
     const val LOG = "log"
     const val SHARE = "share"
     const val USER_BOT = "user_bot"
+    const val THEME = "theme"
     const val ALL = "all"
 
     val KNOWN = setOf(
         NETWORK, CLIPBOARD, NOTIFICATION, VIBRATE, READ_SETTINGS,
         READ_ACCOUNT, OPEN_CHAT, START_ACTIVITY, RESTART, OPEN_URL,
-        STORAGE, LOG, SHARE, USER_BOT, ALL
+        STORAGE, LOG, SHARE, USER_BOT, THEME, ALL
     )
 
     fun label(p: String): String = when (p) {
@@ -58,6 +59,7 @@ object PluginPermissions {
         LOG -> "写入日志"
         SHARE -> "系统分享"
         USER_BOT -> "用户 Bot（发送与撤回消息）"
+        THEME -> "修改主题颜色"
         ALL -> "全部权限"
         else -> p
     }
@@ -77,6 +79,7 @@ object PluginPermissions {
         LOG -> AppIcons.Article
         SHARE -> AppIcons.Share
         USER_BOT -> AppIcons.SmartToy
+        THEME -> AppIcons.Palette
         ALL -> AppIcons.AdminPanelSettings
         else -> AppIcons.Build
     }
@@ -102,6 +105,7 @@ object PluginPermissions {
         LOG -> "可写入插件日志文件"
         SHARE -> "可调用系统分享面板"
         USER_BOT -> "可使用当前登录账号自动发送消息或撤回消息，操作会直接影响真实会话，请仅授权可信插件"
+        THEME -> "可覆盖应用主题的颜色角色，改变全局颜色外观"
         ALL -> "等同于授予以上全部能力，请仅信任可信来源"
         else -> "未知权限"
     }

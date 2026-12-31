@@ -65,6 +65,7 @@ object PluginManager {
             "需要应用版本 $minVersion，当前 $appVersionCode"
         }
         val pluginDir = File(context.filesDir, "lua_plugins/$id")
+        PluginThemeOverrides.clear(id)
         LuaPluginDataStorage.getInstance(context).invalidate(id)
         pluginDir.deleteRecursively()
         pluginDir.mkdirs()
@@ -92,6 +93,7 @@ object PluginManager {
     }
 
     fun uninstall(context: Context, id: String) {
+        PluginThemeOverrides.clear(id)
         LuaPluginDataStorage.getInstance(context).invalidate(id)
         PluginSession.clearPlugin(id)
         PluginScripts.enqueue(context.applicationContext, id) {

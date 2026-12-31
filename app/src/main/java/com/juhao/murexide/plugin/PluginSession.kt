@@ -29,6 +29,7 @@ object PluginSession {
 
     fun update(pluginList: List<Plugin>) {
         _plugins.value = pluginList
+        PluginThemeOverrides.retain(pluginList.map { it.manifest.id }.toSet())
         _revision.update { it + 1 }
         bumpPage()
     }
@@ -48,6 +49,7 @@ object PluginSession {
 
     fun clearPlugin(pluginId: String) {
         globalVars.remove(pluginId)
+        PluginThemeOverrides.clear(pluginId)
         dismissPendingDialog(pluginId)
         bumpPage()
     }

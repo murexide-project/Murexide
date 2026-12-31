@@ -4,7 +4,10 @@ import android.app.Activity
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.Handler
+import android.os.Looper
 import android.util.LruCache
+import androidx.compose.ui.graphics.Color
 import com.juhao.murexide.network.NetworkClient
 import com.seanproctor.lua.LuaConfig
 import com.seanproctor.lua.LuaState
@@ -118,7 +121,20 @@ class PluginScriptSession internal constructor(
     private var root = PluginWidget("column")
     private val ownerActivity = activity?.let { WeakReference(it) }
     private data class FloatingView(val source: LuaValue, var widget: PluginWidget, val content: MutableStateFlow<PluginRenderedPage>)
+    private class TimerEntry(
+        val id: Long,
+        val repeating: Boolean,
+        val interval: Long,
+        val callback: LuaValue.Function
+    ) {
+        val inFlight = AtomicBoolean(false)
+        val cancelled = AtomicBoolean(false)
+        var runnable: Runnable? = null
+    }
     private val floatingViews = linkedMapOf<String, FloatingView>()
+    private val timers = ConcurrentHashMap<Long, TimerEntry>()
+    private val timerHandler = Handler(Looper.getMainLooper())
+    private var nextTimerId = 1L
     private data class TemplateResolution(
         val values: LinkedHashMap<String, Any?> = linkedMapOf(),
         val visiting: MutableSet<String> = linkedSetOf()
@@ -356,6 +372,71 @@ class PluginScriptSession internal constructor(
             root = parseWidget(requireNotNull(table) { "setContent 需要一个 UI 组件" })
             emptyList()
         }
+        state.registerTraced(context, pluginId, "setThemeColors") { args ->
+            mutate()
+            check(isCurrent) { "插件已停用或重载" }
+            requirePermission(PluginPermissions.THEME)
+            val table = value(args, "colors", 0) as? LuaValue.Table ?: error("colors 必须是 table")
+            val parsed = linkedMapOf<String, Color>()
+            table.toMap().forEach { (key, item) ->
+                val name = (key as? LuaValue.Str)?.value ?: error("主题字段名必须是字符串")
+                require(name in PluginThemeOverrides.SUPPORTED_FIELDS) { "不支持的主题字段: $name" }
+                val colorText = resolveString(item).trim()
+                parsed[name] = PluginThemeOverrides.parseColor(colorText) ?: error("无效的颜色: $colorText")
+            }
+            PluginThemeOverrides.set(pluginId, parsed)
+            emptyList()
+        }
+        state.registerTraced(context, pluginId, "clearThemeColors") { args ->
+            mutate()
+            check(isCurrent) { "插件已停用或重载" }
+            requirePermission(PluginPermissions.THEME)
+            PluginThemeOverrides.clear(pluginId)
+            emptyList()
+        }
+        fun timerArgs(args: List<LuaValue>): Pair<Long, LuaValue.Function> {
+            val ms = resolveString(value(args, "ms", 0)).trim().toLongOrNull()
+            require(ms != null && ms in 1L..2_147_483_647L) { "ms 必须是 1 到 2147483647 之间的整数" }
+            val callback = value(args, "callback", 1) as? LuaValue.Function ?: error("callback 必须是 Lua 函数")
+            return requireNotNull(ms) to callback
+        }
+        fun scheduleTimer(args: List<LuaValue>, repeating: Boolean): List<LuaValue> {
+            mutate()
+            check(isCurrent) { "插件已停用或重载" }
+            check(timers.size < 128) { "定时器数量超过 128 个" }
+            val (ms, callback) = timerArgs(args)
+            val id = nextTimerId++
+            val entry = TimerEntry(id, repeating, ms, callback)
+            val runnable = object : Runnable {
+                override fun run() {
+                    if (closed.get() || !isCurrent || entry.cancelled.get()) {
+                        cancelTimer(id)
+                        return
+                    }
+                    if (repeating) {
+                        if (entry.inFlight.compareAndSet(false, true)) dispatchTimer(entry)
+                        timerHandler.postDelayed(this, entry.interval)
+                    } else {
+                        if (entry.inFlight.compareAndSet(false, true)) dispatchTimer(entry)
+                    }
+                }
+            }
+            entry.runnable = runnable
+            timers[id] = entry
+            timerHandler.postDelayed(runnable, ms)
+            return listOf(LuaValue.Integer(id))
+        }
+        val clearTimer: (List<LuaValue>) -> List<LuaValue> = { args ->
+            mutate()
+            val id = resolveString(value(args, "id", 0)).trim().toLongOrNull()
+            if (id != null) cancelTimer(id)
+            closeIfUnretained()
+            emptyList()
+        }
+        state.registerTraced(context, pluginId, "setTimeout") { args -> scheduleTimer(args, false) }
+        state.registerTraced(context, pluginId, "setInterval") { args -> scheduleTimer(args, true) }
+        state.registerTraced(context, pluginId, "clearTimeout", clearTimer)
+        state.registerTraced(context, pluginId, "clearInterval", clearTimer)
     }
 
     internal fun belongsTo(activity: Activity): Boolean = isCurrent && ownerActivity?.get() === activity
@@ -403,7 +484,36 @@ class PluginScriptSession internal constructor(
     }
 
     private fun closeIfUnretained() {
-        if (pageId == null && eventFinished && retainedDialogs == 0 && floatingViews.isEmpty()) close()
+        if (pageId == null && eventFinished && retainedDialogs == 0 && floatingViews.isEmpty() && timers.isEmpty()) close()
+    }
+
+    private fun cancelTimer(id: Long) {
+        val entry = timers.remove(id) ?: return
+        entry.cancelled.set(true)
+        entry.runnable?.let { timerHandler.removeCallbacks(it) }
+    }
+
+    private fun dispatchTimer(entry: TimerEntry) {
+        PluginScripts.enqueue(context, pluginId) {
+            if (!entry.repeating) timers.remove(entry.id)
+            if (closed.get() || !isCurrent || entry.cancelled.get()) {
+                entry.inFlight.set(false)
+                closeIfUnretained()
+                return@enqueue
+            }
+            try {
+                val state = state()
+                updateGlobals(state)
+                state.call(entry.callback)
+                if (pageId != null || floatingViews.isNotEmpty()) publish()
+            } catch (error: Throwable) {
+                cancelTimer(entry.id)
+                fail(error)
+            } finally {
+                entry.inFlight.set(false)
+                closeIfUnretained()
+            }
+        }
     }
 
     internal fun publishFloatingViews() {
@@ -597,6 +707,9 @@ class PluginScriptSession internal constructor(
         if (!closed.compareAndSet(false, true)) return
         PluginScripts.forget(this)
         PluginFloatingViews.removeSession(this)
+        timers.values.forEach { it.cancelled.set(true) }
+        timers.clear()
+        timerHandler.removeCallbacksAndMessages(null)
         PluginScripts.enqueue(context, pluginId) {
             floatingViews.clear()
             lua?.close()

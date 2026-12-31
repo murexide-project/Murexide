@@ -27,6 +27,7 @@ import com.juhao.murexide.datastore.MaterialOutline
 import com.juhao.murexide.datastore.AdvancedMaterialMode
 import com.juhao.murexide.datastore.SettingsStorage
 import com.juhao.murexide.datastore.LoadingIndicatorStyle
+import com.juhao.murexide.plugin.PluginThemeOverrides
 import com.juhao.murexide.ui.components.LocalLoadingIndicatorStyle
 import com.juhao.murexide.utils.BrowserLauncher
 import androidx.compose.ui.platform.LocalView
@@ -190,7 +191,8 @@ fun MurexideTheme(
         themeMode == "oled" -> toOledColorScheme(scheme)
         else -> scheme
     }
-    val colorScheme = animateColorScheme(targetColorScheme)
+    val pluginColors by PluginThemeOverrides.colors.collectAsState()
+    val colorScheme = animateColorScheme(applyPluginThemeColors(targetColorScheme, pluginColors))
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -371,5 +373,59 @@ private fun animateColorScheme(target: ColorScheme): ColorScheme {
         tertiaryFixedDim = tertiaryFixedDim,
         onTertiaryFixed = onTertiaryFixed,
         onTertiaryFixedVariant = onTertiaryFixedVariant
+    )
+}
+
+private fun applyPluginThemeColors(scheme: ColorScheme, colors: Map<String, Color>): ColorScheme {
+    if (colors.isEmpty()) return scheme
+    return scheme.copy(
+        primary = colors["primary"] ?: scheme.primary,
+        onPrimary = colors["onPrimary"] ?: scheme.onPrimary,
+        primaryContainer = colors["primaryContainer"] ?: scheme.primaryContainer,
+        onPrimaryContainer = colors["onPrimaryContainer"] ?: scheme.onPrimaryContainer,
+        inversePrimary = colors["inversePrimary"] ?: scheme.inversePrimary,
+        secondary = colors["secondary"] ?: scheme.secondary,
+        onSecondary = colors["onSecondary"] ?: scheme.onSecondary,
+        secondaryContainer = colors["secondaryContainer"] ?: scheme.secondaryContainer,
+        onSecondaryContainer = colors["onSecondaryContainer"] ?: scheme.onSecondaryContainer,
+        tertiary = colors["tertiary"] ?: scheme.tertiary,
+        onTertiary = colors["onTertiary"] ?: scheme.onTertiary,
+        tertiaryContainer = colors["tertiaryContainer"] ?: scheme.tertiaryContainer,
+        onTertiaryContainer = colors["onTertiaryContainer"] ?: scheme.onTertiaryContainer,
+        background = colors["background"] ?: scheme.background,
+        onBackground = colors["onBackground"] ?: scheme.onBackground,
+        surface = colors["surface"] ?: scheme.surface,
+        onSurface = colors["onSurface"] ?: scheme.onSurface,
+        surfaceVariant = colors["surfaceVariant"] ?: scheme.surfaceVariant,
+        onSurfaceVariant = colors["onSurfaceVariant"] ?: scheme.onSurfaceVariant,
+        surfaceTint = colors["surfaceTint"] ?: scheme.surfaceTint,
+        inverseSurface = colors["inverseSurface"] ?: scheme.inverseSurface,
+        inverseOnSurface = colors["inverseOnSurface"] ?: scheme.inverseOnSurface,
+        error = colors["error"] ?: scheme.error,
+        onError = colors["onError"] ?: scheme.onError,
+        errorContainer = colors["errorContainer"] ?: scheme.errorContainer,
+        onErrorContainer = colors["onErrorContainer"] ?: scheme.onErrorContainer,
+        outline = colors["outline"] ?: scheme.outline,
+        outlineVariant = colors["outlineVariant"] ?: scheme.outlineVariant,
+        scrim = colors["scrim"] ?: scheme.scrim,
+        surfaceBright = colors["surfaceBright"] ?: scheme.surfaceBright,
+        surfaceDim = colors["surfaceDim"] ?: scheme.surfaceDim,
+        surfaceContainer = colors["surfaceContainer"] ?: scheme.surfaceContainer,
+        surfaceContainerHigh = colors["surfaceContainerHigh"] ?: scheme.surfaceContainerHigh,
+        surfaceContainerHighest = colors["surfaceContainerHighest"] ?: scheme.surfaceContainerHighest,
+        surfaceContainerLow = colors["surfaceContainerLow"] ?: scheme.surfaceContainerLow,
+        surfaceContainerLowest = colors["surfaceContainerLowest"] ?: scheme.surfaceContainerLowest,
+        primaryFixed = colors["primaryFixed"] ?: scheme.primaryFixed,
+        primaryFixedDim = colors["primaryFixedDim"] ?: scheme.primaryFixedDim,
+        onPrimaryFixed = colors["onPrimaryFixed"] ?: scheme.onPrimaryFixed,
+        onPrimaryFixedVariant = colors["onPrimaryFixedVariant"] ?: scheme.onPrimaryFixedVariant,
+        secondaryFixed = colors["secondaryFixed"] ?: scheme.secondaryFixed,
+        secondaryFixedDim = colors["secondaryFixedDim"] ?: scheme.secondaryFixedDim,
+        onSecondaryFixed = colors["onSecondaryFixed"] ?: scheme.onSecondaryFixed,
+        onSecondaryFixedVariant = colors["onSecondaryFixedVariant"] ?: scheme.onSecondaryFixedVariant,
+        tertiaryFixed = colors["tertiaryFixed"] ?: scheme.tertiaryFixed,
+        tertiaryFixedDim = colors["tertiaryFixedDim"] ?: scheme.tertiaryFixedDim,
+        onTertiaryFixed = colors["onTertiaryFixed"] ?: scheme.onTertiaryFixed,
+        onTertiaryFixedVariant = colors["onTertiaryFixedVariant"] ?: scheme.onTertiaryFixedVariant
     )
 }
