@@ -121,7 +121,7 @@ jobs:
         with:
           files: app/build/outputs/apk/release/*.apk
           name: ${{ steps.version.outputs.release_name }}
-          tag_name: ${{ steps.version.outputs.final_version }}
+          tag_name: ci-latest
           body: |
             ### 🎉 快照版发布！
             - **版本**: ${{ steps.version.outputs.final_version }}
@@ -140,7 +140,7 @@ jobs:
 
       - name: Prepare build message
         run: |
-          RELEASE_URL="https://github.com/${{ github.repository }}/releases/tag/${{ steps.version.outputs.final_version }}"
+          RELEASE_URL="https://github.com/${{ github.repository }}/releases/tag/ci-latest"
           cat > build-body.md <<EOF
           ### 快照版本构建完成
           

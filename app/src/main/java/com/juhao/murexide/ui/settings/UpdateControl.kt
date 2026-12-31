@@ -57,11 +57,7 @@ fun UpdateControl(
 
     val newestVersion = updateInfo?.version ?: "null"
     val versionInfo = context.getAppVersionInfo()
-    val currentVersion = if (updateChannel == "build") {
-        versionInfo.commitHash.ifBlank { versionInfo.versionName }
-    } else {
-        versionInfo.versionName
-    }
+
     val shouldUpdate = updateInfo?.shouldUpdate == true
 
     val (cardBgColor, cardTextColor) = if (shouldUpdate)
@@ -71,7 +67,7 @@ fun UpdateControl(
 
     val subtitle = buildString {
         appendLine("最新版本: $newestVersion")
-        append("当前版本: $currentVersion")
+        append("当前版本: ${versionInfo.versionName}")
         if (shouldUpdate) {
             append("\n")
             val type = if (updateInfo?.isPreRelease == true) "构建版" else "正式版"
