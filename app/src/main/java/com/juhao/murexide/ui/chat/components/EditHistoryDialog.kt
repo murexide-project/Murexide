@@ -55,8 +55,7 @@ private const val DIFF_CHAR_LIMIT = 800
 private enum class DiffType {
     Equal,
     Insert,
-    Delete,
-    Modify
+    Delete
 }
 
 private data class DiffSegment(
@@ -219,7 +218,6 @@ private fun TimelineItem(
     val accent = when {
         isAdded -> AddedColor
         isRemoved -> RemovedColor
-        isModified -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val label = when {
@@ -235,11 +233,15 @@ private fun TimelineItem(
     val isDark = isSystemInDarkTheme()
     val addedColor = if (isDark) Color(0xFF7BD88F) else Color(0xFF1B7F3B)
     val removedColor = if (isDark) Color(0xFFFF8A80) else Color(0xFFC62828)
-    val modifiedColor = if (isDark) Color(0xFF64B5F6) else Color(0xFF1E88E5)
     val addedBackground = addedColor.copy(alpha = 0.18f)
     val removedBackground = removedColor.copy(alpha = 0.18f)
-    val modifiedBackground = modifiedColor.copy(alpha = 0.18f)
-    val diffString = remember(segments, addedColor, removedColor, modifiedColor, addedBackground, removedBackground, modifiedBackground) {
+    val diffString = remember(
+        segments,
+        addedColor,
+        removedColor,
+        addedBackground,
+        removedBackground
+    ) {
         buildAnnotatedString {
             segments.forEach { segment ->
                 when (segment.type) {
@@ -257,14 +259,6 @@ private fun TimelineItem(
                             color = removedColor,
                             background = removedBackground,
                             textDecoration = TextDecoration.LineThrough
-                        )
-                    ) {
-                        append(segment.text)
-                    }
-                    DiffType.Modify -> withStyle(
-                        SpanStyle(
-                            color = modifiedColor,
-                            background = modifiedBackground
                         )
                     ) {
                         append(segment.text)
@@ -427,7 +421,7 @@ private fun diffText(
         result.add(DiffSegment(DiffType.Equal, new.substring(new.length - suffixLength)))
     }
 
-    return classifySegments(mergeSegments(result))
+    return mergeSegments(result)
 }
 
 private fun myersDiff(
@@ -513,52 +507,6 @@ private fun myersDiff(
     }
     edits.reverse()
     return mergeSegments(edits)
-}
-
-private fun classifySegments(
-    segments: List<DiffSegment>
-): List<DiffSegment> {
-    if (segments.isEmpty()) return segments
-    val result = ArrayList<DiffSegment>()
-    var index = 0
-    while (index < segments.size) {
-        val segment = segments[index]
-        if (segment.type == DiffType.Equal) {
-            result.add(segment)
-            index++
-            continue
-        }
-        val block = ArrayList<DiffSegment>()
-        var next = index
-        while (next < segments.size && segments[next].type != DiffType.Equal) {
-            block.add(segments[next])
-            next++
-        }
-        val hasDelete = block.any { it.type == DiffType.Delete }
-        val hasInsert = block.any { it.type == DiffType.Insert }
-        when {
-            hasDelete && hasInsert -> {
-                val newText = block.filter { it.type == DiffType.Insert }.joinToString("") { it.text }
-                if (newText.isNotEmpty()) {
-                    result.add(DiffSegment(DiffType.Modify, newText))
-                }
-            }
-            hasDelete -> {
-                val oldText = block.filter { it.type == DiffType.Delete }.joinToString("") { it.text }
-                if (oldText.isNotEmpty()) {
-                    result.add(DiffSegment(DiffType.Delete, oldText))
-                }
-            }
-            else -> {
-                val newText = block.filter { it.type == DiffType.Insert }.joinToString("") { it.text }
-                if (newText.isNotEmpty()) {
-                    result.add(DiffSegment(DiffType.Insert, newText))
-                }
-            }
-        }
-        index = next
-    }
-    return result
 }
 
 private fun mergeSegments(
