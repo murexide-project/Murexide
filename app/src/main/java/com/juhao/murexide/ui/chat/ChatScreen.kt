@@ -141,8 +141,6 @@ private enum class ChatInputPanel {
     Instruction
 }
 
-private val DefaultInputPanelHeight = 280.dp
-
 private suspend fun View.measureShownImeHeight(): Int? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
 
@@ -352,12 +350,6 @@ fun ChatScreen(
                 currentMsgHistoryToShow = null
             }
         )
-    }
-
-    val inputPanelHeight = if (inputPanelHeightPx > 0) {
-        with(density) { inputPanelHeightPx.toDp() }
-    } else {
-        DefaultInputPanelHeight
     }
 
     fun showInputPanel(panel: ChatInputPanel) {
@@ -1849,8 +1841,9 @@ fun ChatScreen(
                                     isLoading = instructionPanel.isLoading,
                                     onInstructionClick = { viewModel.onInstructionClick(it) },
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(inputPanelHeight)
+                                        .fillMaxWidth(),
+                                    minHeight = 280.dp,
+                                    maxHeight = with(LocalDensity.current) { inputPanelHeightPx.toDp() }
                                 )
                             }
 
