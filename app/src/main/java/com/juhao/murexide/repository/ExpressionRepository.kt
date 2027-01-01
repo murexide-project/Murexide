@@ -502,7 +502,6 @@ class ExpressionRepository {
         }
     }
 
-    /** 通过云湖表情包目录接口 (https://yhsticker.us.ci) 获取最新表情包列表 */
     suspend fun getRecommendedStickerPacks(
         @Suppress("UNUSED_PARAMETER") token: String,
         page: Int = 1,

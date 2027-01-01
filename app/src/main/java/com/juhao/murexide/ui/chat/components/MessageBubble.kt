@@ -2026,7 +2026,7 @@ private fun SelectTextDialog(
         onDismissRequest = onDismiss,
         title = { Text("选择文本") },
         text = {
-            OutlinedTextField(
+            AppOutlinedTextField(
                 value = text,
                 onValueChange = { },
                 readOnly = true,

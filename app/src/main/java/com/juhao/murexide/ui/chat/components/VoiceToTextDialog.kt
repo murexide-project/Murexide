@@ -1,4 +1,6 @@
 package com.juhao.murexide.ui.chat.components
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.SheetValue
 
 import android.Manifest
 import android.app.Activity
@@ -56,7 +58,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -107,12 +108,6 @@ internal fun buildOfficialRecognizeSpeechIntent(): Intent {
     }
 }
 
-/**
- * 语音转文字启动器：
- * 1. 若用户在设置中启用并填写了自定义语音转文字 API，则打开内置录音面板并通过自定义 API 转写；
- * 2. 否则优先调起 Android 官方系统语音转文字服务 ([RecognizerIntent.ACTION_RECOGNIZE_SPEECH])，
- *    当系统无语音识别界面时回退到内置 [VoiceToTextSheet]。
- */
 @Composable
 internal fun rememberOfficialVoiceToTextLauncher(
     onInsertText: (String) -> Unit
@@ -183,7 +178,7 @@ internal fun VoiceToTextSheet(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
 
     var hasAudioPermission by remember {
         mutableStateOf(

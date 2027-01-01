@@ -1,4 +1,5 @@
 package com.juhao.murexide.ui.mine
+import com.juhao.murexide.ui.components.AppOutlinedTextField
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -45,7 +46,7 @@ fun ChangeInvitationCodeDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = code,
                     onValueChange = onCodeChange,
                     label = { Text("邀请码") },

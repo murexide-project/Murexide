@@ -59,12 +59,6 @@ sealed interface AudioTranscriptionState {
     data class Error(val message: String) : AudioTranscriptionState
 }
 
-/**
- * 语音消息转文字仓储：
- * 1. 优先尝试云湖服务端候选语音转文字接口（若服务端未开放 404 则自动记忆并跳过，避免重复请求）；
- * 2. 回退使用 Android 13+ 官方 [SpeechRecognizer] + [RecognizerIntent.EXTRA_AUDIO_SOURCE]
- *    解码 `.m4a` 语音流为 16-bit 单声道 PCM 进行系统级本地/官方语音转文字。
- */
 object SpeechTranscriptionRepository {
 
     private const val REFERER_KEY = "Referer"
@@ -359,7 +353,6 @@ object SpeechTranscriptionRepository {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // Ignore and fall back to official Android SpeechRecognizer
             }
         }
         null

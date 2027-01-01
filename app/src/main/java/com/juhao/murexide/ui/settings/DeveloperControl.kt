@@ -1,4 +1,5 @@
 package com.juhao.murexide.ui.settings
+import com.juhao.murexide.ui.components.AppOutlinedTextField
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -55,7 +56,7 @@ internal fun DeveloperControl(highlightId: String?, contentPadding: PaddingValue
             title = { Text("修改 Base URL") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
+                    AppOutlinedTextField(
                         value = address,
                         onValueChange = { address = it },
                         modifier = Modifier.fillMaxWidth(),

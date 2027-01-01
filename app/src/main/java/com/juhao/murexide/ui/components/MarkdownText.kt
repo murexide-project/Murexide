@@ -816,7 +816,6 @@ private fun CodeBlockComponent(
         .background(MaterialTheme.colorScheme.surfaceContainerLow)
         .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape)
         .let { base ->
-            // Skip animateContentSize on huge blocks to eliminate layout thrashing
             if (lineCount <= 80) base.animateContentSize() else base
         }
 

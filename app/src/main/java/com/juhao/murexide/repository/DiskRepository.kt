@@ -247,7 +247,6 @@ class DiskRepository {
                 primaryResult = attempt
             }
             val err = attempt.exceptionOrNull()
-            // Stop retrying alternate routes if server responded with an explicit business permission error
             val msg = err?.message.orEmpty()
             val isRouteError = (err is HttpStatusException && (err.code == 404 || err.code == 405)) ||
                 msg.contains("404") ||

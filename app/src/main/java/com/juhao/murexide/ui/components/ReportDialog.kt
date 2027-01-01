@@ -1,4 +1,5 @@
 package com.juhao.murexide.ui.components
+import com.juhao.murexide.ui.components.AppOutlinedTextField
 
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -141,7 +142,7 @@ internal fun ReportDialog(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = content,
                     onValueChange = { content = it },
                     label = { Text("补充说明") },

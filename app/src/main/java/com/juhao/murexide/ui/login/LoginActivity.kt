@@ -1,4 +1,5 @@
 package com.juhao.murexide.ui.login
+import com.juhao.murexide.ui.components.AppOutlinedTextField
 
 import com.juhao.murexide.ui.icons.AppIcons
 
@@ -150,7 +151,7 @@ fun TokenInputDialog(
         },
         title = { Text("Token 登录") },
         text = {
-            OutlinedTextField(
+            AppOutlinedTextField(
                 value = token,
                 onValueChange = { token = it },
                 placeholder = { Text("请输入 Token") },

@@ -123,7 +123,6 @@ fun ChatSearchScreen(
             }
     }
 
-    // Scroll back to top whenever filter criteria or keyword changes
     LaunchedEffect(
         state.keyword,
         state.category,
@@ -1258,7 +1257,6 @@ private fun buildMessageDisplaySummary(
             if (!hasDedicatedCodeCard) {
                 raw
             } else {
-                // Keep surrounding explanation text outside fenced code blocks so both explanation and code are visible
                 stripFencedCodeBlocks(raw)
             }
         }

@@ -451,7 +451,6 @@ class ChatSearchViewModel(
             serverSearchExhausted = activeServerKeyword.isEmpty()
         }
 
-        // Immediately reflect matches already in local cache + pool for zero-latency responsiveness!
         val immediateMatches = filterAndSortPool(snapshot)
         _uiState.update {
             it.copy(
@@ -502,7 +501,6 @@ class ChatSearchViewModel(
         val keyword = currentState.keyword.trim()
         val (startBoundMs, _) = resolveTimeBounds(currentState)
 
-        // 1. Server keyword search pagination (when keyword is provided)
         if (keyword.isNotEmpty() && !serverSearchExhausted) {
             var serverPagesFetched = 0
             while (serverPagesFetched < maxServerPages && !serverSearchExhausted) {
@@ -552,8 +550,6 @@ class ChatSearchViewModel(
             }
         }
 
-        // 2. Deep conversation history scanning (/v1/msg/list-message) for complete results
-        //    (covers code blocks, Markdown/HTML/A2UI, media, user filter, date range, and unindexed text!)
         var historyPagesScanned = 0
         while (!historyReachedEnd && historyPagesScanned < maxHistoryPages) {
             coroutineContext.ensureActive()
@@ -590,7 +586,6 @@ class ChatSearchViewModel(
                         } else {
                             historyCursorMsgId = oldest.msgId
                             if (messages.size < HISTORY_SCAN_PAGE_SIZE / 2) {
-                                // Some pages return smaller batches near conversation creation
                                 if (messages.size <= 1) {
                                     historyReachedEnd = true
                                     stopScanning = true
@@ -660,7 +655,6 @@ class ChatSearchViewModel(
     }
 
     private fun mergeSearchMessage(existing: MessageItem, incoming: MessageItem): MessageItem {
-        // Prefer full protobuf/cached MessageItem metadata over partial /v1/search/chat-search fields
         val base = if (incoming.imageUrl != null || incoming.videoUrl != null || incoming.fileUrl != null || incoming.content.length > existing.content.length) {
             incoming
         } else {

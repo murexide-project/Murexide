@@ -335,7 +335,7 @@ private fun EditProfileContent(
             title = "基本资料",
             description = "昵称、签名、生日与性别会展示在个人主页"
         ) {
-            OutlinedTextField(
+            AppOutlinedTextField(
                 value = nickname,
                 onValueChange = onNicknameChange,
                 label = { Text("昵称") },
@@ -348,7 +348,7 @@ private fun EditProfileContent(
                 singleLine = true
             )
 
-            OutlinedTextField(
+            AppOutlinedTextField(
                 value = introduction,
                 onValueChange = onIntroductionChange,
                 label = { Text("个性签名") },

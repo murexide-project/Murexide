@@ -332,7 +332,7 @@ fun AppearanceControl(
                                 }
                             }
                             Spacer(modifier = Modifier.height(4.dp))
-                            Slider(
+                            AppSlider(
                                 value = backgroundOpacity,
                                 onValueChange = { backgroundOpacity = it },
                                 onValueChangeFinished = {
@@ -393,7 +393,7 @@ fun AppearanceControl(
                                 }
                             }
                             Spacer(modifier = Modifier.height(4.dp))
-                            Slider(
+                            AppSlider(
                                 value = backgroundBlur,
                                 onValueChange = { backgroundBlur = it },
                                 onValueChangeFinished = {
@@ -925,7 +925,7 @@ private fun ColorChannelSlider(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(24.dp)
         )
-        Slider(
+        AppSlider(
             value = value,
             onValueChange = onValueChange,
             valueRange = 0f..1f,

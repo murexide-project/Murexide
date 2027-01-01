@@ -348,7 +348,6 @@ class CommunityRepository(
         }
     }
 
-    /** 查看自己收藏的文章 (/v1/community/posts/my-collect-list) */
     suspend fun getMyCollectedPosts(size: Int = 20, page: Int = 1): Result<PostListData> {
         return withContext(Dispatchers.IO) {
             val paths = listOf(
@@ -861,7 +860,6 @@ class CommunityRepository(
         }
     }
 
-    /** 删除评论 (/v1/community/comment/delete) */
     suspend fun deleteComment(commentId: Int, postId: Int = 0): Result<Boolean> {
         return withContext(Dispatchers.IO) {
             val paths = listOf(

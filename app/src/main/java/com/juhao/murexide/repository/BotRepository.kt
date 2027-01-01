@@ -119,7 +119,6 @@ class BotRepository(
             bots.firstOrNull { it.botId == botId } ?: throw Exception("只有机器人创建者可以编辑")
         }
 
-    /** 更改机器人信息：名称 / 简介 / 头像 / 公开或私有（可选附带自动进群与限制进群配置）。 */
     suspend fun editBot(
         token: String,
         botId: String,
@@ -139,7 +138,6 @@ class BotRepository(
         if (groupLimit != null) put("groupLimit", if (groupLimit) 1 else 0)
     }).map { }
 
-    /** 停用或启用机器人（/v1/bot/bot-stop，Protobuf；若网关要求 JSON 则自动回退）。 */
     suspend fun setBotStop(token: String, botId: String, stop: Boolean): Result<Unit> =
         withContext(Dispatchers.IO) {
             val protoResult = runCatching {
@@ -179,7 +177,6 @@ class BotRepository(
             )
         }
 
-    /** 设置机器人是否自动同意进群（/v1/bot/edit-always-agree）。 */
     suspend fun setAlwaysAgree(token: String, botId: String, alwaysAgree: Boolean): Result<Unit> {
         val body = buildJsonObject {
             put("botId", botId)
@@ -194,7 +191,6 @@ class BotRepository(
         )
     }
 
-    /** 设置机器人是否限制被邀请进群（/v1/bot/edit-group-limit）。 */
     suspend fun setGroupLimit(token: String, botId: String, groupLimit: Boolean): Result<Unit> {
         val body = buildJsonObject {
             put("botId", botId)
@@ -209,7 +205,6 @@ class BotRepository(
         )
     }
 
-    /** 删除机器人（/v1/bot/delete-bot）。 */
     suspend fun deleteBot(token: String, botId: String): Result<Unit> {
         val body = buildJsonObject {
             put("botId", botId)

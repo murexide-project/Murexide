@@ -1,4 +1,5 @@
 package com.juhao.murexide.ui.share
+import com.juhao.murexide.ui.components.AppOutlinedTextField
 
 import android.content.Context
 import android.content.Intent
@@ -137,8 +138,6 @@ class ShareReceiverActivity : ComponentActivity() {
         }
 
         setContent {
-            // Disable window backdrop/RenderEffect when hosted inside another app's task
-            // to avoid rendering stalls on Android 12+ system share transitions.
             MurexideTheme(windowBackdrop = false) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -269,8 +268,6 @@ private fun ShareTargetScreen(
     val isBigScreenMode = configuration.screenWidthDp >= 600 && bigScreenEnabled
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
 
-    // CRITICAL: remember Room Flow instances per accountId so recompositions
-    // never recreate SQLite queries on every animation/input frame.
     val cachedConversationsFlow = remember(accountId) {
         LocalCache.observeConversations(accountId)
     }
@@ -317,9 +314,7 @@ private fun ShareTargetScreen(
                 }
             }
         } catch (_: CancellationException) {
-            // Cancelled when Activity closes or reloads
         } catch (_: Throwable) {
-            // Keep cached/partial results without blocking UI
         } finally {
             loadingRemote = false
         }
@@ -572,7 +567,7 @@ private fun ShareTargetScreen(
                 }
             }
 
-            OutlinedTextField(
+            AppOutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
                 enabled = !sending,
@@ -745,7 +740,6 @@ private fun mergeShareTargets(
 ): List<ConversationItem> {
     val merged = LinkedHashMap<String, ConversationItem>()
 
-    // 1. Live recent conversations first, then Room cache, then in-memory UiCache
     val conversationSources = listOf(remoteConversations, cachedConversations, uiCachedConversations)
     for (source in conversationSources) {
         for (item in source) {
@@ -757,7 +751,6 @@ private fun mergeShareTargets(
         }
     }
 
-    // 2. Sticky conversations not already present
     for (sticky in stickyItems) {
         if (sticky.chatId.isBlank() || sticky.chatType !in 1..3) continue
         val key = conversationKey(sticky.chatType, sticky.chatId)
@@ -775,7 +768,6 @@ private fun mergeShareTargets(
         }
     }
 
-    // 3. Full address book (all joined groups, friends, and bots)
     for (group in contactGroups) {
         for (contact in group.contacts) {
             val effectiveType = contact.chatType.takeIf { it in 1..3 }
@@ -934,8 +926,6 @@ private object ShareDispatcher {
         val appContext = context.applicationContext
         return scope.launch {
             try {
-                // For text shares, send directly to each target (including groups) instead of
-                // relying on /v1/msg/msg-forward, and fall back from HTML to plain text if rejected.
                 if (payload is SharePayload.Text) {
                     dispatchTextDirect(
                         token = token,
@@ -1114,7 +1104,6 @@ private object ShareDispatcher {
         if (primaryResult.isSuccess || !payload.isHtml) {
             return primaryResult
         }
-        // Some groups disallow HTML messages; retry cleanly as plain text
         return repository.sendMessage(
             token = token,
             chatId = target.chatId,

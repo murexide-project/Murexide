@@ -1,4 +1,5 @@
 package com.juhao.murexide.ui.settings
+import com.juhao.murexide.ui.components.AppSlider
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -183,7 +184,7 @@ fun AdvancedMaterialsControl(
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                 }
-                                Slider(
+                                AppSlider(
                                     value = blur,
                                     onValueChange = { blur = it },
                                     onValueChangeFinished = {

@@ -112,9 +112,7 @@ fun ScreenshotBottomSheet(
     val hideSessionInfo by settingsStorage.screenshotHideSessionInfoFlow.collectAsStateWithLifecycle(initialValue = false)
     val hideImages by settingsStorage.screenshotHideImagesFlow.collectAsStateWithLifecycle(initialValue = false)
 
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true
-    )
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
 
     val screenshotImageLoader = remember(context) {
         Coil.imageLoader(context).newBuilder()

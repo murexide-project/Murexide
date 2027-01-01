@@ -1,4 +1,5 @@
 package com.juhao.murexide.ui.login
+import com.juhao.murexide.ui.components.AppOutlinedTextField
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -20,10 +21,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.juhao.murexide.R
 import com.juhao.murexide.ui.components.AppLoadingIndicator
+import com.juhao.murexide.ui.components.rememberSyncedTextFieldState
 import com.juhao.murexide.ui.settings.switchAccount.SwitchAccountActivity
 
 private enum class LoginMode { PHONE, EMAIL }
@@ -181,7 +182,7 @@ private fun PhoneLoginContent(
     val phoneValid = phone.trim().length == 11 && phone.trim().all { it.isDigit() }
 
     // 手机号
-    OutlinedTextField(
+    AppOutlinedTextField(
         value = phone,
         onValueChange = { if (it.length <= 11) onPhoneChange(it.filter { c -> c.isDigit() }) },
         label = { Text("手机号") },
@@ -204,7 +205,7 @@ private fun PhoneLoginContent(
             .padding(bottom = 24.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        OutlinedTextField(
+        AppOutlinedTextField(
             value = smsCode,
             onValueChange = { if (it.length <= 6) onSmsCodeChange(it.filter { c -> c.isDigit() }) },
             label = { Text("验证码") },
@@ -242,7 +243,7 @@ private fun PhoneLoginContent(
     }
 
     if (isRegistering) {
-        OutlinedTextField(
+        AppOutlinedTextField(
             value = nickname,
             onValueChange = { if (it.length <= 30) onNicknameChange(it) },
             label = { Text("昵称（可选）") },
@@ -253,7 +254,7 @@ private fun PhoneLoginContent(
                 .padding(bottom = 16.dp),
             shape = RoundedCornerShape(12.dp)
         )
-        OutlinedTextField(
+        AppOutlinedTextField(
             value = inviteCode,
             onValueChange = { if (it.length <= 32) onInviteCodeChange(it) },
             label = { Text("邀请码（可选）") },
@@ -334,8 +335,12 @@ private fun EmailLoginContent(
     var password by remember { mutableStateOf("") }
     var emailError by remember { mutableStateOf<String?>(null) }
     var passwordError by remember { mutableStateOf<String?>(null) }
+    val passwordState = rememberSyncedTextFieldState(password) {
+        password = it
+        passwordError = null
+    }
 
-    OutlinedTextField(
+    AppOutlinedTextField(
         value = email,
         onValueChange = { email = it; emailError = null },
         label = { Text("邮箱") },
@@ -353,19 +358,16 @@ private fun EmailLoginContent(
         shape = RoundedCornerShape(12.dp)
     )
 
-    OutlinedTextField(
-        value = password,
-        onValueChange = { password = it; passwordError = null },
+    OutlinedSecureTextField(
+        state = passwordState,
         label = { Text("密码") },
         placeholder = { Text("请输入密码") },
-        visualTransformation = PasswordVisualTransformation(),
         isError = passwordError != null,
         supportingText = passwordError?.let { { Text(it) } },
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Password,
             imeAction = ImeAction.Done
         ),
-        singleLine = true,
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 24.dp),
@@ -452,7 +454,7 @@ private fun CaptchaDialog(
 
                 TextButton(onClick = onRefresh) { Text("看不清，换一张") }
 
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = captchaCode,
                     onValueChange = { captchaCode = it },
                     placeholder = { Text("请输入图片中的字符") },

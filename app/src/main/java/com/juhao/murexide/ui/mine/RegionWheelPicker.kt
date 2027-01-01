@@ -166,7 +166,7 @@ internal fun RegionPickerBottomSheet(
     onDismissRequest: () -> Unit,
     onConfirm: (province: String, city: String, district: String, code: String) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     var selectedProvince by remember(provinceName, locationCode) { mutableStateOf(provinceName) }
     var selectedCity by remember(cityName, locationCode) { mutableStateOf(cityName) }
     var selectedDistrict by remember(districtName, locationCode) { mutableStateOf(districtName) }

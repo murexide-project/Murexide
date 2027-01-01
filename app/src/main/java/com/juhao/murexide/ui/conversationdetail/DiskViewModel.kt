@@ -388,7 +388,6 @@ class DiskViewModel(
 
             var successCount = 0
             var firstError: String? = null
-            // Delete files first, then folders
             val orderedTargets = targets.sortedBy { if (it.isFolder) 1 else 0 }
 
             for ((index, target) in orderedTargets.withIndex()) {

@@ -1,4 +1,6 @@
 package com.juhao.murexide.plugin
+import com.juhao.murexide.ui.components.AppOutlinedTextField
+import com.juhao.murexide.ui.components.AppSlider
 
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
@@ -118,7 +120,7 @@ fun PluginWidgetRenderer(
                     observedSource = source
                 }
             }
-            OutlinedTextField(
+            AppOutlinedTextField(
                 value = text,
                 onValueChange = { new ->
                     if (enabled) {
@@ -200,7 +202,7 @@ fun PluginWidgetRenderer(
                 mutableStateOf((numberValue(external) ?: min).coerceIn(min, max))
             }
             Column(modifier = base.fillMaxWidth()) {
-                Slider(
+                AppSlider(
                     value = value.coerceIn(min, max),
                     enabled = enabled && max > min,
                     onValueChange = { new ->

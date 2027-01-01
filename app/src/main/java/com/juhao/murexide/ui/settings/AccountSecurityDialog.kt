@@ -1,4 +1,5 @@
 package com.juhao.murexide.ui.settings
+import com.juhao.murexide.ui.components.AppOutlinedTextField
 
 import android.graphics.BitmapFactory
 import android.util.Base64
@@ -114,7 +115,7 @@ internal fun AccountSecurityDialog(
                         AccountSecurityAction.BindEmail -> "请输入要绑定的邮箱并完成验证。"
                     }
                 )
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = target,
                     onValueChange = {
                         target = it
@@ -131,7 +132,7 @@ internal fun AccountSecurityDialog(
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = verificationCode,
                     onValueChange = { verificationCode = it },
                     label = { Text(if (isPhone) "短信验证码" else "邮箱验证码") },
@@ -156,7 +157,7 @@ internal fun AccountSecurityDialog(
                     } else {
                         Text("验证码图片加载失败，请换一张", color = MaterialTheme.colorScheme.error)
                     }
-                    OutlinedTextField(
+                    AppOutlinedTextField(
                         value = captchaCode,
                         onValueChange = { captchaCode = it },
                         label = { Text("图形验证码") },

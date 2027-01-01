@@ -26,7 +26,6 @@ internal const val MUREXIDE_DOWNLOAD_DIRECTORY = "Murexide"
 internal const val LEGACY_STORAGE_PERMISSION_REQUEST_CODE = 0x4D55
 private const val MAX_NUMBERED_DOWNLOAD_ATTEMPTS = 36
 private const val MAX_TIMESTAMP_FALLBACK_ATTEMPTS = 6
-// Reserve room for MediaProvider's ".pending-<ts>-" prefix (~22 bytes), "(99)" suffix, and extension
 private const val MAX_STEM_UTF8_BYTES = 160
 
 internal fun murexideDownloadRelativePath(): String =
@@ -240,7 +239,6 @@ internal fun insertPendingMurexideDownload(
 
     var lastCollision: Throwable? = null
 
-    // Stage 1: Clean numbered candidates name.ext, name(1).ext, ...
     for (collisionIndex in 0 until MAX_NUMBERED_DOWNLOAD_ATTEMPTS) {
         val candidate = buildNumberedDownloadName(safeName, collisionIndex)
         if (murexideDownloadDisplayNameExists(context, resolver, candidate)) {
@@ -254,13 +252,11 @@ internal fun insertPendingMurexideDownload(
             }
     }
 
-    // Stage 2: Fresh timestamped stem bypasses MediaProvider's 32-file prefix bucket & cross-UID leftovers
     for (attempt in 0 until MAX_TIMESTAMP_FALLBACK_ATTEMPTS) {
         val candidate = buildTimestampFallbackDownloadName(safeName, attempt)
         if (murexideDownloadDisplayNameExists(context, resolver, candidate)) {
             continue
         }
-        // Also retry without explicit MIME on later fallback attempts in case MimeUtils rejected extension pairing
         val mimeToUse = if (attempt < MAX_TIMESTAMP_FALLBACK_ATTEMPTS / 2) resolvedMime else null
         tryInsertPendingCandidate(resolver, candidate, mimeToUse)
             .onSuccess { return it }
@@ -292,7 +288,6 @@ private fun tryInsertPendingCandidate(
         if (uri != null) {
             Result.success(uri)
         } else if (mimeType != null) {
-            // Retry without explicit MIME_TYPE if MediaProvider returned null due to MIME mismatch
             values.remove(MediaStore.MediaColumns.MIME_TYPE)
             val fallbackUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                 ?: return Result.failure(IOException("无法创建下载条目"))
@@ -302,7 +297,6 @@ private fun tryInsertPendingCandidate(
         }
     } catch (error: RuntimeException) {
         if (mimeType != null && error.isMediaStorePathCollision()) {
-            // If MIME/extension pairing caused buildUniqueFile failure, immediately test without MIME_TYPE once
             try {
                 values.remove(MediaStore.MediaColumns.MIME_TYPE)
                 val fallbackUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
@@ -310,7 +304,6 @@ private fun tryInsertPendingCandidate(
                     return Result.success(fallbackUri)
                 }
             } catch (_: RuntimeException) {
-                // Fall through to report collision so caller advances candidate name
             }
         }
         Result.failure(error)
@@ -329,14 +322,12 @@ internal fun murexideDownloadDisplayNameExists(
     resolver: ContentResolver,
     displayName: String
 ): Boolean {
-    // 1. Filesystem visibility pre-check (catches files from previous app installs or file managers)
     val existsOnDisk = runCatching {
         val dir = legacyMurexideDownloadDirectory(context)
         File(dir, displayName).exists()
     }.getOrDefault(false)
     if (existsOnDisk) return true
 
-    // 2. MediaStore query matching both trailing-slash and non-slash RELATIVE_PATH forms
     val projection = arrayOf(MediaStore.MediaColumns._ID)
     val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND " +
         "(${MediaStore.MediaColumns.RELATIVE_PATH} = ? OR ${MediaStore.MediaColumns.RELATIVE_PATH} = ?)"

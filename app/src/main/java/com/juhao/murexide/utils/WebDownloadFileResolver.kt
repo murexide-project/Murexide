@@ -9,12 +9,6 @@ import java.util.Locale
 
 data class ResolvedWebDownload(
     val fileName: String,
-    /**
-     * Safe MIME type to pass to [android.app.DownloadManager.Request.setMimeType].
-     * When `null`, callers MUST omit `setMimeType(...)` so Android DownloadManager
-     * does not forcibly append `.bin` for generic `application/octet-stream` or
-     * unknown/custom extensions.
-     */
     val safeMimeType: String?
 )
 
@@ -167,7 +161,6 @@ object WebDownloadFileResolver {
             fileName = "download_${System.currentTimeMillis()}"
         }
 
-        // Strip erroneous trailing ".bin" if the server actually gave a real extension before it
         if (fileName.endsWith(".bin", ignoreCase = true) && !isExplicitBinRequest(fromHeader, fromQuery, fromPath)) {
             val withoutBin = fileName.dropLast(4)
             if (extractExtension(withoutBin) != null) {
@@ -267,8 +260,6 @@ object WebDownloadFileResolver {
         val decoded = recoverEncodedFilename(segment)
         val sanitized = sanitizeFileName(decoded)
         if (sanitized.isBlank()) return null
-        // Avoid generic endpoint names without extension when a better guess might exist,
-        // unless it actually has a file extension.
         val hasExt = extractExtension(sanitized) != null
         val lower = sanitized.lowercase(Locale.US)
         if (!hasExt && lower in setOf("download", "file", "get", "export", "attachment", "index", "api")) {
@@ -279,7 +270,6 @@ object WebDownloadFileResolver {
 
     private fun recoverEncodedFilename(raw: String): String {
         val percentDecoded = if (raw.contains('%')) percentDecodeUtf8(raw) else raw
-        // Recover ISO-8859-1 mojibake UTF-8 bytes commonly returned by servers in Content-Disposition
         if (percentDecoded.all { it.code <= 0xFF } && percentDecoded.any { it.code >= 0x80 }) {
             val bytes = percentDecoded.toByteArray(StandardCharsets.ISO_8859_1)
             val utf8 = String(bytes, StandardCharsets.UTF_8)
@@ -347,8 +337,6 @@ object WebDownloadFileResolver {
                     return normalizedMime
                 }
             }
-            // Extension has no standard Android MIME mapping (e.g. .lua, .mrpack, .7z on older OS):
-            // return null so DownloadManager keeps the exact filename instead of appending ".bin".
             return null
         }
 

@@ -1,4 +1,5 @@
 package com.juhao.murexide.ui.sticker
+import com.juhao.murexide.ui.components.AppOutlinedTextField
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
@@ -69,7 +70,7 @@ fun StickerStoreBottomSheet(
     val keyboardController = LocalSoftwareKeyboardController.current
     val expressionRepository = remember { ExpressionRepository() }
     val directoryRepository = remember { StickerDirectoryRepository() }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     val listState = rememberLazyListState()
 
     var searchQuery by remember { mutableStateOf("") }
@@ -189,7 +190,6 @@ fun StickerStoreBottomSheet(
             }
     }
 
-    // Debounced auto-search when query, search mode, sort, or manual refresh changes
     LaunchedEffect(searchQuery, searchMode, myCreatedOnly, sortOption, refreshNonce) {
         if (searchQuery.isNotBlank()) {
             delay(320L)
@@ -197,7 +197,6 @@ fun StickerStoreBottomSheet(
         performFetch(reset = true)
     }
 
-    // Infinite scroll pagination trigger
     LaunchedEffect(listState, packs.size, totalCount, isLoading, isLoadingMore, loadMoreError) {
         snapshotFlow {
             val layoutInfo = listState.layoutInfo
@@ -305,7 +304,7 @@ fun StickerStoreBottomSheet(
 
             Spacer(Modifier.height(12.dp))
 
-            OutlinedTextField(
+            AppOutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 placeholder = { Text(searchMode.placeholder) },

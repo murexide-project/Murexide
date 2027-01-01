@@ -260,7 +260,6 @@ internal fun FullScreenComposerOverlay(
                 .navigationBarsPadding()
                 .imePadding()
         ) {
-            // Top bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -357,7 +356,6 @@ internal fun FullScreenComposerOverlay(
                 }
             }
 
-            // Optional reply/edit/command context bar
             if (!contextBannerSubtitle.isNullOrBlank()) {
                 Surface(
                     modifier = Modifier
@@ -377,7 +375,6 @@ internal fun FullScreenComposerOverlay(
                 }
             }
 
-            // Format mode selector chips
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -414,7 +411,6 @@ internal fun FullScreenComposerOverlay(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
-            // Inline feedback banner (e.g. JSON validation / prettify result)
             AnimatedVisibility(
                 visible = statusBanner != null,
                 enter = fadeIn(tween(150)) + expandVertically(tween(150)),
@@ -462,7 +458,6 @@ internal fun FullScreenComposerOverlay(
                 }
             }
 
-            // Main editing / preview area with floating capsule format toolbar & autocomplete overlay
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -538,7 +533,6 @@ internal fun FullScreenComposerOverlay(
                     }
                 }
 
-                // Floating autocomplete & format toolbar overlay above IME
                 androidx.compose.animation.AnimatedVisibility(
                     visible = !isPreviewMode,
                     enter = fadeIn(tween(150)) + expandVertically(tween(150)),

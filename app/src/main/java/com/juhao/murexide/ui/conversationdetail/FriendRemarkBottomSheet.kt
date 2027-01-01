@@ -1,4 +1,7 @@
 package com.juhao.murexide.ui.conversationdetail
+import com.juhao.murexide.ui.components.AppOutlinedTextField
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.SheetValue
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -32,7 +35,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -57,7 +59,7 @@ fun FriendRemarkBottomSheet(
     onDismiss: () -> Unit,
     onSave: (remarkName: String, phoneNumber: String, extraRemarks: List<ExtraRemarkItem>) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     var remarkName by remember(detail.chatId, detail.remarkName) {
         mutableStateOf(detail.remarkName.orEmpty())
     }
@@ -97,7 +99,7 @@ fun FriendRemarkBottomSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            OutlinedTextField(
+            AppOutlinedTextField(
                 value = remarkName,
                 onValueChange = { remarkName = it },
                 label = { Text("备注名") },
@@ -115,7 +117,7 @@ fun FriendRemarkBottomSheet(
                 }
             )
 
-            OutlinedTextField(
+            AppOutlinedTextField(
                 value = remarkPhone,
                 onValueChange = { remarkPhone = it },
                 label = { Text("电话号码") },
@@ -167,7 +169,7 @@ fun FriendRemarkBottomSheet(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                OutlinedTextField(
+                                AppOutlinedTextField(
                                     value = item.key,
                                     onValueChange = { extraList[index] = item.copy(key = it) },
                                     label = { Text("标题") },
@@ -176,7 +178,7 @@ fun FriendRemarkBottomSheet(
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.weight(0.42f)
                                 )
-                                OutlinedTextField(
+                                AppOutlinedTextField(
                                     value = item.value,
                                     onValueChange = { extraList[index] = item.copy(value = it) },
                                     label = { Text("内容") },

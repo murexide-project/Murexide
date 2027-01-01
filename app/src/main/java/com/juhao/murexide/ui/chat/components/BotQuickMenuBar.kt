@@ -12,7 +12,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,9 +33,8 @@ fun BotQuickMenuBar(
         modifier = modifier
             .fillMaxWidth()
             .horizontalScroll(scrollState)
-            .padding(horizontal = 12.dp, vertical = 4.dp)
-            .testTag("bot_quick_menu_bar"),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         menus.forEach { menu ->
@@ -100,8 +98,7 @@ private fun BotQuickMenuCapsule(
             shape = CircleShape,
             color = containerColor,
             contentColor = contentColor,
-            border = BorderStroke(1.dp, borderColor),
-            modifier = Modifier.testTag("bot_quick_menu_item_${menu.id}")
+            border = BorderStroke(1.dp, borderColor)
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),

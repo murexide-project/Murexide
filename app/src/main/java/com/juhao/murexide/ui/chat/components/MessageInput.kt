@@ -6,11 +6,10 @@ import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AutoMirroredIcon
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -33,7 +32,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -199,8 +197,7 @@ fun MessageInput(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 4.dp)
-            .testTag("message_input_container")
+            .padding(horizontal = 2.dp)
     ) {
         CodeAutocompleteFloatingBar(
             suggestions = autocompleteSuggestions,
@@ -231,13 +228,22 @@ fun MessageInput(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
 
-        // Tier 1: Spacious full-width writing surface + one-tap full-screen button
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, end = 4.dp),
-            verticalAlignment = Alignment.Top
+                .padding(2.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            if (accounts.size > 1) {
+                AccountQuickAvatarButton(
+                    accounts = accounts,
+                    activeAccountId = activeAccountId,
+                    onSwitchAccount = onSwitchAccount
+                )
+            }
+
+            val hasText = inputText.isNotEmpty() || isSending
+
             MessageTextField(
                 value = localFieldValue.value,
                 mentions = mentions,
@@ -268,152 +274,95 @@ fun MessageInput(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 40.dp, max = 140.dp)
-                    .padding(top = 8.dp, bottom = 4.dp)
-                    .testTag("message_input_text_field")
+                    .padding(4.dp)
             )
-
-            IconButton(
-                onClick = onOpenFullScreen,
-                modifier = Modifier.testTag("message_input_fullscreen_button")
-            ) {
-                Icon(
-                    imageVector = AppIcons.Fullscreen,
-                    contentDescription = "全屏编辑",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
-
-        // Tier 2: Clean, balanced action dock (zero crowding against text field)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (accounts.size > 1) {
-                AccountQuickAvatarButton(
-                    accounts = accounts,
-                    activeAccountId = activeAccountId,
-                    onSwitchAccount = onSwitchAccount
-                )
-            }
-
-            MoreActionsButton(
-                onAddAlbumClick = onAddAlbumClick,
-                onAddFileClick = onAddFileClick,
-                onVoiceClick = onVoiceClick,
-                onVoiceToTextClick = launchOfficialVoiceToText,
-                onOpenFullScreen = onOpenFullScreen,
-                limitedMsgType = limitedMsgType
-            )
-
-            if (MessageItem.CONTENT_TYPE_STICKER !in limitedMsgType) {
-                IconButton(
-                    onClick = onEmojiClick,
-                    modifier = Modifier.testTag("message_input_emoji_button")
-                ) {
-                    Icon(
-                        imageVector = if (isEmojiPanelVisible) {
-                            AppIcons.Keyboard
-                        } else {
-                            AppIcons.Mood
-                        },
-                        contentDescription = if (isEmojiPanelVisible) "切换到键盘" else "表情",
-                        tint = if (isEmojiPanelVisible) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
-
-            IconButton(
-                onClick = onInstructionClick,
-                modifier = Modifier.testTag("message_input_instruction_button")
-            ) {
-                Icon(
-                    imageVector = if (isInstructionPanelVisible) {
-                        AppIcons.Keyboard
-                    } else {
-                        AppIcons.Code
-                    },
-                    contentDescription = if (isInstructionPanelVisible) "切换到键盘" else "指令",
-                    tint = if (isInstructionPanelVisible) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            InputFormatSelectorPill(
-                sendType = sendType,
-                limitedMsgType = limitedMsgType,
-                canInsertA2uiTemplate = inputText.isBlank(),
-                onSelectFormat = onSendTypeChange,
-                onInsertA2uiTemplate = {
-                    onSendTypeChange("a2ui")
-                    val len = A2uiTemplateSnippet.length
-                    localFieldValue.value = TextFieldValue(
-                        text = A2uiTemplateSnippet,
-                        selection = TextRange(len, len)
-                    )
-                    lastEmittedText = A2uiTemplateSnippet
-                    lastEmittedMentions = emptyList()
-                    onTextChange(A2uiTemplateSnippet, emptyList(), len, len)
-                },
-                onOpenFullScreen = onOpenFullScreen
-            )
-
-            Spacer(modifier = Modifier.width(4.dp))
-
-            val showSendButton = inputText.isNotEmpty() || isSending
 
             AnimatedContent(
-                targetState = showSendButton,
-                transitionSpec = {
-                    (fadeIn(tween(180)) + scaleIn(initialScale = 0.88f, animationSpec = tween(180)))
-                        .togetherWith(
-                            fadeOut(tween(150)) + scaleOut(targetScale = 0.88f, animationSpec = tween(150))
-                        )
-                },
-                label = "primary_action_button_transition"
-            ) { canSend ->
-                if (canSend) {
-                    FormatSendButton(
-                        isSending = isSending,
-                        limitedMsgType = limitedMsgType,
-                        onSendClick = onSendClick,
-                        onCancelSend = onCancelSend,
-                        onSendWithType = onSendWithType
-                    )
-                } else {
-                    IconButton(
-                        onClick = {},
-                        enabled = false,
-                        modifier = Modifier.testTag("message_input_send_disabled")
+                targetState = hasText,
+                label = "input_actions"
+            ) { hasContent ->
+                if (hasContent) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(SendButtonVisualSize)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            AutoMirroredIcon(
-                                imageVector = AppIcons.Send,
-                                contentDescription = "发送",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                modifier = Modifier.size(18.dp)
+                        InputFormatSelectorPill(
+                            sendType = sendType,
+                            limitedMsgType = limitedMsgType,
+                            canInsertA2uiTemplate = inputText.isBlank(),
+                            onSelectFormat = onSendTypeChange,
+                            onInsertA2uiTemplate = {
+                                onSendTypeChange("a2ui")
+                                val len = A2uiTemplateSnippet.length
+                                localFieldValue.value = TextFieldValue(
+                                    text = A2uiTemplateSnippet,
+                                    selection = TextRange(len, len)
+                                )
+                                lastEmittedText = A2uiTemplateSnippet
+                                lastEmittedMentions = emptyList()
+                                onTextChange(A2uiTemplateSnippet, emptyList(), len, len)
+                            }
+                        )
+                        IconButton(onClick = onOpenFullScreen, modifier = Modifier.size(36.dp)) {
+                            Icon(
+                                imageVector = AppIcons.Fullscreen,
+                                contentDescription = "全屏编辑",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
+                        FormatSendButton(
+                            isSending = isSending,
+                            limitedMsgType = limitedMsgType,
+                            onSendClick = onSendClick,
+                            onCancelSend = onCancelSend,
+                            onSendWithType = onSendWithType
+                        )
+                    }
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = onInstructionClick, modifier = Modifier.size(36.dp)) {
+                            Icon(
+                                imageVector = if (isInstructionPanelVisible) {
+                                    AppIcons.Keyboard
+                                } else {
+                                    AppIcons.Code
+                                },
+                                contentDescription = if (isInstructionPanelVisible) "切换到键盘" else "指令",
+                                tint = if (isInstructionPanelVisible) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        if (MessageItem.CONTENT_TYPE_STICKER !in limitedMsgType) {
+                            IconButton(onClick = onEmojiClick, modifier = Modifier.size(36.dp)) {
+                                Icon(
+                                    imageVector = if (isEmojiPanelVisible) {
+                                        AppIcons.Keyboard
+                                    } else {
+                                        AppIcons.Mood
+                                    },
+                                    contentDescription = if (isEmojiPanelVisible) "切换到键盘" else "表情",
+                                    tint = if (isEmojiPanelVisible) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                        MoreActionsButton(
+                            onAddAlbumClick = onAddAlbumClick,
+                            onAddFileClick = onAddFileClick,
+                            onVoiceClick = onVoiceClick,
+                            onVoiceToTextClick = launchOfficialVoiceToText,
+                            limitedMsgType = limitedMsgType
+                        )
                     }
                 }
             }
@@ -434,7 +383,7 @@ private fun AccountQuickAvatarButton(
     Box {
         IconButton(
             onClick = { showAccountMenu = true },
-            modifier = Modifier.testTag("message_input_account_switcher")
+            modifier = Modifier.size(36.dp)
         ) {
             Avatar(
                 url = activeAccount?.avatar.orEmpty(),
@@ -525,9 +474,8 @@ private fun FormatSendButton(
 
     Box(
         modifier = Modifier
-            .size(48.dp)
-            .focusProperties { canFocus = false }
-            .testTag("message_input_send_button"),
+            .size(36.dp)
+            .focusProperties { canFocus = false },
         contentAlignment = Alignment.Center
     ) {
         Box(
@@ -720,61 +668,26 @@ private fun InputFormatSelectorPill(
     limitedMsgType: List<Int>,
     canInsertA2uiTemplate: Boolean,
     onSelectFormat: (String) -> Unit,
-    onInsertA2uiTemplate: () -> Unit,
-    onOpenFullScreen: () -> Unit
+    onInsertA2uiTemplate: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
     val activeMeta = composerFormatMeta(sendType)
     val isRichFormat = sendType != "text"
 
     Box {
-        Surface(
+        IconButton(
             onClick = { expanded = true },
-            shape = CircleShape,
-            color = if (isRichFormat) {
-                MaterialTheme.colorScheme.secondaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f)
-            },
-            border = if (isRichFormat) {
-                null
-            } else {
-                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-            },
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .testTag("message_input_format_selector")
+            modifier = Modifier.size(36.dp)
         ) {
-            val contentTint = if (isRichFormat) {
-                MaterialTheme.colorScheme.onSecondaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            }
-            Row(
-                modifier = Modifier
-                    .heightIn(min = 34.dp)
-                    .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                FormatOptionIcon(
-                    type = activeMeta.type,
-                    tint = contentTint,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = activeMeta.shortBadge,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = contentTint,
-                    maxLines = 1
-                )
-                Icon(
-                    imageVector = AppIcons.ExpandMore,
-                    contentDescription = "切换消息格式",
-                    tint = contentTint.copy(alpha = 0.8f),
-                    modifier = Modifier.size(16.dp)
-                )
-            }
+            FormatOptionIcon(
+                type = activeMeta.type,
+                tint = if (isRichFormat) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.size(22.dp)
+            )
         }
 
         DropdownMenu(
@@ -825,20 +738,6 @@ private fun InputFormatSelectorPill(
                     }
                 )
             }
-            DropdownMenuItem(
-                text = { Text("全屏格式编辑") },
-                leadingIcon = {
-                    Icon(
-                        imageVector = AppIcons.Fullscreen,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                onClick = {
-                    expanded = false
-                    onOpenFullScreen()
-                }
-            )
         }
     }
 }
@@ -849,7 +748,6 @@ private fun MoreActionsButton(
     onAddFileClick: () -> Unit,
     onVoiceClick: () -> Unit = {},
     onVoiceToTextClick: () -> Unit = {},
-    onOpenFullScreen: () -> Unit = {},
     limitedMsgType: List<Int> = emptyList()
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -857,7 +755,7 @@ private fun MoreActionsButton(
     Box {
         IconButton(
             onClick = { showMenu = true },
-            modifier = Modifier.testTag("message_input_more_button")
+            modifier = Modifier.size(36.dp)
         ) {
             AnimatedContent(
                 targetState = showMenu,
@@ -869,7 +767,7 @@ private fun MoreActionsButton(
             ) { expanded ->
                 Icon(
                     imageVector = if (expanded) AppIcons.Close else AppIcons.Add,
-                    contentDescription = if (expanded) "关闭更多菜单" else "更多附件",
+                    contentDescription = if (expanded) "关闭更多菜单" else "更多",
                     tint = if (expanded) {
                         MaterialTheme.colorScheme.primary
                     } else {
@@ -927,16 +825,6 @@ private fun MoreActionsButton(
                 },
                 leadingIcon = {
                     Icon(AppIcons.GraphicEq, contentDescription = null)
-                }
-            )
-            DropdownMenuItem(
-                text = { Text("全屏编辑") },
-                onClick = {
-                    showMenu = false
-                    onOpenFullScreen()
-                },
-                leadingIcon = {
-                    Icon(AppIcons.Fullscreen, contentDescription = null)
                 }
             )
         }

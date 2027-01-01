@@ -33,7 +33,6 @@ private val SamplePreviewMarkdown = """
 ```kotlin title="MurexidePreview.kt"
 package com.juhao.murexide
 
-// 实时代码高亮效果预览
 data class HighlightSample(
     val language: String = "Kotlin",
     val fps: Int = 120,

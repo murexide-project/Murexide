@@ -314,11 +314,70 @@ fun DiskScreen(
             }
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = padding.calculateTopPadding())
+        Box(
+            modifier = Modifier.fillMaxSize()
         ) {
+            when {
+                state.isLoading && state.files.isEmpty() -> Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AppLoadingIndicator()
+                }
+
+                state.files.isEmpty() -> EmptyPlaceholder(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding),
+                    icon = AppIcons.Inbox,
+                    title = "空文件夹",
+                    subtitle = "点击右上角上传文件或新建文件夹"
+                )
+
+                else -> LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("disk_file_list"),
+                    contentPadding = padding
+                ) {
+                    items(state.files, key = { "${it.objectType}_${it.id}" }) { item ->
+                        val canManageItem = state.canManageItem(item)
+                        val isSelected = item.id in state.selectedIds
+                        DiskFileRow(
+                            modifier = Modifier.animateItem(),
+                            item = item,
+                            canManageItem = canManageItem,
+                            isSelectionMode = state.isSelectionMode,
+                            isSelected = isSelected,
+                            downloading = downloadingId == item.id,
+                            downloadProgress = if (downloadingId == item.id) downloadProgress else 0f,
+                            onClick = {
+                                if (state.isSelectionMode) {
+                                    if (canManageItem) {
+                                        viewModel.toggleSelection(item)
+                                    } else {
+                                        Toast.makeText(context, "仅群主、管理员或上传者可删除该项", Toast.LENGTH_SHORT).show()
+                                    }
+                                } else if (item.isFolder) {
+                                    viewModel.enterFolder(item)
+                                } else {
+                                    downloadFile(item)
+                                }
+                            },
+                            onLongClick = {
+                                if (!state.isSelectionMode && canManageItem) {
+                                    viewModel.enterSelectionMode(item)
+                                }
+                            },
+                            onRename = { renameTarget = item },
+                            onDelete = { deleteTarget = item }
+                        )
+                    }
+                }
+            }
+            
             AnimatedVisibility(
                 visible = state.isUploading,
                 enter = fadeIn() + expandVertically(),
@@ -341,76 +400,6 @@ fun DiskScreen(
                     completed = state.batchDeleteCompleted,
                     total = state.batchDeleteTotal
                 )
-            }
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) {
-                when {
-                    state.isLoading && state.files.isEmpty() -> Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(bottom = padding.calculateBottomPadding()),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        AppLoadingIndicator()
-                    }
-
-                    state.files.isEmpty() -> EmptyPlaceholder(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(bottom = padding.calculateBottomPadding()),
-                        icon = AppIcons.Inbox,
-                        title = "空文件夹",
-                        subtitle = "点击右上角上传文件或新建文件夹"
-                    )
-
-                    else -> LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .testTag("disk_file_list"),
-                        contentPadding = PaddingValues(
-                            top = 4.dp,
-                            bottom = padding.calculateBottomPadding() + 16.dp
-                        )
-                    ) {
-                        items(state.files, key = { "${it.objectType}_${it.id}" }) { item ->
-                            val canManageItem = state.canManageItem(item)
-                            val isSelected = item.id in state.selectedIds
-                            DiskFileRow(
-                                modifier = Modifier.animateItem(),
-                                item = item,
-                                canManageItem = canManageItem,
-                                isSelectionMode = state.isSelectionMode,
-                                isSelected = isSelected,
-                                downloading = downloadingId == item.id,
-                                downloadProgress = if (downloadingId == item.id) downloadProgress else 0f,
-                                onClick = {
-                                    if (state.isSelectionMode) {
-                                        if (canManageItem) {
-                                            viewModel.toggleSelection(item)
-                                        } else {
-                                            Toast.makeText(context, "仅群主、管理员或上传者可删除该项", Toast.LENGTH_SHORT).show()
-                                        }
-                                    } else if (item.isFolder) {
-                                        viewModel.enterFolder(item)
-                                    } else {
-                                        downloadFile(item)
-                                    }
-                                },
-                                onLongClick = {
-                                    if (!state.isSelectionMode && canManageItem) {
-                                        viewModel.enterSelectionMode(item)
-                                    }
-                                },
-                                onRename = { renameTarget = item },
-                                onDelete = { deleteTarget = item }
-                            )
-                        }
-                    }
-                }
             }
         }
     }

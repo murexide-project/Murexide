@@ -131,7 +131,6 @@ data class ConversationDetailUiState(
     val showAdminConfirm: Boolean = false,
     val isLeaving: Boolean = false,
     val hasLeft: Boolean = false,
-    // 好友备注与黑名单
     val showRemarkSheet: Boolean = false,
     val isSavingRemark: Boolean = false,
     val isBlocked: Boolean = false,

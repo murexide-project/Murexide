@@ -63,7 +63,6 @@ class InstructionRepository {
             }
         }
 
-    /** 群聊：一次拿到群内机器人、指令及快捷菜单 (protobuf) */
     suspend fun getGroupBotBundle(
         token: String,
         groupId: String
@@ -132,14 +131,12 @@ class InstructionRepository {
         }
     }
 
-    /** 兼容已有调用方：获取群机器人与指令列表 */
     suspend fun getGroupBots(
         token: String,
         groupId: String
     ): Result<Pair<List<BotItem>, List<InstructionItem>>> =
         getGroupBotBundle(token, groupId).map { it.bots to it.instructions }
 
-    /** 机器人私聊与控制台：拿单个机器人的指令 (JSON web-list) */
     suspend fun getBotInstructions(
         token: String,
         botId: String,
@@ -179,7 +176,6 @@ class InstructionRepository {
         }
     }
 
-    // ---------- 创建者视角：指令增删改排 (/v1/instruction/*) ----------
 
     suspend fun createInstruction(
         token: String,
@@ -262,7 +258,6 @@ class InstructionRepository {
         put("sortIds", buildJsonArray { orderedIds.forEach { add(it) } })
     }).map { }
 
-    // ---------- 机器人快捷菜单查询、触发与增删改 (/v1/menu/*) ----------
 
     suspend fun getBotMenus(
         token: String,
@@ -363,7 +358,6 @@ class InstructionRepository {
         )
     }
 
-    /** 触发快捷菜单点击或切换事件上报 */
     suspend fun reportBotMenuAction(
         token: String,
         chatId: String,
@@ -388,7 +382,6 @@ class InstructionRepository {
         val actionRes = postJson(token, "/v1/menu/action", jsonBody)
         if (actionRes.isSuccess) return@withContext Result.success(Unit)
 
-        // 回退至通用按钮事件上报协议
         try {
             val proto = button_report_send(
                 msg_id = "menu_${menu.id}",

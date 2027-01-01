@@ -679,7 +679,7 @@ fun CreateBaDialog(
 
                 Spacer(Modifier.height(16.dp))
 
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = name,
                     onValueChange = { if (it.length <= 10) name = it },
                     label = { Text("分区名称（最多10字）") },

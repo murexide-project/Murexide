@@ -182,7 +182,7 @@ private fun FormFieldView(
                 }
             }
             else -> { // input / textarea 及其他
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = textValues[field.id] ?: field.default,
                     onValueChange = { textValues[field.id] = it },
                     modifier = Modifier.fillMaxWidth(),

@@ -628,7 +628,6 @@ private fun InviteFriendsDialog(
                                 val name = friend.remark.orEmpty().ifBlank { friend.name.ifBlank { friend.chatId } }
                                 ListItem(
                                     leadingContent = { Avatar(url = friend.avatarUrl, size = 40.dp) },
-                                    headlineContent = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                     supportingContent = { Text(friend.chatId, maxLines = 1) },
                                     trailingContent = {
                                         IconButton(
@@ -642,7 +641,9 @@ private fun InviteFriendsDialog(
                                             }
                                         }
                                     }
-                                )
+                                ) {
+                                    Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                     }
@@ -2667,7 +2668,7 @@ private fun BotSettingsFieldView(
                 }
             }
             BotSettingsFieldType.INPUT, BotSettingsFieldType.TEXTAREA -> {
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = textValues[item.id] ?: "",
                     onValueChange = { textValues[item.id] = it },
                     modifier = Modifier.fillMaxWidth(),

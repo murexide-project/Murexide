@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 package com.juhao.murexide.ui.webview
+import com.juhao.murexide.ui.components.AppOutlinedTextField
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -413,7 +414,7 @@ fun WebViewScreen(
                 Column {
                     Text("该网站请求下载文件，是否继续？")
                     Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(
+                    AppOutlinedTextField(
                         value = editableFileName,
                         onValueChange = { editableFileName = it },
                         label = { Text("文件名") },

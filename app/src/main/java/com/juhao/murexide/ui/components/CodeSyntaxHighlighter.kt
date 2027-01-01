@@ -292,10 +292,6 @@ internal object CodeSyntaxHighlighter {
         return computed
     }
 
-    /**
-     * Build a highlighted AnnotatedString for chat composer real-time syntax preview.
-     * Guarantees 1:1 character length identity with [text] so OffsetMapping.Identity is always safe.
-     */
     fun highlightComposerText(
         text: String,
         sendType: String,
@@ -398,7 +394,6 @@ internal object CodeSyntaxHighlighter {
                 continue
             }
 
-            // Line & block comments
             if (slashComments && c == '/' && i + 1 < len) {
                 if (code[i + 1] == '/') {
                     val end = code.indexOf('\n', i + 2).let { if (it < 0) len else it }
@@ -443,7 +438,6 @@ internal object CodeSyntaxHighlighter {
                 continue
             }
 
-            // Annotations / Decorators (@Composable, @Serializable)
             if (c == '@' && i + 1 < len && (code[i + 1].isLetter() || code[i + 1] == '_')) {
                 val start = i
                 i++
@@ -454,7 +448,6 @@ internal object CodeSyntaxHighlighter {
                 continue
             }
 
-            // Shell / PHP variables ($VAR, ${VAR})
             if (c == '$' && i + 1 < len && (code[i + 1].isLetter() || code[i + 1] == '_' || code[i + 1] == '{')) {
                 val start = i
                 i++
@@ -468,7 +461,6 @@ internal object CodeSyntaxHighlighter {
                 continue
             }
 
-            // Strings (triple quotes & single/double/backtick)
             if (c == '"' || c == '\'' || c == '`') {
                 val start = i
                 if (tripleQuotes && (c == '"' || c == '\'') && i + 2 < len && code[i + 1] == c && code[i + 2] == c) {
@@ -495,7 +487,6 @@ internal object CodeSyntaxHighlighter {
                 continue
             }
 
-            // Numbers (hex, binary, float, int)
             if (c.isDigit() || (c == '.' && i + 1 < len && code[i + 1].isDigit())) {
                 val start = i
                 if (c == '0' && i + 1 < len && (code[i + 1] == 'x' || code[i + 1] == 'X' || code[i + 1] == 'b' || code[i + 1] == 'B')) {
@@ -511,7 +502,6 @@ internal object CodeSyntaxHighlighter {
                 continue
             }
 
-            // Identifiers, Keywords, Types, Function calls
             if (c.isLetter() || c == '_') {
                 val start = i
                 i++
@@ -542,7 +532,6 @@ internal object CodeSyntaxHighlighter {
                 continue
             }
 
-            // Punctuation & Operators
             if (c in "{}[]().,:;+-*/%=<>!&|^~?") {
                 val start = i
                 i++
@@ -657,7 +646,6 @@ internal object CodeSyntaxHighlighter {
                 val tagName = code.substring(nameStart, i).lowercase(Locale.ROOT)
                 spans.add(SyntaxSpan(tagOpen, i, SyntaxTokenKind.TAG))
 
-                // Scan attributes until '>'
                 while (i < len && code[i] != '>') {
                     val ch = code[i]
                     if (ch.isWhitespace()) {
@@ -696,7 +684,6 @@ internal object CodeSyntaxHighlighter {
                 if (i < len && code[i] == '>') {
                     spans.add(SyntaxSpan(i, i + 1, SyntaxTokenKind.TAG))
                     i++
-                    // Highlight embedded <script> or <style> content
                     if (tagName == "script" && code[tagOpen + 1] != '/') {
                         val closeScript = code.indexOf("</script", i, ignoreCase = true)
                         val bodyEnd = if (closeScript < 0) len else closeScript
@@ -894,7 +881,6 @@ internal object CodeSyntaxHighlighter {
                 trimmedStart++
             }
 
-            // Fenced code blocks ```lang ... ```
             if (code.startsWith("```", trimmedStart)) {
                 spans.add(SyntaxSpan(trimmedStart, lineEnd, SyntaxTokenKind.KEYWORD))
                 val fenceInfo = code.substring(trimmedStart + 3, lineEnd).trim()
@@ -930,21 +916,18 @@ internal object CodeSyntaxHighlighter {
                 continue
             }
 
-            // Headings (# ...)
             if (trimmedStart < lineEnd && code[trimmedStart] == '#') {
                 spans.add(SyntaxSpan(trimmedStart, lineEnd, SyntaxTokenKind.TAG))
                 lineStart = lineEnd + 1
                 continue
             }
 
-            // Blockquote (> ...)
             if (trimmedStart < lineEnd && code[trimmedStart] == '>') {
                 spans.add(SyntaxSpan(trimmedStart, lineEnd, SyntaxTokenKind.COMMENT))
                 lineStart = lineEnd + 1
                 continue
             }
 
-            // Inline spans (`code`, **bold**)
             var i = lineStart
             while (i < lineEnd) {
                 if (code[i] == '`') {

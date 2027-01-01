@@ -1,4 +1,6 @@
 package com.juhao.murexide.ui.chat.components
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.SheetValue
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,7 +15,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -55,7 +56,7 @@ fun MessageDetailsBottomSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     ) {
         LazyColumn(modifier = Modifier.fillMaxWidth()) {
             item {
@@ -73,14 +74,15 @@ fun MessageDetailsBottomSheet(
             }
             items(details, key = { it.first }) { (label, value) ->
                 ListItem(
-                    headlineContent = { Text(label) },
                     supportingContent = {
                         SelectionContainer {
                             Text(value.ifBlank { "无" })
                         }
                     },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-                )
+                ) {
+                    Text(label)
+                }
             }
         }
     }

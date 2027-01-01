@@ -1,4 +1,5 @@
 package com.juhao.murexide.ui.components
+import com.juhao.murexide.ui.components.AppSlider
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -61,7 +62,7 @@ internal fun MemberManagementDialogs(
                 } else {
                     Column {
                         Text("禁言时长：${gagOptions[selectedGagIndex].second}")
-                        Slider(
+                        AppSlider(
                             value = selectedGagIndex.toFloat(),
                             onValueChange = { selectedGagIndex = it.toInt() },
                             valueRange = 0f..gagOptions.lastIndex.toFloat(),

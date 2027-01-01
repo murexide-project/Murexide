@@ -66,7 +66,7 @@ fun SplitFileControl(
             ) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
                     Text("自动分块阈值：${threshold.roundToInt()} MiB", style = MaterialTheme.typography.titleMedium)
-                    Slider(
+                    AppSlider(
                         value = threshold,
                         onValueChange = { threshold = it.roundToInt().toFloat() },
                         onValueChangeFinished = { SplitFileSettings.setThresholdMb(context, threshold.roundToInt()) },
@@ -103,7 +103,7 @@ fun SplitFileControl(
             SettingsGroupSurface(isTop = false, isBottom = true, id = "split_chunk", highlightId = highlightId) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
                     Text("分块大小：${chunk.roundToInt()} MiB", style = MaterialTheme.typography.titleMedium)
-                    Slider(
+                    AppSlider(
                         value = chunk.coerceIn(1f, maxChunk.toFloat()),
                         onValueChange = { chunk = it.roundToInt().toFloat() },
                         onValueChangeFinished = { SplitFileSettings.setChunkMb(context, chunk.roundToInt()) },

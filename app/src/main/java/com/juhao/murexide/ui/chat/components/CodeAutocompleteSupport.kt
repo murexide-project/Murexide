@@ -295,7 +295,6 @@ internal object CodeAutocompleteEngine {
         val lineStart = text.lastIndexOf('\n', cursor - 1).let { if (it < 0) 0 else it + 1 }
         val linePrefix = text.substring(lineStart, cursor)
 
-        // 1. Check if typing a Markdown code fence opener like ``` or ```ko
         val trimmedLine = linePrefix.trimStart()
         if (trimmedLine.startsWith("```") && !trimmedLine.drop(3).contains('`')) {
             val langQuery = trimmedLine.drop(3).trim()
@@ -327,7 +326,6 @@ internal object CodeAutocompleteEngine {
                 }
         }
 
-        // 2. Check if cursor is inside a fenced code block ```lang
         val activeFenceLang = detectEnclosingFenceLanguage(text, cursor)
         if (activeFenceLang != null) {
             val normalized = normalizeCompletionLang(activeFenceLang)
@@ -340,7 +338,6 @@ internal object CodeAutocompleteEngine {
             return matchLanguageCompletions(normalized, text, cursor)
         }
 
-        // 3. Mode-specific completions
         return when (sendType) {
             "a2ui" -> matchA2uiCompletions(text, cursor, linePrefix)
             "html" -> matchHtmlCompletions(text, cursor, linePrefix)
@@ -413,7 +410,6 @@ internal object CodeAutocompleteEngine {
 
         if (rawToken.isEmpty() && !hasLeadingQuote) return emptyList()
         if (rawToken.isEmpty() && hasLeadingQuote) {
-            // Just typed `"`, offer top A2UI keys/components
             val repStart = tokenStart - 1
             val repEnd = if (hasTrailingQuote) cursor + 1 else cursor
             return a2uiEntries.take(8).map { entry ->
@@ -430,7 +426,6 @@ internal object CodeAutocompleteEngine {
             }
             .take(MAX_SUGGESTIONS)
             .map { entry ->
-                // If user is typing inside quotes as a value (after ':'), keep value-only for non-key entries
                 val afterColon = linePrefix.substringBeforeLast('"', "").trimEnd().endsWith(":")
                 val effectiveEntry = if (afterColon && entry.insertText.contains(":") && !entry.trigger.startsWith("@")) {
                     entry.copy(
@@ -454,7 +449,6 @@ internal object CodeAutocompleteEngine {
         if (lastOpenAngle > lastCloseAngle) {
             val tagFragment = linePrefix.substring(lastOpenAngle)
             val lineStart = cursor - linePrefix.length
-            // Typing tag name like `<` or `<di`
             if (!tagFragment.contains(' ')) {
                 val replaceStart = lineStart + lastOpenAngle
                 val replaceEnd = if (cursor < text.length && text[cursor] == '>') cursor + 1 else cursor
@@ -467,7 +461,6 @@ internal object CodeAutocompleteEngine {
                     .take(MAX_SUGGESTIONS)
                     .map { it.toCandidate("html_tag", replaceStart, replaceEnd) }
             } else {
-                // Inside `<tag attr...`, match HTML attribute or CSS property
                 var tokenStart = cursor
                 while (tokenStart > 0 && (text[tokenStart - 1].isLetterOrDigit() || text[tokenStart - 1] == '-')) {
                     tokenStart--
@@ -571,10 +564,6 @@ internal object CodeAutocompleteEngine {
         )
     }
 
-    /**
-     * Smart auto-indentation & pair expansion for code/markup editing (when composition == null).
-     * Safely returns the unmodified [newValue] if no smart code assist applies.
-     */
     fun applySmartCodeTyping(
         oldValue: TextFieldValue,
         newValue: TextFieldValue,
@@ -598,7 +587,6 @@ internal object CodeAutocompleteEngine {
 
         if (!isCodeMode) return newValue
 
-        // Smart auto-indent on newline
         if (insertedChar == '\n') {
             val prevNewline = newText.lastIndexOf('\n', (cursor - 2).coerceAtLeast(0))
             val prevLineStart = if (prevNewline < 0 || cursor <= 1) 0 else prevNewline + 1
@@ -638,7 +626,6 @@ internal object CodeAutocompleteEngine {
             }
         }
 
-        // Smart pair closing for `{`, `[`, `(` when next char is whitespace, newline, comma, or end
         val closingPair = when (insertedChar) {
             '{' -> '}'
             '[' -> ']'

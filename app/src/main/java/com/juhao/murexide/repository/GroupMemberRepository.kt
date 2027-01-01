@@ -335,7 +335,6 @@ class GroupRepository {
         }
     }
 
-    /** 全员禁言开关（群主/管理员可用）。 */
     suspend fun setGroupGagAll(
         token: String,
         groupId: String,
@@ -364,7 +363,6 @@ class GroupRepository {
         )
     }
 
-    /** 设置群消息自动销毁时长（秒，0 为关闭，群主可用）。 */
     suspend fun setAutoDeleteMessage(
         token: String,
         groupId: String,
@@ -382,7 +380,6 @@ class GroupRepository {
         )
     }
 
-    /** 设置是否加入群推荐（群主可用）。 */
     suspend fun setGroupRecommendation(
         token: String,
         groupId: String,
@@ -402,7 +399,6 @@ class GroupRepository {
         )
     }
 
-    /** 转让群主身份（仅群主可用）。 */
     suspend fun transferGroupOwner(
         token: String,
         groupId: String,
@@ -421,7 +417,6 @@ class GroupRepository {
         )
     }
 
-    /** 解散群聊（仅群主可用）。 */
     suspend fun dismissGroup(
         token: String,
         groupId: String

@@ -1,4 +1,5 @@
 package com.juhao.murexide.ui.components
+import com.juhao.murexide.ui.components.AppBasicTextField
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -181,7 +182,6 @@ internal fun buildCodeAnnotatedChunks(
         emptyList()
     }
 
-    // Build line start offsets within plainVisibleCode for O(1) chunk slicing
     val lineStarts = IntArray(visibleLines.size)
     var running = 0
     for (i in visibleLines.indices) {
@@ -418,7 +418,6 @@ internal fun CodeBlockFullScreenDialog(
     val activeMatchBg = MaterialTheme.colorScheme.primary
     val activeMatchFg = MaterialTheme.colorScheme.onPrimary
 
-    // Build per-line AnnotatedStrings asynchronously for virtualized LazyColumn scrolling
     val highlightedLines by produceState<List<AnnotatedString>>(
         initialValue = remember(codeLines) { codeLines.map { AnnotatedString(it.text) } },
         plainAllCode,
@@ -492,7 +491,6 @@ internal fun CodeBlockFullScreenDialog(
                     .navigationBarsPadding()
                     .imePadding()
             ) {
-                // Header toolbar
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     tonalElevation = 2.dp
@@ -661,7 +659,6 @@ internal fun CodeBlockFullScreenDialog(
                             }
                         }
 
-                        // Collapsible in-code search bar
                         AnimatedVisibility(
                             visible = showSearch,
                             enter = expandVertically(tween(160)) + fadeIn(tween(160)),
@@ -705,7 +702,7 @@ internal fun CodeBlockFullScreenDialog(
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                                                 )
                                             }
-                                            BasicTextField(
+                                            AppBasicTextField(
                                                 value = searchQuery,
                                                 onValueChange = { searchQuery = it },
                                                 singleLine = true,

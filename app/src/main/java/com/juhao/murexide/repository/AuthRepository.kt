@@ -579,7 +579,6 @@ class AuthRepository {
         }
     }
 
-    /** 获取金币收支记录 */
     suspend fun getCoinRecords(
         token: String,
         page: Int = 1,
@@ -657,7 +656,6 @@ class AuthRepository {
             }
         }
 
-        // Official Yunhu API uses /v1/community/reward-record for coin reward transactions
         val currentAccountId = LocalCache.currentAccountId().orEmpty()
         val timedRewardRecords = mutableListOf<Pair<Long, CoinRecordItem>>()
         var rewardEndpointSucceeded = false
@@ -747,7 +745,6 @@ class AuthRepository {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // Ignore secondary fallback errors if another source succeeds
             }
         }
 
@@ -779,7 +776,6 @@ class AuthRepository {
         Result.failure(lastError ?: Exception("获取金币记录失败"))
     }
 
-    /** 获取当前用户勋章列表 */
     suspend fun getUserMedals(
         token: String,
         fallbackMedals: List<UserMedal> = emptyList()
@@ -845,7 +841,6 @@ class AuthRepository {
         )
     }
 
-    /** 保存勋章佩戴与展示顺序 */
     suspend fun sortUserMedals(
         token: String,
         wearingMedalIds: List<Long>

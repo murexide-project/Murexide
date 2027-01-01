@@ -797,7 +797,7 @@ private fun CommentInputSheet(
     isSending: Boolean,
     onSend: (String) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     var text by remember { mutableStateOf("") }
     val canSend = text.isNotBlank() && !isSending
 
@@ -823,7 +823,7 @@ private fun CommentInputSheet(
                 )
             }
 
-            BasicTextField(
+            AppBasicTextField(
                 value = text,
                 onValueChange = { text = it },
                 enabled = !isSending,
@@ -1259,7 +1259,7 @@ private fun PostShareSheet(
 
     ModalBottomSheet(
         onDismissRequest = { if (!isSharing) onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded, SheetValue.PartiallyExpanded))
     ) {
         Column(
             modifier = Modifier
@@ -1275,7 +1275,7 @@ private fun PostShareSheet(
                 modifier = Modifier.padding(vertical = 8.dp)
             )
 
-            OutlinedTextField(
+            AppOutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
@@ -1420,7 +1420,7 @@ private fun RewardDialog(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = amountText,
                     onValueChange = { value ->
                         if (value.length <= 10 && value.all { it.isDigit() || it == '.' }) {

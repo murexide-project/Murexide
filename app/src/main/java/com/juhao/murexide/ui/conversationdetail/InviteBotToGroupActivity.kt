@@ -1,4 +1,5 @@
 package com.juhao.murexide.ui.conversationdetail
+import com.juhao.murexide.ui.components.AppOutlinedTextField
 
 import android.content.Context
 import android.content.Intent
@@ -278,7 +279,7 @@ private fun InviteBotToGroupScreen(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             Column(Modifier.fillMaxSize()) {
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = state.query,
                     onValueChange = viewModel::updateQuery,
                     enabled = !state.isInviting,

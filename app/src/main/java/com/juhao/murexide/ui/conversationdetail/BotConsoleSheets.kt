@@ -1,4 +1,5 @@
 package com.juhao.murexide.ui.conversationdetail
+import com.juhao.murexide.ui.components.AppOutlinedTextField
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.*
@@ -45,7 +46,7 @@ fun BotInstructionManageSheet(
     ) -> Unit,
     onDeleteInstruction: (InstructionItem) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     var editingTarget by remember { mutableStateOf<InstructionItem?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var deleteConfirmTarget by remember { mutableStateOf<InstructionItem?>(null) }
@@ -316,7 +317,7 @@ private fun BotInstructionEditorDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = name,
                     onValueChange = {
                         name = it
@@ -327,7 +328,7 @@ private fun BotInstructionEditorDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = desc,
                     onValueChange = { desc = it },
                     label = { Text("指令描述（选填）") },
@@ -361,14 +362,14 @@ private fun BotInstructionEditorDialog(
                 AnimatedContent(targetState = type, label = "instruction_type_fields") { currentType ->
                     when (currentType) {
                         1 -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedTextField(
+                            AppOutlinedTextField(
                                 value = hintText,
                                 onValueChange = { hintText = it },
                                 label = { Text("输入框提示文字") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            OutlinedTextField(
+                            AppOutlinedTextField(
                                 value = defaultText,
                                 onValueChange = { defaultText = it },
                                 label = { Text("默认预填内容") },
@@ -376,7 +377,7 @@ private fun BotInstructionEditorDialog(
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
-                        5 -> OutlinedTextField(
+                        5 -> AppOutlinedTextField(
                             value = formJson,
                             onValueChange = {
                                 formJson = it
@@ -456,7 +457,7 @@ fun BotMenuManageSheet(
     ) -> Unit,
     onDeleteMenu: (BotMenuItem) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     var editingTarget by remember { mutableStateOf<BotMenuItem?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var deleteConfirmTarget by remember { mutableStateOf<BotMenuItem?>(null) }
@@ -692,7 +693,7 @@ private fun BotMenuEditorDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = name,
                     onValueChange = {
                         name = it
@@ -758,7 +759,7 @@ private fun BotMenuEditorDialog(
                     }
                 }
 
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = content,
                     onValueChange = {
                         content = it

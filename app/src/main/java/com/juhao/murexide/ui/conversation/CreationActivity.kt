@@ -168,7 +168,7 @@ fun CreationScreen(
                         }
                         Spacer(Modifier.width(16.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            BasicTextField(
+                            AppBasicTextField(
                                 value = state.name,
                                 onValueChange = viewModel::updateName,
                                 singleLine = true,
@@ -197,7 +197,7 @@ fun CreationScreen(
                         LinearProgressIndicator(progress = { state.uploadProgress }, modifier = Modifier.fillMaxWidth())
                     }
                     Spacer(Modifier.height(20.dp))
-                    BasicTextField(
+                    AppBasicTextField(
                         value = state.introduction,
                         onValueChange = viewModel::updateIntroduction,
                         enabled = !state.isCreating,

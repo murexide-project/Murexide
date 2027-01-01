@@ -48,13 +48,11 @@ data class BotSettingsUiState(
     val showResetConfirm: Boolean = false,
     val showDeleteConfirm: Boolean = false,
     val isDeletingBot: Boolean = false,
-    // 指令管理
     val showInstructionSheet: Boolean = false,
     val instructions: List<InstructionItem> = emptyList(),
     val isLoadingInstructions: Boolean = false,
     val isSubmittingInstruction: Boolean = false,
     val instructionSortDirty: Boolean = false,
-    // 快捷菜单管理
     val showMenuSheet: Boolean = false,
     val menus: List<BotMenuItem> = emptyList(),
     val isLoadingMenus: Boolean = false,
@@ -156,7 +154,6 @@ class BotSettingsViewModel(
         _uiState.update { it.copy(showDeleteConfirm = show) }
     }
 
-    /** 启用/停用机器人开关（enabled = true 表示运行中，即 isStop = false）。 */
     fun toggleBotEnabled(enabled: Boolean) {
         val state = _uiState.value
         if (state.isSavingStop) return
@@ -282,7 +279,6 @@ class BotSettingsViewModel(
         }
     }
 
-    // ---------- 指令管理面板 ----------
 
     fun openInstructionSheet() {
         _uiState.update { it.copy(showInstructionSheet = true, isLoadingInstructions = true) }
@@ -412,7 +408,6 @@ class BotSettingsViewModel(
         }
     }
 
-    // ---------- 底部快捷菜单管理面板 ----------
 
     fun openMenuSheet() {
         _uiState.update { it.copy(showMenuSheet = true, isLoadingMenus = true) }

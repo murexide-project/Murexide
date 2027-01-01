@@ -311,7 +311,6 @@ class MessageRepository(
         }
     }
 
-    /** 按序列号列出消息（/v1/msg/list-message-by-seq）。 */
     suspend fun getMessagesBySeq(
         token: String,
         chatId: String,
@@ -355,7 +354,6 @@ class MessageRepository(
         }
     }
 
-    /** 按更新时间增量拉取会话内变更消息（/v1/msg/list-message-by-update）。 */
     suspend fun getMessagesByUpdate(
         token: String,
         chatId: String,
@@ -401,7 +399,6 @@ class MessageRepository(
         }
     }
 
-    /** 按图片序列游标双向获取会话前后图片（/v1/msg/pic-list-message-by-mid-seq）。 */
     suspend fun getPictureMessagesAroundSeq(
         token: String,
         chatId: String,
@@ -768,7 +765,6 @@ class MessageRepository(
         }
     }
 
-    /** 批量撤回多条消息（/v1/msg/recall-msg-batch）。 */
     suspend fun recallMessagesBatch(
         token: String,
         msgIds: List<String>,

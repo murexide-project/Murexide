@@ -81,12 +81,6 @@ data class InstructionItem(
     val botName: String = ""
 )
 
-/**
- * 机器人底部快捷菜单项（对应 group.proto Menu_data 与 /v1/menu 相关接口）。
- * @property menuType 1-普通按钮，2-选中开关按钮，3-下拉选择按钮
- * @property menuAction 1-跳转链接，2-复制内容，3-上报点击事件
- * @property select 当前选中值（menuType=2 时 "1" 为选中，"0" 为未选中；menuType=3 时为当前选项名）
- */
 @Serializable
 data class BotMenuItem(
     val id: Long = 0L,

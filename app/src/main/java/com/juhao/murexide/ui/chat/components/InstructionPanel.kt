@@ -61,7 +61,7 @@ fun InstructionPanel(
     val screenHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
     val autoMaxPx = screenHeightPx * 0.75f
     val maxPx = maxHeight?.let { with(density) { it.toPx() } } ?: autoMaxPx
-    val safeMaxPx = maxOf(maxPx, autoMaxPx).coerceAtLeast(minPx * 1.5f)
+    val safeMaxPx = maxPx.coerceAtLeast(minPx * 1.5f)
 
     var panelHeightPx by remember { mutableFloatStateOf(minPx) }
     var listAtTop by remember { mutableStateOf(true) }

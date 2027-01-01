@@ -1,4 +1,5 @@
 package com.juhao.murexide.ui.chat
+import com.juhao.murexide.ui.components.AppOutlinedTextField
 
 import com.juhao.murexide.ui.components.AppLoadingIndicator
 import com.juhao.murexide.ui.icons.AppIcons
@@ -97,7 +98,7 @@ fun ForwardBottomSheet(
                     }
                 }
 
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = state.query,
                     onValueChange = onQueryChange,
                     enabled = !state.isLocked && !state.isSending,

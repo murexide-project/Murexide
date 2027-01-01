@@ -18,10 +18,6 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * 云湖表情包目录查询接口客户端
- * 接口文档: https://yhsticker.us.ci/api/docs
- */
 class StickerDirectoryRepository {
     private val client = NetworkClient.okHttpClient
     private val json = Json {

@@ -49,7 +49,6 @@ data class GroupSettingsUiState(
     val isUploadingAvatar: Boolean = false,
     val uploadProgress: Float = 0f,
     val isSaving: Boolean = false,
-    // 转让群主与解散群聊
     val showTransferSheet: Boolean = false,
     val transferMembers: List<GroupMember> = emptyList(),
     val transferKeyword: String = "",

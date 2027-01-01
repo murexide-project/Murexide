@@ -1,4 +1,5 @@
 package com.juhao.murexide.ui.live
+import com.juhao.murexide.ui.components.AppOutlinedTextField
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -227,7 +228,7 @@ private fun InputDialog(
         },
         text = {
             Column {
-                OutlinedTextField(
+                AppOutlinedTextField(
                     value = value,
                     onValueChange = {
                         value = it
