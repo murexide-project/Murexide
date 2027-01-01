@@ -53,6 +53,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.juhao.murexide.data.A2uiFunctionRuntime
 import com.juhao.murexide.data.MessageButton
 import com.juhao.murexide.data.parseA2uiMessages
@@ -84,8 +85,19 @@ internal fun A2uiContent(
                     if (hideImages) {
                         Text("图片已隐藏", modifier = imageModifier)
                     } else {
+                        val imageModel = remember(context, url) {
+                            ImageRequest.Builder(context)
+                                .data(url)
+                                .crossfade(true)
+                                .apply {
+                                    if (url.contains("jwznb.com")) {
+                                        setHeader("Referer", "https://myapp.jwznb.com")
+                                    }
+                                }
+                                .build()
+                        }
                         AsyncImage(
-                            model = url,
+                            model = imageModel,
                             contentDescription = description,
                             contentScale = scale,
                             modifier = imageModifier,

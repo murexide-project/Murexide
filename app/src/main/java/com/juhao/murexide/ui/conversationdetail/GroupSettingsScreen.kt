@@ -10,15 +10,20 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.juhao.murexide.ui.components.*
 import kotlinx.coroutines.flow.collectLatest
@@ -37,11 +42,20 @@ private val MsgTypeOptions = listOf(
     14 to "A2UI消息"
 )
 
+private val AutoDeleteOptions = listOf(
+    "0" to "关闭自动销毁",
+    "3600" to "1 小时后销毁",
+    "86400" to "24 小时后销毁",
+    "604800" to "7 天后销毁",
+    "2592000" to "30 天后销毁"
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GroupSettingsScreen(
     viewModel: GroupSettingsViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onGroupDismissed: () -> Unit = onBack
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -64,6 +78,7 @@ fun GroupSettingsScreen(
                 is GroupSettingsViewModel.GroupSettingsEvent.ShowToast ->
                     Toast.makeText(context, event.message, Toast.LENGTH_SHORT).show()
                 is GroupSettingsViewModel.GroupSettingsEvent.Saved -> onBack()
+                is GroupSettingsViewModel.GroupSettingsEvent.GroupDismissed -> onGroupDismissed()
             }
         }
     }
@@ -223,6 +238,16 @@ fun GroupSettingsScreen(
 
             run {
                 SettingsGroupHeader("高级设置")
+                SettingsSwitchItem(
+                    icon = AppIcons.MicOff,
+                    title = "全员禁言",
+                    subtitle = "开启后仅群主和管理员可发言",
+                    checked = uiState.isMuteAll,
+                    isEnabled = uiState.canManage && !uiState.isSavingMuteAll,
+                    onCheckedChange = viewModel::toggleMuteAll,
+                    isTop = true,
+                    isBottom = false
+                )
                 SettingsItem(
                     icon = AppIcons.TextFields,
                     title = "消息类型限制",
@@ -232,11 +257,42 @@ fun GroupSettingsScreen(
                         "已限制 ${uiState.limitedMsgType.size} 种消息类型"
                     },
                     isEnabled = uiState.canManage,
-                    isTop = true,
+                    isTop = false,
                     isBottom = !uiState.isOwner,
                     onClick = { showMsgTypeDialog = true }
                 )
                 if (uiState.isOwner) {
+                    val currentAutoVal = uiState.autoDeleteMessageSeconds.toString()
+                    val resolvedOptions = remember(currentAutoVal) {
+                        if (AutoDeleteOptions.any { it.first == currentAutoVal }) {
+                            AutoDeleteOptions
+                        } else {
+                            AutoDeleteOptions + (currentAutoVal to "${uiState.autoDeleteMessageSeconds} 秒后销毁")
+                        }
+                    }
+                    SettingsDropdownItem(
+                        icon = AppIcons.AccessTime,
+                        title = "消息自动销毁",
+                        subtitle = "新发送的群消息将在到达指定时长后自动销毁",
+                        options = resolvedOptions,
+                        selectedValue = currentAutoVal,
+                        onOptionSelected = { str ->
+                            str.toLongOrNull()?.let(viewModel::setAutoDeleteTimer)
+                        },
+                        isEnabled = !uiState.isSavingAutoDelete,
+                        isTop = false,
+                        isBottom = false
+                    )
+                    SettingsSwitchItem(
+                        icon = AppIcons.Explore,
+                        title = "加入群聊推荐",
+                        subtitle = "允许在发现页群聊推荐列表中展示本群",
+                        checked = uiState.recommendation,
+                        isEnabled = !uiState.isSavingRecommendation,
+                        onCheckedChange = viewModel::toggleRecommendation,
+                        isTop = false,
+                        isBottom = false
+                    )
                     SettingsItem(
                         icon = AppIcons.Key,
                         title = "群口令",
@@ -246,6 +302,27 @@ fun GroupSettingsScreen(
                         onClick = { showGroupCodeDialog = true }
                     )
                 }
+            }
+
+            if (uiState.isOwner) {
+                SettingsGroupHeader("群主操作")
+                SettingsItem(
+                    icon = AppIcons.SwitchAccount,
+                    title = "转让群主",
+                    subtitle = "将群主权限移交给群内其他成员",
+                    isTop = true,
+                    isBottom = false,
+                    onClick = viewModel::openTransferOwnerSheet
+                )
+                SettingsItem(
+                    icon = AppIcons.Delete,
+                    title = "解散群聊",
+                    subtitle = "永久解散此群并移除所有成员",
+                    isDestructive = true,
+                    isTop = false,
+                    isBottom = true,
+                    onClick = viewModel::requestDismissGroup
+                )
             }
 
             Spacer(Modifier.height(24.dp))
@@ -360,6 +437,178 @@ fun GroupSettingsScreen(
                 TextButton(
                     enabled = !uiState.isSavingGroupCode,
                     onClick = { showGroupCodeDialog = false }
+                ) {
+                    Text("取消")
+                }
+            }
+        )
+    }
+
+    if (uiState.showTransferSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = viewModel::closeTransferOwnerSheet,
+            sheetState = sheetState,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp)
+            ) {
+                Text(
+                    text = "选择新群主",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "转让后你将变为普通群成员，该操作不可撤销",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(12.dp))
+                AppSearchBar(
+                    query = uiState.transferKeyword,
+                    onQueryChange = viewModel::searchTransferMembers,
+                    placeholder = "搜索群成员昵称或 ID",
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(12.dp))
+
+                if (uiState.isLoadingTransferMembers) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(220.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AppLoadingIndicator()
+                    }
+                } else if (uiState.transferMembers.isEmpty()) {
+                    EmptyPlaceholder(
+                        icon = AppIcons.People,
+                        title = "暂无可转让的群成员",
+                        subtitle = "请确认群内有其他成员后再试",
+                        modifier = Modifier.height(220.dp)
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 380.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(bottom = 16.dp)
+                    ) {
+                        items(uiState.transferMembers, key = { it.userId }) { member ->
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { viewModel.requestTransferTo(member) }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Avatar(url = member.avatarUrl, size = 42.dp)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = member.name,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "ID: ${member.userId}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (member.permissionLevel == 2) {
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = MaterialTheme.colorScheme.secondaryContainer
+                                        ) {
+                                            Text(
+                                                text = "管理员",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    uiState.transferTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = viewModel::cancelTransferConfirm,
+            icon = { Icon(AppIcons.SwitchAccount, contentDescription = null) },
+            title = { Text("确认转让群主") },
+            text = {
+                Text("确定要将群主身份转让给「${target.name}」（ID: ${target.userId}）吗？转让后你将失去群主权限。")
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !uiState.isTransferringOwner,
+                    onClick = viewModel::confirmTransferOwner
+                ) {
+                    if (uiState.isTransferringOwner) {
+                        AppLoadingIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text("确认转让", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !uiState.isTransferringOwner,
+                    onClick = viewModel::cancelTransferConfirm
+                ) {
+                    Text("取消")
+                }
+            }
+        )
+    }
+
+    if (uiState.showDismissConfirm) {
+        AlertDialog(
+            onDismissRequest = viewModel::cancelDismissGroup,
+            icon = { Icon(AppIcons.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text("解散群聊") },
+            text = {
+                Text("确定要永久解散「${uiState.name}」吗？解散后所有成员将被移出，群聊无法恢复。")
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !uiState.isDismissingGroup,
+                    onClick = viewModel::confirmDismissGroup
+                ) {
+                    if (uiState.isDismissingGroup) {
+                        AppLoadingIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text("确认解散", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !uiState.isDismissingGroup,
+                    onClick = viewModel::cancelDismissGroup
                 ) {
                     Text("取消")
                 }

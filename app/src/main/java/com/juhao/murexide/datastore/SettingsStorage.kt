@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -43,7 +44,12 @@ internal data class StartupSettings(
     val themeMode: String,
     val themeColor: String,
     val squareAvatar: Boolean,
-    val blockedUserIds: Set<String>
+    val blockedUserIds: Set<String>,
+    val codeHighlightEnabled: Boolean,
+    val codeShowLineNumbers: Boolean,
+    val codeShowDownloadButton: Boolean,
+    val codeCollapsibleEnabled: Boolean,
+    val codeAutoCollapseLines: Int
 )
 
 class SettingsStorage(private val context: Context) {
@@ -98,6 +104,18 @@ class SettingsStorage(private val context: Context) {
         private val SWIPE_TO_REPLY_ENABLED_KEY = booleanPreferencesKey("swipe_to_reply_enabled")
         private val FLOATING_TOP_BAR_KEY = booleanPreferencesKey("floating_top_bar_key")
         private val ONBOARDING_COMPLETED_KEY = booleanPreferencesKey("onboarding_completed")
+        private val CODE_HIGHLIGHT_ENABLED_KEY = booleanPreferencesKey("code_highlight_enabled")
+        private val CODE_SHOW_LINE_NUMBERS_KEY = booleanPreferencesKey("code_show_line_numbers")
+        private val CODE_SHOW_DOWNLOAD_BUTTON_KEY = booleanPreferencesKey("code_show_download_button")
+        private val CODE_COLLAPSIBLE_ENABLED_KEY = booleanPreferencesKey("code_collapsible_enabled")
+        private val CODE_AUTO_COLLAPSE_LINES_KEY = intPreferencesKey("code_auto_collapse_lines")
+        private val STT_API_ENABLED_KEY = booleanPreferencesKey("stt_api_enabled")
+        private val STT_API_URL_KEY = stringPreferencesKey("stt_api_url")
+        private val STT_API_KEY_KEY = stringPreferencesKey("stt_api_key")
+        private val STT_API_MODEL_KEY = stringPreferencesKey("stt_api_model")
+        private val STT_API_LANGUAGE_KEY = stringPreferencesKey("stt_api_language")
+        private val STT_API_PROMPT_KEY = stringPreferencesKey("stt_api_prompt")
+        const val DEFAULT_STT_MODEL = "whisper-1"
     }
 
     internal suspend fun getStartupSettings(): StartupSettings {
@@ -110,7 +128,12 @@ class SettingsStorage(private val context: Context) {
             themeMode = preferences[THEME_MODE_KEY] ?: "system",
             themeColor = preferences[THEME_COLOR_KEY] ?: "DYNAMIC",
             squareAvatar = preferences[SQUARE_AVATAR_KEY] ?: false,
-            blockedUserIds = preferences[BLOCKED_USER_IDS_KEY] ?: emptySet()
+            blockedUserIds = preferences[BLOCKED_USER_IDS_KEY] ?: emptySet(),
+            codeHighlightEnabled = preferences[CODE_HIGHLIGHT_ENABLED_KEY] ?: true,
+            codeShowLineNumbers = preferences[CODE_SHOW_LINE_NUMBERS_KEY] ?: true,
+            codeShowDownloadButton = preferences[CODE_SHOW_DOWNLOAD_BUTTON_KEY] ?: true,
+            codeCollapsibleEnabled = preferences[CODE_COLLAPSIBLE_ENABLED_KEY] ?: true,
+            codeAutoCollapseLines = (preferences[CODE_AUTO_COLLAPSE_LINES_KEY] ?: 0).coerceAtLeast(0)
         )
     }
 
@@ -371,6 +394,29 @@ class SettingsStorage(private val context: Context) {
     suspend fun getSwipeToReplyEnabled() = getPreference(SWIPE_TO_REPLY_ENABLED_KEY, true)
     suspend fun setSwipeToReplyEnabled(enabled: Boolean) = setPreference(SWIPE_TO_REPLY_ENABLED_KEY, enabled)
 
+    val codeHighlightEnabledFlow = preferenceFlow(CODE_HIGHLIGHT_ENABLED_KEY, true)
+    suspend fun getCodeHighlightEnabled() = getPreference(CODE_HIGHLIGHT_ENABLED_KEY, true)
+    suspend fun setCodeHighlightEnabled(enabled: Boolean) = setPreference(CODE_HIGHLIGHT_ENABLED_KEY, enabled)
+
+    val codeShowLineNumbersFlow = preferenceFlow(CODE_SHOW_LINE_NUMBERS_KEY, true)
+    suspend fun getCodeShowLineNumbers() = getPreference(CODE_SHOW_LINE_NUMBERS_KEY, true)
+    suspend fun setCodeShowLineNumbers(enabled: Boolean) = setPreference(CODE_SHOW_LINE_NUMBERS_KEY, enabled)
+
+    val codeShowDownloadButtonFlow = preferenceFlow(CODE_SHOW_DOWNLOAD_BUTTON_KEY, true)
+    suspend fun getCodeShowDownloadButton() = getPreference(CODE_SHOW_DOWNLOAD_BUTTON_KEY, true)
+    suspend fun setCodeShowDownloadButton(enabled: Boolean) = setPreference(CODE_SHOW_DOWNLOAD_BUTTON_KEY, enabled)
+
+    val codeCollapsibleEnabledFlow = preferenceFlow(CODE_COLLAPSIBLE_ENABLED_KEY, true)
+    suspend fun getCodeCollapsibleEnabled() = getPreference(CODE_COLLAPSIBLE_ENABLED_KEY, true)
+    suspend fun setCodeCollapsibleEnabled(enabled: Boolean) = setPreference(CODE_COLLAPSIBLE_ENABLED_KEY, enabled)
+
+    val codeAutoCollapseLinesFlow: Flow<Int> = dataStore.data.map { preferences ->
+        (preferences[CODE_AUTO_COLLAPSE_LINES_KEY] ?: 0).coerceAtLeast(0)
+    }
+    suspend fun getCodeAutoCollapseLines() = codeAutoCollapseLinesFlow.first()
+    suspend fun setCodeAutoCollapseLines(lines: Int) =
+        setPreference(CODE_AUTO_COLLAPSE_LINES_KEY, lines.coerceAtLeast(0))
+
     suspend fun getAppLockPinHash(): String? =
         dataStore.data.first()[APP_LOCK_PIN_HASH_KEY]
 
@@ -399,5 +445,72 @@ class SettingsStorage(private val context: Context) {
         val digest = java.security.MessageDigest.getInstance("SHA-256")
         val bytes = digest.digest(("murexide_app_lock_v1:" + pin).toByteArray())
         return bytes.joinToString("") { "%02x".format(it) }
+    }
+
+    val sttApiEnabledFlow: Flow<Boolean> = dataStore.data
+        .map { it[STT_API_ENABLED_KEY] ?: false }
+        .distinctUntilChanged()
+
+    val sttApiUrlFlow: Flow<String> = dataStore.data
+        .map { it[STT_API_URL_KEY].orEmpty() }
+        .distinctUntilChanged()
+
+    val sttApiKeyFlow: Flow<String> = dataStore.data
+        .map { it[STT_API_KEY_KEY].orEmpty() }
+        .distinctUntilChanged()
+
+    val sttApiModelFlow: Flow<String> = dataStore.data
+        .map { it[STT_API_MODEL_KEY] ?: DEFAULT_STT_MODEL }
+        .distinctUntilChanged()
+
+    val sttApiLanguageFlow: Flow<String> = dataStore.data
+        .map { it[STT_API_LANGUAGE_KEY].orEmpty() }
+        .distinctUntilChanged()
+
+    val sttApiPromptFlow: Flow<String> = dataStore.data
+        .map { it[STT_API_PROMPT_KEY].orEmpty() }
+        .distinctUntilChanged()
+
+    suspend fun getSttApiEnabled(): Boolean = dataStore.data.first()[STT_API_ENABLED_KEY] ?: false
+    suspend fun getSttApiUrl(): String = dataStore.data.first()[STT_API_URL_KEY].orEmpty()
+    suspend fun getSttApiKey(): String = dataStore.data.first()[STT_API_KEY_KEY].orEmpty()
+    suspend fun getSttApiModel(): String = dataStore.data.first()[STT_API_MODEL_KEY] ?: DEFAULT_STT_MODEL
+    suspend fun getSttApiLanguage(): String = dataStore.data.first()[STT_API_LANGUAGE_KEY].orEmpty()
+    suspend fun getSttApiPrompt(): String = dataStore.data.first()[STT_API_PROMPT_KEY].orEmpty()
+
+    suspend fun setSttApiEnabled(enabled: Boolean) {
+        dataStore.edit { it[STT_API_ENABLED_KEY] = enabled }
+    }
+
+    suspend fun setSttApiConfig(
+        url: String,
+        apiKey: String,
+        model: String,
+        language: String,
+        prompt: String
+    ) {
+        val trimmedUrl = url.trim()
+        val trimmedKey = apiKey.trim()
+        val trimmedModel = model.trim()
+        val trimmedLang = language.trim()
+        val trimmedPrompt = prompt.trim()
+        dataStore.edit { prefs ->
+            if (trimmedUrl.isEmpty()) prefs.remove(STT_API_URL_KEY) else prefs[STT_API_URL_KEY] = trimmedUrl
+            if (trimmedKey.isEmpty()) prefs.remove(STT_API_KEY_KEY) else prefs[STT_API_KEY_KEY] = trimmedKey
+            if (trimmedModel.isEmpty()) prefs.remove(STT_API_MODEL_KEY) else prefs[STT_API_MODEL_KEY] = trimmedModel
+            if (trimmedLang.isEmpty()) prefs.remove(STT_API_LANGUAGE_KEY) else prefs[STT_API_LANGUAGE_KEY] = trimmedLang
+            if (trimmedPrompt.isEmpty()) prefs.remove(STT_API_PROMPT_KEY) else prefs[STT_API_PROMPT_KEY] = trimmedPrompt
+        }
+    }
+
+    suspend fun clearSttApiConfig() {
+        dataStore.edit { prefs ->
+            prefs[STT_API_ENABLED_KEY] = false
+            prefs.remove(STT_API_URL_KEY)
+            prefs.remove(STT_API_KEY_KEY)
+            prefs.remove(STT_API_MODEL_KEY)
+            prefs.remove(STT_API_LANGUAGE_KEY)
+            prefs.remove(STT_API_PROMPT_KEY)
+        }
     }
 }

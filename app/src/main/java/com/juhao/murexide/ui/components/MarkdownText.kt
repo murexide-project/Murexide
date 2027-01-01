@@ -8,6 +8,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,11 +31,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -50,9 +54,12 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.juhao.murexide.ui.theme.UiState
+import kotlinx.coroutines.launch
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.mikepenz.markdown.m3.Markdown
@@ -728,42 +735,98 @@ private fun CodeBlockComponent(
     enableTextSelection: Boolean
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
+
+    val highlightEnabled by UiState.codeHighlightEnabled
+    val showLineNumbers by UiState.codeShowLineNumbers
+    val showDownloadButton by UiState.codeShowDownloadButton
+    val collapsibleEnabled by UiState.codeCollapsibleEnabled
+    val autoCollapseThreshold by UiState.codeAutoCollapseLines
+
     var copied by remember(code) { mutableStateOf(false) }
+    var downloaded by remember(code) { mutableStateOf(false) }
+    var savingDownload by remember(code) { mutableStateOf(false) }
+    var showFullScreenPreview by remember(code, language) { mutableStateOf(false) }
+
     LaunchedEffect(copied) {
         if (copied) {
             delay(1800)
             copied = false
         }
     }
+    LaunchedEffect(downloaded) {
+        if (downloaded) {
+            delay(1800)
+            downloaded = false
+        }
+    }
+
     val codeOptions = remember(language) { parseMarkdownCodeOptions(language) }
-    val codeLines = remember(code) { markdownCodeLines(code) }
+    val codeLines = remember(code) { CodeBlockRenderCache.getOrParseLines(code) }
     val hasHorizontalOverflow by remember(scrollState) {
         derivedStateOf { scrollState.maxValue > 0 }
     }
-    var expanded by remember(code, language) { mutableStateOf(false) }
-    val visibleLines = if (!expanded && codeOptions.collapsedLines != null) {
-        codeLines.take(codeOptions.collapsedLines)
-    } else {
-        codeLines
-    }
-    val languageLabel = codeOptions.title ?: codeOptions.language ?: "代码"
-    val lineCount = remember(code) { if (code.isEmpty()) 0 else code.count { it == '\n' } + 1 }
-    val shape = RoundedCornerShape(16.dp)
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape)
-    ) {
+    val effectiveCollapsedLimit = remember(codeOptions.collapsedLines, collapsibleEnabled, autoCollapseThreshold, codeLines.size) {
+        codeOptions.collapsedLines
+            ?: if (collapsibleEnabled && autoCollapseThreshold > 0 && codeLines.size > autoCollapseThreshold) {
+                autoCollapseThreshold
+            } else {
+                null
+            }
+    }
+
+    var expandedFromLimit by remember(code, language, effectiveCollapsedLimit) { mutableStateOf(false) }
+    var manuallyCollapsed by remember(code, language) { mutableStateOf(false) }
+
+    LaunchedEffect(collapsibleEnabled) {
+        if (!collapsibleEnabled) {
+            manuallyCollapsed = false
+        }
+    }
+
+    val isPartiallyCollapsed = !manuallyCollapsed && !expandedFromLimit &&
+        effectiveCollapsedLimit != null && codeLines.size > effectiveCollapsedLimit
+
+    val visibleLines = remember(manuallyCollapsed, isPartiallyCollapsed, effectiveCollapsedLimit, codeLines) {
+        when {
+            manuallyCollapsed -> emptyList()
+            isPartiallyCollapsed && effectiveCollapsedLimit != null -> codeLines.take(effectiveCollapsedLimit)
+            else -> codeLines
+        }
+    }
+
+    val detectedLang = remember(codeOptions.language, code) {
+        CodeSyntaxHighlighter.normalizeLanguage(codeOptions.language, code)
+    }
+    val languageLabel = remember(codeOptions.title, codeOptions.language, detectedLang) {
+        codeOptions.title
+            ?: codeOptions.language?.takeIf { it.isNotBlank() }
+            ?: detectedLang.takeIf { it.isNotBlank() }
+            ?: "代码"
+    }
+    val lineCount = remember(codeLines) { if (code.isEmpty()) 0 else codeLines.size }
+    val shape = RoundedCornerShape(16.dp)
+    val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
+    val containerModifier = Modifier
+        .fillMaxWidth()
+        .clip(shape)
+        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), shape)
+        .let { base ->
+            // Skip animateContentSize on huge blocks to eliminate layout thrashing
+            if (lineCount <= 80) base.animateContentSize() else base
+        }
+
+    Column(modifier = containerModifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surfaceContainer)
-                .padding(start = 16.dp, end = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(start = 14.dp, end = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -777,10 +840,95 @@ private fun CodeBlockComponent(
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
             Text(
-                text = "$lineCount 行",
+                text = if (manuallyCollapsed) "已折叠 ($lineCount 行)" else "$lineCount 行",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                modifier = Modifier.padding(end = 2.dp)
             )
+
+            if (code.isNotEmpty()) {
+                IconButton(
+                    onClick = { showFullScreenPreview = true }
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Fullscreen,
+                        contentDescription = "全屏预览代码",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            if (collapsibleEnabled && lineCount > 1) {
+                IconButton(
+                    onClick = {
+                        if (manuallyCollapsed) {
+                            manuallyCollapsed = false
+                            expandedFromLimit = true
+                        } else if (isPartiallyCollapsed) {
+                            expandedFromLimit = true
+                        } else {
+                            manuallyCollapsed = true
+                        }
+                    }
+                ) {
+                    Icon(
+                        imageVector = if (manuallyCollapsed || isPartiallyCollapsed) {
+                            AppIcons.ExpandMore
+                        } else {
+                            AppIcons.ExpandLess
+                        },
+                        contentDescription = if (manuallyCollapsed || isPartiallyCollapsed) "展开代码块" else "折叠代码块",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            if (showDownloadButton && code.isNotEmpty()) {
+                IconButton(
+                    enabled = !savingDownload,
+                    onClick = {
+                        if (savingDownload) return@IconButton
+                        savingDownload = true
+                        scope.launch {
+                            val result = CodeBlockDownloadHelper.saveCodeBlock(
+                                context = context,
+                                code = code,
+                                language = codeOptions.language ?: detectedLang,
+                                title = codeOptions.title
+                            )
+                            savingDownload = false
+                            result.onSuccess { savedFileName ->
+                                downloaded = true
+                                Toast.makeText(
+                                    context,
+                                    "已保存为 $savedFileName (Download/Murexide)",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }.onFailure { err ->
+                                Toast.makeText(
+                                    context,
+                                    err.message ?: "保存代码文件失败",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                    }
+                ) {
+                    Icon(
+                        imageVector = if (downloaded) AppIcons.Check else AppIcons.Download,
+                        contentDescription = "下载代码文件",
+                        tint = if (downloaded) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+            }
+
             TextButton(
                 onClick = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -793,97 +941,190 @@ private fun CodeBlockComponent(
                     contentDescription = null,
                     modifier = Modifier.size(16.dp)
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(4.dp))
                 Text(if (copied) "已复制" else "复制", style = MaterialTheme.typography.labelMedium)
             }
         }
-        HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-        )
-        val lineHighlightColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
-        val errorColor = MaterialTheme.colorScheme.errorContainer
-        val textColor = MaterialTheme.colorScheme.onSurface
-        val annotatedCode = remember(
-            visibleLines,
-            codeLines,
-            codeOptions,
-            lineHighlightColor,
-            errorColor,
-            textColor
-        ) {
-            androidx.compose.ui.text.buildAnnotatedString {
-                val focus = codeLines.any { "focus" in it.notation }
-                visibleLines.forEachIndexed { index, line ->
-                    if (index > 0) append('\n')
-                    val start = length
-                    append(line.text)
-                    val background = when {
-                        "error" in line.notation || "--" in line.notation -> errorColor
-                        "warning" in line.notation -> Color(0xFFFFE0A0)
-                        "++" in line.notation -> Color(0xFFB9E8C4)
-                        "highlight" in line.notation || codeOptions.highlights(index + 1) -> lineHighlightColor
-                        else -> Color.Unspecified
-                    }
-                    if (length > start) {
-                        addStyle(
-                            SpanStyle(
-                                background = background,
-                                color = if (focus && "focus" !in line.notation) {
-                                    textColor.copy(alpha = 0.4f)
-                                } else {
-                                    Color.Unspecified
-                                }
-                            ),
-                            start,
-                            length
-                        )
+
+        if (!manuallyCollapsed) {
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+            )
+            val lineHighlightColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+            val errorColor = MaterialTheme.colorScheme.errorContainer
+            val warningBgColor = if (isDarkTheme) Color(0x44FFB74D) else Color(0xFFFFE0A0)
+            val addedBgColor = if (isDarkTheme) Color(0x3866BB6A) else Color(0xFFB9E8C4)
+            val textColor = MaterialTheme.colorScheme.onSurface
+
+            val plainVisibleCode = remember(visibleLines) {
+                buildString {
+                    visibleLines.forEachIndexed { idx, line ->
+                        if (idx > 0) append('\n')
+                        append(line.text)
                     }
                 }
             }
-        }
-        val codeText: @Composable () -> Unit = {
-            Text(
-                text = annotatedCode,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 13.sp,
-                    lineHeight = 21.sp,
-                    letterSpacing = 0.sp
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                softWrap = false,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(scrollState)
-                    .padding(16.dp)
+            val allLinesHasFocus = remember(codeLines) {
+                codeLines.any { "focus" in it.notation }
+            }
+
+            val annotatedChunks by rememberAsyncHighlightedCodeChunks(
+                plainVisibleCode = plainVisibleCode,
+                visibleLines = visibleLines,
+                allLinesHasFocus = allLinesHasFocus,
+                codeOptions = codeOptions,
+                highlightEnabled = highlightEnabled,
+                isDarkTheme = isDarkTheme,
+                detectedLang = detectedLang,
+                lineHighlightColor = lineHighlightColor,
+                errorColor = errorColor,
+                warningBgColor = warningBgColor,
+                addedBgColor = addedBgColor,
+                textColor = textColor
             )
-        }
-        if (enableTextSelection) SelectionContainer { codeText() } else codeText()
-        if (codeOptions.collapsedLines != null && codeLines.size > codeOptions.collapsedLines) {
-            TextButton(onClick = { expanded = !expanded }) {
-                Text(if (expanded) "收起代码" else "展开全部 ${codeLines.size} 行")
+
+            val codeTextStyle = MaterialTheme.typography.bodyMedium.copy(
+                fontFamily = FontFamily.Monospace,
+                fontSize = 13.sp,
+                lineHeight = 21.sp,
+                letterSpacing = 0.sp
+            )
+
+            Row(modifier = Modifier.fillMaxWidth()) {
+                if (showLineNumbers && visibleLines.isNotEmpty()) {
+                    val gutterDividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                    val lineNumberChunks = remember(visibleLines.size) {
+                        (1..visibleLines.size).chunked(CODE_INLINE_CHUNK_LINES).map { nums ->
+                            nums.joinToString("\n")
+                        }
+                    }
+                    Column(
+                        modifier = Modifier
+                            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.45f))
+                            .drawBehind {
+                                val strokeWidth = 1.dp.toPx()
+                                drawLine(
+                                    color = gutterDividerColor,
+                                    start = Offset(size.width - strokeWidth / 2f, 0f),
+                                    end = Offset(size.width - strokeWidth / 2f, size.height),
+                                    strokeWidth = strokeWidth
+                                )
+                            }
+                            .padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 14.dp)
+                    ) {
+                        lineNumberChunks.forEach { numsText ->
+                            Text(
+                                text = numsText,
+                                style = codeTextStyle,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.52f),
+                                textAlign = TextAlign.End,
+                                softWrap = false,
+                                modifier = Modifier.align(Alignment.End)
+                            )
+                        }
+                    }
+                }
+
+                Box(modifier = Modifier.weight(1f)) {
+                    val codeBody: @Composable () -> Unit = {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(scrollState)
+                                .padding(
+                                    start = if (showLineNumbers) 12.dp else 16.dp,
+                                    end = 16.dp,
+                                    top = 14.dp,
+                                    bottom = 14.dp
+                                )
+                        ) {
+                            annotatedChunks.forEach { chunk ->
+                                Text(
+                                    text = chunk,
+                                    style = codeTextStyle,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                    if (enableTextSelection) SelectionContainer { codeBody() } else codeBody()
+                }
+            }
+
+            if (effectiveCollapsedLimit != null && codeLines.size > effectiveCollapsedLimit) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = { expandedFromLimit = !expandedFromLimit }) {
+                        Icon(
+                            imageVector = if (expandedFromLimit) AppIcons.ExpandLess else AppIcons.ExpandMore,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            if (expandedFromLimit) "收起至 $effectiveCollapsedLimit 行"
+                            else "展开全部 ${codeLines.size} 行"
+                        )
+                    }
+                    if (!expandedFromLimit && codeLines.size > 120) {
+                        TextButton(onClick = { showFullScreenPreview = true }) {
+                            Icon(
+                                imageVector = AppIcons.Fullscreen,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text("全屏浏览")
+                        }
+                    }
+                }
+            }
+
+            if (hasHorizontalOverflow) {
+                androidx.compose.foundation.Canvas(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .height(3.dp)
+                ) {
+                    val viewport = size.width
+                    val scrollRange = scrollState.maxValue
+                    if (viewport <= 0f || scrollRange <= 0) return@Canvas
+                    val total = viewport + scrollRange
+                    val thumbWidth = (viewport * viewport / total)
+                        .coerceIn(12.dp.toPx().coerceAtMost(viewport), viewport)
+                    val left = (viewport - thumbWidth) * scrollState.value.coerceIn(0, scrollRange) / scrollRange
+                    drawRoundRect(
+                        color = Color.Gray.copy(alpha = 0.35f),
+                        topLeft = Offset(left, 0f),
+                        size = Size(thumbWidth, size.height),
+                        cornerRadius = CornerRadius(size.height / 2)
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
             }
         }
-        if (hasHorizontalOverflow) {
-            androidx.compose.foundation.Canvas(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(3.dp)
-            ) {
-                val viewport = size.width
-                val scrollRange = scrollState.maxValue
-                if (viewport <= 0f || scrollRange <= 0) return@Canvas
-                val total = viewport + scrollRange
-                val thumbWidth = (viewport * viewport / total)
-                    .coerceIn(12.dp.toPx().coerceAtMost(viewport), viewport)
-                val left = (viewport - thumbWidth) * scrollState.value.coerceIn(0, scrollRange) / scrollRange
-                drawRoundRect(
-                    color = Color.Gray.copy(alpha = 0.35f),
-                    topLeft = Offset(left, 0f),
-                    size = Size(thumbWidth, size.height),
-                    cornerRadius = CornerRadius(size.height / 2)
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-        }
+    }
+
+    if (showFullScreenPreview) {
+        CodeBlockFullScreenDialog(
+            code = code,
+            codeLines = codeLines,
+            codeOptions = codeOptions,
+            languageLabel = languageLabel,
+            detectedLang = detectedLang,
+            highlightEnabled = highlightEnabled,
+            showLineNumbersInitial = showLineNumbers,
+            showDownloadButton = showDownloadButton,
+            isDarkTheme = isDarkTheme,
+            onDismiss = { showFullScreenPreview = false }
+        )
     }
 }
 

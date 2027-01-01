@@ -121,6 +121,7 @@ class MyApplication : Application(), ImageLoaderFactory {
         registerActivityLifecycleCallbacks(PluginActivityCallbacks())
         AppForegroundState.init(this)
         observeAvatarSetting()
+        observeTextDisplaySettings()
         applicationScope.launch {
             settingsStorage.blockedUserIdsFlow.collect { userIds ->
                 UiState.blockedUserIds.value = userIds
@@ -140,6 +141,11 @@ class MyApplication : Application(), ImageLoaderFactory {
                 UiState.themeColor.value = startup.themeColor
                 UiState.squareAvatar.value = startup.squareAvatar
                 UiState.blockedUserIds.value = startup.blockedUserIds
+                UiState.codeHighlightEnabled.value = startup.codeHighlightEnabled
+                UiState.codeShowLineNumbers.value = startup.codeShowLineNumbers
+                UiState.codeShowDownloadButton.value = startup.codeShowDownloadButton
+                UiState.codeCollapsibleEnabled.value = startup.codeCollapsibleEnabled
+                UiState.codeAutoCollapseLines.intValue = startup.codeAutoCollapseLines
                 LocalCache.initialize(this@MyApplication, applicationScope, startup.cacheEnabled)
                 withContext(Dispatchers.IO) { accountStorage.getCurrentAccount() }
                 val loadedPlugins = withContext(Dispatchers.IO) { plugins.await() }
@@ -363,6 +369,34 @@ class MyApplication : Application(), ImageLoaderFactory {
         applicationScope.launch {
             settingsStorage.squareAvatarFlow.collect { squareAvatar ->
                 UiState.squareAvatar.value = squareAvatar
+            }
+        }
+    }
+
+    private fun observeTextDisplaySettings() {
+        applicationScope.launch {
+            settingsStorage.codeHighlightEnabledFlow.collect { enabled ->
+                UiState.codeHighlightEnabled.value = enabled
+            }
+        }
+        applicationScope.launch {
+            settingsStorage.codeShowLineNumbersFlow.collect { enabled ->
+                UiState.codeShowLineNumbers.value = enabled
+            }
+        }
+        applicationScope.launch {
+            settingsStorage.codeShowDownloadButtonFlow.collect { enabled ->
+                UiState.codeShowDownloadButton.value = enabled
+            }
+        }
+        applicationScope.launch {
+            settingsStorage.codeCollapsibleEnabledFlow.collect { enabled ->
+                UiState.codeCollapsibleEnabled.value = enabled
+            }
+        }
+        applicationScope.launch {
+            settingsStorage.codeAutoCollapseLinesFlow.collect { lines ->
+                UiState.codeAutoCollapseLines.intValue = lines
             }
         }
     }

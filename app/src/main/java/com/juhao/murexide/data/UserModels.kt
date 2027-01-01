@@ -41,3 +41,30 @@ data class UserProfileData(
     val district: String,
     val locationCode: String
 )
+
+@Serializable
+data class BlacklistedUserItem(
+    val userId: String,
+    val name: String,
+    val avatarUrl: String = "",
+    val createTimeText: String = ""
+)
+
+@Serializable
+data class CoinRecordItem(
+    val id: Long = 0L,
+    val amount: Double = 0.0,
+    val reason: String = "",
+    val timeText: String = "",
+    val balance: Double? = null
+)
+
+@Serializable
+data class UserMedalDetail(
+    val id: Long,
+    val name: String,
+    val description: String = "",
+    val sort: Long = 0L,
+    val isWearing: Boolean = true
+)
+

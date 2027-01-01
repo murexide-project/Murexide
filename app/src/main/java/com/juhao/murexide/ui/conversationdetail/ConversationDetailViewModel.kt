@@ -6,6 +6,7 @@ import com.juhao.murexide.data.BotItem
 import com.juhao.murexide.data.ContactItem
 import com.juhao.murexide.data.ConversationDetail
 import com.juhao.murexide.data.ConversationDetailUiState
+import com.juhao.murexide.data.ExtraRemarkItem
 import com.juhao.murexide.data.GroupBotPermission
 import com.juhao.murexide.data.GroupMember
 import com.juhao.murexide.data.MessageItem
@@ -21,6 +22,7 @@ import com.juhao.murexide.repository.GroupRepository
 import com.juhao.murexide.repository.InstructionRepository
 import com.juhao.murexide.repository.MessageRepository
 import com.juhao.murexide.repository.ShareRepository
+import com.juhao.murexide.repository.StickerDirectoryRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,7 +69,8 @@ class ConversationDetailViewModel(
     private val communityRepository: CommunityRepository = CommunityRepository(token),
     private val shareRepository: ShareRepository = ShareRepository(),
     private val botRepository: BotRepository = BotRepository(),
-    private val backgroundRepository: ChatBackgroundRepository = ChatBackgroundRepository()
+    private val backgroundRepository: ChatBackgroundRepository = ChatBackgroundRepository(),
+    private val stickerDirectoryRepository: StickerDirectoryRepository = StickerDirectoryRepository()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -147,8 +150,108 @@ class ConversationDetailViewModel(
         loadDetail()
         if (chatType == 1) {
             loadCreatedBoards()
+            loadCreatedStickerPacks()
+            checkBlockStatus()
         }
         checkAdded()
+    }
+
+    private fun checkBlockStatus() {
+        if (chatType != 1 || token.isBlank()) return
+        viewModelScope.launch {
+            friendRepository.getBlacklist(token).onSuccess { list ->
+                val blocked = list.any { it.userId == chatId }
+                _uiState.update { it.copy(isBlocked = blocked) }
+            }
+        }
+    }
+
+    fun openRemarkSheet() {
+        if (chatType != 1 || _uiState.value.isSavingRemark) return
+        _uiState.update { it.copy(showRemarkSheet = true) }
+    }
+
+    fun closeRemarkSheet() {
+        if (_uiState.value.isSavingRemark) return
+        _uiState.update { it.copy(showRemarkSheet = false) }
+    }
+
+    fun saveFriendRemark(
+        remarkName: String,
+        phoneNumber: String,
+        extraRemarks: List<ExtraRemarkItem>
+    ) {
+        if (chatType != 1 || _uiState.value.isSavingRemark) return
+        val cleanedExtras = extraRemarks
+            .map { ExtraRemarkItem(it.key.trim(), it.value.trim()) }
+            .filter { it.key.isNotEmpty() || it.value.isNotEmpty() }
+        _uiState.update { it.copy(isSavingRemark = true) }
+        viewModelScope.launch {
+            friendRepository.editFriendRemark(
+                token = token,
+                chatId = chatId,
+                remarkName = remarkName,
+                phoneNumber = phoneNumber,
+                extraRemarks = cleanedExtras
+            ).onSuccess {
+                _uiState.update { state ->
+                    state.copy(
+                        isSavingRemark = false,
+                        showRemarkSheet = false,
+                        detail = state.detail?.copy(
+                            remarkName = remarkName.trim().takeIf { it.isNotEmpty() },
+                            remarkPhone = phoneNumber.trim().takeIf { it.isNotEmpty() },
+                            extraRemarks = cleanedExtras
+                        ),
+                        message = "备注已保存"
+                    )
+                }
+                loadDetail()
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isSavingRemark = false,
+                        message = error.message ?: "保存备注失败"
+                    )
+                }
+            }
+        }
+    }
+
+    fun toggleBlockUser() {
+        if (chatType != 1 || _uiState.value.isUpdatingBlock) return
+        val currentlyBlocked = _uiState.value.isBlocked
+        _uiState.update { it.copy(isUpdatingBlock = true) }
+        viewModelScope.launch {
+            val detail = _uiState.value.detail
+            val action = if (currentlyBlocked) {
+                friendRepository.unblockUser(token, chatId)
+            } else {
+                friendRepository.blockUser(
+                    token = token,
+                    userId = chatId,
+                    name = detail?.remarkName?.takeIf { it.isNotBlank() } ?: detail?.name.orEmpty(),
+                    avatarUrl = detail?.avatarUrl.orEmpty()
+                )
+            }
+            action.onSuccess {
+                val nowBlocked = !currentlyBlocked
+                _uiState.update {
+                    it.copy(
+                        isBlocked = nowBlocked,
+                        isUpdatingBlock = false,
+                        message = if (nowBlocked) "已加入黑名单" else "已移出黑名单"
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isUpdatingBlock = false,
+                        message = error.message ?: "黑名单操作失败"
+                    )
+                }
+            }
+        }
     }
 
     fun openShareDialog() {
@@ -429,6 +532,66 @@ class ConversationDetailViewModel(
                         )
                     }
                 }
+        }
+    }
+
+    fun loadCreatedStickerPacks() {
+        val current = _uiState.value
+        if (chatType != 1 || current.isLoadingCreatedStickerPacks || current.hasLoadedCreatedStickerPacks) return
+        _uiState.update { it.copy(isLoadingCreatedStickerPacks = true) }
+        viewModelScope.launch {
+            stickerDirectoryRepository.getUserPacks(userId = chatId, limit = 50)
+                .onSuccess { page ->
+                    val packs = page.items.distinctBy { it.id }
+                    val initialCovers = buildMap {
+                        packs.forEach { pack ->
+                            val cachedUrl = stickerDirectoryRepository.getCachedPackStickers(pack.id)
+                                ?.firstOrNull()?.url?.takeIf { it.isNotBlank() }
+                            if (cachedUrl != null) {
+                                put(pack.id, cachedUrl)
+                            }
+                        }
+                    }
+                    _uiState.update {
+                        it.copy(
+                            createdStickerPacks = packs,
+                            createdStickerPackCovers = it.createdStickerPackCovers + initialCovers,
+                            isLoadingCreatedStickerPacks = false,
+                            hasLoadedCreatedStickerPacks = true
+                        )
+                    }
+                }
+                .onFailure {
+                    _uiState.update {
+                        it.copy(
+                            isLoadingCreatedStickerPacks = false,
+                            hasLoadedCreatedStickerPacks = true
+                        )
+                    }
+                }
+        }
+    }
+
+    fun ensureStickerPackCoversLoaded() {
+        val packs = _uiState.value.createdStickerPacks
+        if (packs.isEmpty()) return
+        val existingCovers = _uiState.value.createdStickerPackCovers
+        packs.forEach { pack ->
+            if (pack.stickerCount > 0 && !existingCovers.containsKey(pack.id)) {
+                viewModelScope.launch {
+                    stickerDirectoryRepository.getPackStickers(pack.id)
+                        .onSuccess { items ->
+                            val firstUrl = items.firstOrNull()?.url?.takeIf { it.isNotBlank() }
+                            if (firstUrl != null) {
+                                _uiState.update { state ->
+                                    state.copy(
+                                        createdStickerPackCovers = state.createdStickerPackCovers + (pack.id to firstUrl)
+                                    )
+                                }
+                            }
+                        }
+                }
+            }
         }
     }
 

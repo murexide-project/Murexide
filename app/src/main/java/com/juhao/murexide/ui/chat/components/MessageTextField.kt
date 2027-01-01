@@ -2,10 +2,8 @@ package com.juhao.murexide.ui.chat.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldDecorator
-import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,6 +13,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -24,14 +23,21 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.sp
 import com.juhao.murexide.data.MentionToken
+import com.juhao.murexide.ui.components.CodeSyntaxHighlighter
+import com.juhao.murexide.ui.theme.UiState
 import com.juhao.murexide.utils.MentionUtils
 
 @Composable
@@ -44,6 +50,7 @@ internal fun MessageTextField(
     textSizeSp: Float,
     focusRequester: FocusRequester,
     hintText: String = "输入消息...",
+    sendType: String = "text",
     onValueChange: (
         value: TextFieldValue,
         mentions: List<MentionToken>,
@@ -53,19 +60,19 @@ internal fun MessageTextField(
     onFocused: () -> Unit,
     sendOnEnter: Boolean = false,
     onSendKey: () -> Unit = {},
+    minLines: Int = 1,
+    maxLines: Int = 5,
+    useMonospaceFont: Boolean = false,
+    contentAlignment: Alignment = Alignment.CenterStart,
     modifier: Modifier = Modifier
 ) {
     val cursorColor = MaterialTheme.colorScheme.primary
+    val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val highlightEnabled by UiState.codeHighlightEnabled
     
     var displayValue by remember { mutableStateOf(value) }
     var committedValue by remember { mutableStateOf(value) }
     var committedMentions by remember { mutableStateOf(mentions) }
-    val textFieldState = rememberTextFieldState(
-        initialText = displayValue.text,
-        initialSelection = displayValue.selection
-    )
-    val currentOnValueChange by rememberUpdatedState(onValueChange)
-    val currentOnSendKey by rememberUpdatedState(onSendKey)
 
     LaunchedEffect(value) {
         if (displayValue != value) {
@@ -79,31 +86,51 @@ internal fun MessageTextField(
         }
     }
 
-    LaunchedEffect(displayValue) {
-        if (
-            textFieldState.text.toString() != displayValue.text ||
-            textFieldState.selection != displayValue.selection
-        ) {
-            textFieldState.edit {
-                replace(0, length, displayValue.text)
-                selection = displayValue.selection
+    val syntaxVisualTransformation = remember(
+        sendType,
+        committedMentions,
+        isDarkTheme,
+        highlightEnabled,
+        cursorColor
+    ) {
+        val activeHighlight = highlightEnabled || committedMentions.isNotEmpty()
+        if (!activeHighlight) {
+            VisualTransformation.None
+        } else {
+            VisualTransformation { original ->
+                val raw = original.text
+                val needsTransform = committedMentions.isNotEmpty() || (
+                    highlightEnabled && (
+                        sendType == "html" ||
+                            sendType == "a2ui" ||
+                            sendType == "markdown" ||
+                            raw.contains("```")
+                        )
+                    )
+                if (!needsTransform || raw.isEmpty()) {
+                    TransformedText(original, OffsetMapping.Identity)
+                } else {
+                    val highlighted = CodeSyntaxHighlighter.highlightComposerText(
+                        text = raw,
+                        sendType = sendType,
+                        mentions = committedMentions,
+                        isDark = isDarkTheme,
+                        highlightEnabled = highlightEnabled,
+                        mentionColor = cursorColor
+                    )
+                    TransformedText(highlighted, OffsetMapping.Identity)
+                }
             }
         }
     }
 
-    LaunchedEffect(textFieldState) {
-        snapshotFlow {
-            TextFieldValue(
-                text = textFieldState.text.toString(),
-                selection = textFieldState.selection,
-                composition = textFieldState.composition
-            )
-        }.collect { newValue ->
-            if (newValue == displayValue) return@collect
+    BasicTextField(
+        value = displayValue,
+        onValueChange = { newValue ->
             val composing = newValue.composition != null
             if (composing) {
                 displayValue = newValue
-                currentOnValueChange(newValue, committedMentions, "", newValue.selection.start)
+                onValueChange(newValue, committedMentions, "", newValue.selection.start)
             } else {
                 val textEdit = computeTextEdit(committedValue, newValue)
                 val newlineSend = sendOnEnter &&
@@ -113,39 +140,38 @@ internal fun MessageTextField(
                     newValue.text.substring(textEdit.start, textEdit.start + 1) == "\n"
                 if (newlineSend) {
                     displayValue = committedValue
-                    textFieldState.edit {
-                        replace(0, length, committedValue.text)
-                        selection = committedValue.selection
-                    }
-                    currentOnSendKey()
+                    onSendKey()
                 } else {
-                    val result = if (textEdit != null) {
+                    val assistedValue = CodeAutocompleteEngine.applySmartCodeTyping(
+                        oldValue = committedValue,
+                        newValue = newValue,
+                        sendType = sendType,
+                        hasMentions = committedMentions.isNotEmpty()
+                    )
+                    val effectiveEdit = if (assistedValue === newValue) {
+                        textEdit
+                    } else {
+                        computeTextEdit(committedValue, assistedValue)
+                    }
+                    val result = if (effectiveEdit != null) {
                         MentionUtils.processEdit(
                             old = committedValue,
-                            new = newValue,
+                            new = assistedValue,
                             mentions = committedMentions,
-                            textEdit = textEdit
+                            textEdit = effectiveEdit
                         )
                     } else {
                         MentionUtils.processEdit(
                             old = committedValue,
-                            new = newValue,
+                            new = assistedValue,
                             mentions = committedMentions
                         )
                     }
+
                     displayValue = result.value
                     committedValue = result.value
                     committedMentions = result.mentions
-                    if (
-                        textFieldState.text.toString() != result.value.text ||
-                        textFieldState.selection != result.value.selection
-                    ) {
-                        textFieldState.edit {
-                            replace(0, length, result.value.text)
-                            selection = result.value.selection
-                        }
-                    }
-                    currentOnValueChange(
+                    onValueChange(
                         result.value,
                         result.mentions,
                         result.insertedText,
@@ -153,11 +179,7 @@ internal fun MessageTextField(
                     )
                 }
             }
-        }
-    }
-
-    BasicTextField(
-        state = textFieldState,
+        },
         modifier = modifier
             .fillMaxWidth()
             .focusRequester(focusRequester)
@@ -184,25 +206,35 @@ internal fun MessageTextField(
         textStyle = TextStyle(
             color = textColor,
             fontSize = textSizeSp.sp,
-            lineHeight = (textSizeSp * 1.45).sp
+            lineHeight = (textSizeSp * 1.48).sp,
+            fontFamily = if (useMonospaceFont) FontFamily.Monospace else FontFamily.Default
         ),
+        visualTransformation = syntaxVisualTransformation,
         cursorBrush = SolidColor(cursorColor),
         keyboardOptions = KeyboardOptions(
             imeAction = ImeAction.None,
             keyboardType = KeyboardType.Text,
-            capitalization = KeyboardCapitalization.Sentences
+            capitalization = if (useMonospaceFont) {
+                KeyboardCapitalization.None
+            } else {
+                KeyboardCapitalization.Sentences
+            }
         ),
-        lineLimits = TextFieldLineLimits.MultiLine(1, 5),
-        decorator = TextFieldDecorator { innerTextField ->
+        keyboardActions = KeyboardActions.Default,
+        singleLine = false,
+        minLines = minLines,
+        maxLines = maxLines,
+        decorationBox = { innerTextField ->
             Box(
                 modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.CenterStart
+                contentAlignment = contentAlignment
             ) {
-                if (textFieldState.text.isEmpty()) {
+                if (displayValue.text.isEmpty()) {
                     Text(
                         text = hintText,
                         color = hintColor,
                         fontSize = textSizeSp.sp,
+                        fontFamily = if (useMonospaceFont) FontFamily.Monospace else FontFamily.Default,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )

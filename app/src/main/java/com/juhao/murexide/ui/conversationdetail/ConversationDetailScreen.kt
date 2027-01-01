@@ -72,6 +72,8 @@ import com.juhao.murexide.data.ConversationDetail
 import com.juhao.murexide.data.GroupBotPermission
 import com.juhao.murexide.data.GroupMember
 import com.juhao.murexide.data.MessageItem
+import com.juhao.murexide.data.StickerDirectoryPack
+import com.juhao.murexide.data.resolveStickerUrl
 import com.juhao.murexide.ui.components.*
 import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AppFilledIcons
@@ -79,6 +81,7 @@ import com.juhao.murexide.ui.icons.AutoMirroredIcon
 import com.juhao.murexide.ui.chat.components.formatVideoDuration
 import com.juhao.murexide.ui.chatsearch.ChatSearchActivity
 import com.juhao.murexide.ui.share.ShareReceiverActivity
+import com.juhao.murexide.ui.sticker.StickerDetailActivity
 import com.juhao.murexide.ui.theme.LocalLiquidGlassBackdrop
 import com.juhao.murexide.ui.theme.LocalLiquidGlassEnabled
 import com.juhao.murexide.ui.theme.resolvedLiquidGlassContentColor
@@ -279,6 +282,34 @@ fun ConversationDetailScreen(
                             }
                         )
                     }
+                    if (detail?.chatType == 1 && detail.chatId != currentUserId) {
+                        if (state.isAdded == true) {
+                            DropdownMenuItem(
+                                text = { Text("设置备注") },
+                                leadingIcon = { Icon(AppIcons.DriveFileRenameOutline, null) },
+                                onClick = {
+                                    showMore = false
+                                    viewModel.openRemarkSheet()
+                                }
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = {
+                                Text(if (state.isBlocked) "移出黑名单" else "加入黑名单")
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    if (state.isBlocked) AppIcons.LockOpen else AppIcons.Lock,
+                                    null
+                                )
+                            },
+                            enabled = !state.isUpdatingBlock,
+                            onClick = {
+                                showMore = false
+                                viewModel.toggleBlockUser()
+                            }
+                        )
+                    }
                     if (group != null) {
                         DropdownMenuItem(
                             text = { Text("群标签") },
@@ -398,7 +429,22 @@ fun ConversationDetailScreen(
                         createdBoards = state.createdBoards,
                         isLoadingCreatedBoards = state.isLoadingCreatedBoards,
                         hasLoadedCreatedBoards = state.hasLoadedCreatedBoards,
-                        onOpenBoard = onOpenBoard
+                        onOpenBoard = onOpenBoard,
+                        createdStickerPacks = state.createdStickerPacks,
+                        createdStickerPackCovers = state.createdStickerPackCovers,
+                        isLoadingCreatedStickerPacks = state.isLoadingCreatedStickerPacks,
+                        hasLoadedCreatedStickerPacks = state.hasLoadedCreatedStickerPacks,
+                        onRequestStickerPackCovers = viewModel::ensureStickerPackCoversLoaded,
+                        onOpenStickerPack = { pack ->
+                            StickerDetailActivity.start(
+                                context = context,
+                                packId = pack.id,
+                                token = viewModel.token,
+                                currentUserId = currentUserId,
+                                stickerUrl = state.createdStickerPackCovers[pack.id]
+                            )
+                        },
+                        onEditRemark = viewModel::openRemarkSheet
                     )
                 }
             }
@@ -524,6 +570,15 @@ fun ConversationDetailScreen(
             }
         }
     )
+
+    if (state.showRemarkSheet && detail != null && detail.chatType == 1) {
+        FriendRemarkBottomSheet(
+            detail = detail,
+            isSaving = state.isSavingRemark,
+            onDismiss = viewModel::closeRemarkSheet,
+            onSave = viewModel::saveFriendRemark
+        )
+    }
 }
 
 @Composable
@@ -651,7 +706,14 @@ private fun ConversationDetailContent(
     createdBoards: List<BaItem>,
     isLoadingCreatedBoards: Boolean,
     hasLoadedCreatedBoards: Boolean,
-    onOpenBoard: (BaItem) -> Unit
+    onOpenBoard: (BaItem) -> Unit,
+    createdStickerPacks: List<StickerDirectoryPack> = emptyList(),
+    createdStickerPackCovers: Map<Long, String> = emptyMap(),
+    isLoadingCreatedStickerPacks: Boolean = false,
+    hasLoadedCreatedStickerPacks: Boolean = false,
+    onRequestStickerPackCovers: () -> Unit = {},
+    onOpenStickerPack: (StickerDirectoryPack) -> Unit = {},
+    onEditRemark: () -> Unit = {}
 ) {
     val chatType = detail.chatType
     val isGroup = chatType == 2
@@ -663,6 +725,7 @@ private fun ConversationDetailContent(
     val mediaRows = media.chunked(3)
     var introductionExpanded by remember(detail.chatId) { mutableStateOf(false) }
     var createdBoardsExpanded by remember(detail.chatId) { mutableStateOf(false) }
+    var createdStickersExpanded by remember(detail.chatId) { mutableStateOf(false) }
 
     LaunchedEffect(
         listState,
@@ -760,12 +823,27 @@ private fun ConversationDetailContent(
                 DetailInfoCard(
                     detail = detail,
                     isBot = isBot,
+                    canEditRemark = isUser && !isCurrentUser && isAdded == true,
+                    onEditRemark = onEditRemark,
                     createdBoards = createdBoards,
                     createdBoardsExpanded = createdBoardsExpanded,
                     onCreatedBoardsClick = { createdBoardsExpanded = !createdBoardsExpanded },
                     isLoadingCreatedBoards = isLoadingCreatedBoards,
                     hasLoadedCreatedBoards = hasLoadedCreatedBoards,
-                    onOpenBoard = onOpenBoard
+                    onOpenBoard = onOpenBoard,
+                    createdStickerPacks = createdStickerPacks,
+                    createdStickerPackCovers = createdStickerPackCovers,
+                    createdStickersExpanded = createdStickersExpanded,
+                    onCreatedStickersClick = {
+                        val next = !createdStickersExpanded
+                        createdStickersExpanded = next
+                        if (next) {
+                            onRequestStickerPackCovers()
+                        }
+                    },
+                    isLoadingCreatedStickerPacks = isLoadingCreatedStickerPacks,
+                    hasLoadedCreatedStickerPacks = hasLoadedCreatedStickerPacks,
+                    onOpenStickerPack = onOpenStickerPack
                 )
             }
             mediaTabItems(
@@ -1103,12 +1181,20 @@ private fun DetailHeader(
                 horizontalAlignment = if (bigScreenMode) Alignment.Start else Alignment.CenterHorizontally
             ) {
                 Text(
-                    detail.name,
+                    detail.remarkName?.takeIf { it.isNotBlank() } ?: detail.name,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     textAlign = if (bigScreenMode) TextAlign.Start else TextAlign.Center,
                     modifier = Modifier.alpha(headerAlpha)
                 )
+                if (!detail.remarkName.isNullOrBlank() && detail.remarkName != detail.name) {
+                    Text(
+                        text = "昵称: ${detail.name}",
+                        color = resolvedLiquidGlassContentColor(MaterialTheme.colorScheme.onSurfaceVariant),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.alpha(headerAlpha)
+                    )
+                }
                 Text(
                     text = subtitleText,
                     color = resolvedLiquidGlassContentColor(MaterialTheme.colorScheme.onSurfaceVariant),
@@ -1287,12 +1373,21 @@ private fun DetailActionsAndInfo(
 private fun DetailInfoCard(
     detail: ConversationDetail,
     isBot: Boolean,
+    canEditRemark: Boolean = false,
+    onEditRemark: () -> Unit = {},
     createdBoards: List<BaItem>,
     createdBoardsExpanded: Boolean,
     onCreatedBoardsClick: () -> Unit,
     isLoadingCreatedBoards: Boolean,
     hasLoadedCreatedBoards: Boolean,
-    onOpenBoard: (BaItem) -> Unit
+    onOpenBoard: (BaItem) -> Unit,
+    createdStickerPacks: List<StickerDirectoryPack> = emptyList(),
+    createdStickerPackCovers: Map<Long, String> = emptyMap(),
+    createdStickersExpanded: Boolean = false,
+    onCreatedStickersClick: () -> Unit = {},
+    isLoadingCreatedStickerPacks: Boolean = false,
+    hasLoadedCreatedStickerPacks: Boolean = false,
+    onOpenStickerPack: (StickerDirectoryPack) -> Unit = {}
 ) {
     DetailCardSegment(cardColor = MaterialTheme.colorScheme.surfaceContainerHigh, isTop = true) {
         Column(Modifier.padding(vertical = 4.dp)) {
@@ -1316,9 +1411,71 @@ private fun DetailInfoCard(
                 UserInfoRow("创建时间", detail.createTime?.let(::formatBotCreateTime) ?: "未知")
                 UserInfoRow("限制进群", if (detail.groupLimit) "是" else "否")
             } else {
+                if (canEditRemark || !detail.remarkName.isNullOrBlank()) {
+                    UserInfoRow(
+                        label = "好友备注",
+                        value = detail.remarkName?.takeIf { it.isNotBlank() } ?: "未设置",
+                        onClick = onEditRemark.takeIf { canEditRemark },
+                        trailingIcon = AppIcons.Edit.takeIf { canEditRemark }
+                    )
+                }
+                detail.remarkPhone?.takeIf { it.isNotBlank() }?.let { phone ->
+                    UserInfoRow(
+                        label = "备注电话",
+                        value = phone,
+                        onClick = onEditRemark.takeIf { canEditRemark }
+                    )
+                }
+                detail.extraRemarks.forEach { extra ->
+                    if (extra.key.isNotBlank() || extra.value.isNotBlank()) {
+                        UserInfoRow(
+                            label = extra.key.ifBlank { "备注" },
+                            value = extra.value.ifBlank { "—" },
+                            onClick = onEditRemark.takeIf { canEditRemark }
+                        )
+                    }
+                }
+                val locationText = listOfNotNull(
+                    detail.city?.takeIf { it.isNotBlank() },
+                    detail.district?.takeIf { it.isNotBlank() },
+                    detail.address?.takeIf { it.isNotBlank() }
+                ).joinToString(" ")
+                if (locationText.isNotBlank()) {
+                    UserInfoRow("地区", locationText)
+                }
+                detail.birthday?.takeIf { it > 0L }?.let { birthdayTs ->
+                    val millis = if (birthdayTs < 10_000_000_000L) birthdayTs * 1000L else birthdayTs
+                    val dateStr = runCatching {
+                        SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(millis))
+                    }.getOrNull()
+                    if (!dateStr.isNullOrBlank()) {
+                        UserInfoRow("生日", dateStr)
+                    }
+                }
+                detail.lastActiveTime?.takeIf { it.isNotBlank() }?.let { activeTime ->
+                    UserInfoRow("最近活跃", activeTime)
+                }
                 UserInfoRow("在线天数", detail.onlineDay?.let { "$it 天" } ?: "未知")
                 UserInfoRow("连续在线", detail.continuousOnlineDay?.let { "$it 天" } ?: "未知")
                 UserInfoRow("注册时间", detail.registerTime ?: "未知")
+                if (detail.isVip && detail.vipExpiredTime != null && detail.vipExpiredTime > 0L) {
+                    val millis = if (detail.vipExpiredTime < 10_000_000_000L) detail.vipExpiredTime * 1000L else detail.vipExpiredTime
+                    val expStr = runCatching {
+                        SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(millis))
+                    }.getOrNull()
+                    if (!expStr.isNullOrBlank()) {
+                        UserInfoRow("会员到期", expStr)
+                    }
+                }
+                detail.banTime?.takeIf { it > 0L }?.let { banTs ->
+                    val millis = if (banTs < 10_000_000_000L) banTs * 1000L else banTs
+                    if (millis > System.currentTimeMillis()) {
+                        val banStr = runCatching {
+                            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(millis))
+                        }.getOrDefault("封禁中")
+                        UserInfoRow("账号状态", "封禁至 $banStr")
+                    }
+                }
                 UserInfoRow(
                     label = "创建的板块",
                     value = when {
@@ -1357,6 +1514,52 @@ private fun DetailInfoCard(
                         else -> Column {
                             createdBoards.forEach { board ->
                                 CreatedBoardRow(board, onClick = { onOpenBoard(board) })
+                            }
+                        }
+                    }
+                }
+                UserInfoRow(
+                    label = "创建的表情包",
+                    value = when {
+                        isLoadingCreatedStickerPacks -> "加载中"
+                        createdStickerPacks.isEmpty() && hasLoadedCreatedStickerPacks -> "无"
+                        hasLoadedCreatedStickerPacks -> "${createdStickerPacks.size} 个"
+                        else -> "暂无"
+                    },
+                    onClick = onCreatedStickersClick.takeIf { createdStickerPacks.isNotEmpty() },
+                    trailingIcon = if (createdStickerPacks.isNotEmpty()) {
+                        if (createdStickersExpanded) AppIcons.KeyboardArrowUp else AppIcons.KeyboardArrowDown
+                    } else {
+                        null
+                    }
+                )
+                AnimatedVisibility(
+                    visible = createdStickersExpanded,
+                    enter = expandVertically(animationSpec = tween(180)) + fadeIn(animationSpec = tween(180)),
+                    exit = shrinkVertically(animationSpec = tween(140)) + fadeOut(animationSpec = tween(140))
+                ) {
+                    when {
+                        isLoadingCreatedStickerPacks -> Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AppLoadingIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        }
+                        createdStickerPacks.isEmpty() -> Text(
+                            text = "暂无创建的表情包",
+                            color = resolvedLiquidGlassContentColor(MaterialTheme.colorScheme.onSurfaceVariant),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp)
+                        )
+                        else -> Column {
+                            createdStickerPacks.forEach { pack ->
+                                CreatedStickerPackRow(
+                                    pack = pack,
+                                    coverUrl = createdStickerPackCovers[pack.id],
+                                    onClick = { onOpenStickerPack(pack) }
+                                )
                             }
                         }
                     }
@@ -1589,6 +1792,88 @@ private fun CreatedBoardRow(board: BaItem, onClick: () -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun CreatedStickerPackRow(
+    pack: StickerDirectoryPack,
+    coverUrl: String?,
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val resolvedUrl = remember(coverUrl) {
+        coverUrl?.takeIf { it.isNotBlank() }?.let { resolveStickerUrl(it) }
+    }
+    val imageRequest = remember(resolvedUrl) {
+        resolvedUrl?.let { url ->
+            ImageRequest.Builder(context)
+                .data(url)
+                .apply {
+                    if (url.contains("jwznb.com")) {
+                        setHeader("Referer", "https://myapp.jwznb.com")
+                    }
+                }
+                .crossfade(true)
+                .build()
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            contentAlignment = Alignment.Center
+        ) {
+            if (imageRequest != null) {
+                AsyncImage(
+                    model = imageRequest,
+                    contentDescription = pack.name.ifBlank { "表情包封面" },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(2.dp),
+                    contentScale = ContentScale.Fit
+                )
+            } else {
+                Icon(
+                    imageVector = AppIcons.Mood,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = pack.name.ifBlank { "未命名表情包" },
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "#${pack.id} · ${pack.stickerCount} 个表情",
+                style = MaterialTheme.typography.labelSmall,
+                color = resolvedLiquidGlassContentColor(MaterialTheme.colorScheme.onSurfaceVariant),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Icon(
+            imageVector = AppIcons.ChevronRight,
+            contentDescription = null,
+            tint = resolvedLiquidGlassContentColor(MaterialTheme.colorScheme.onSurfaceVariant),
+            modifier = Modifier.size(18.dp)
         )
     }
 }

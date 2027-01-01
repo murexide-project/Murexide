@@ -1,5 +1,6 @@
 package com.juhao.murexide.ui.theme
 
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import com.juhao.murexide.data.ConversationItem
 import com.juhao.murexide.data.StickyItem
@@ -9,6 +10,11 @@ object UiState {
     var themeColor = mutableStateOf("DYNAMIC")
     var squareAvatar = mutableStateOf(false)
     val blockedUserIds = mutableStateOf<Set<String>>(emptySet())
+    var codeHighlightEnabled = mutableStateOf(true)
+    var codeShowLineNumbers = mutableStateOf(true)
+    var codeShowDownloadButton = mutableStateOf(true)
+    var codeCollapsibleEnabled = mutableStateOf(true)
+    var codeAutoCollapseLines = mutableIntStateOf(0)
 }
 
 object UiCache {

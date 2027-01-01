@@ -5,8 +5,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.juhao.murexide.repository.AuthRepository
 import com.juhao.murexide.repository.ConversationDetailRepository
+import com.juhao.murexide.repository.FriendRepository
 import com.juhao.murexide.repository.UserInfo
+import com.juhao.murexide.data.BlacklistedUserItem
+import com.juhao.murexide.data.CoinRecordItem
 import com.juhao.murexide.data.SaveUserDataRequest
+import com.juhao.murexide.data.UserMedal
+import com.juhao.murexide.data.UserMedalDetail
 import com.juhao.murexide.data.UserProfileData
 import com.juhao.murexide.utils.QiniuUploader
 import android.content.Context
@@ -25,6 +30,7 @@ sealed class MineUiState {
         val onlineDay: Int? = null,
         val continuousOnlineDay: Int? = null,
         val introduction: String = "",
+        val medals: List<UserMedal> = emptyList(),
         val userProfile: UserProfileData? = null,
         val isUploadingAvatar: Boolean = false,
         val uploadProgress: Float = 0f,
@@ -33,11 +39,35 @@ sealed class MineUiState {
     data class Error(val message: String) : MineUiState()
 }
 
+data class CoinRecordsSheetState(
+    val isVisible: Boolean = false,
+    val isLoading: Boolean = false,
+    val records: List<CoinRecordItem> = emptyList(),
+    val error: String? = null
+)
+
+data class MedalSheetState(
+    val isVisible: Boolean = false,
+    val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
+    val medals: List<UserMedalDetail> = emptyList(),
+    val error: String? = null
+)
+
+data class BlacklistSheetState(
+    val isVisible: Boolean = false,
+    val isLoading: Boolean = false,
+    val unblockingUserId: String? = null,
+    val users: List<BlacklistedUserItem> = emptyList(),
+    val error: String? = null
+)
+
 class MineViewModel(
     application: Application,
     private val token: String,
     private val repository: AuthRepository = AuthRepository(),
-    private val detailRepository: ConversationDetailRepository = ConversationDetailRepository()
+    private val detailRepository: ConversationDetailRepository = ConversationDetailRepository(),
+    private val friendRepository: FriendRepository = FriendRepository()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<MineUiState>(MineUiState.Loading)
@@ -48,6 +78,15 @@ class MineViewModel(
 
     private val _inviteCodeState = MutableStateFlow(InviteCodeEditState())
     val inviteCodeState: StateFlow<InviteCodeEditState> = _inviteCodeState
+
+    private val _coinRecordsState = MutableStateFlow(CoinRecordsSheetState())
+    val coinRecordsState: StateFlow<CoinRecordsSheetState> = _coinRecordsState.asStateFlow()
+
+    private val _medalState = MutableStateFlow(MedalSheetState())
+    val medalState: StateFlow<MedalSheetState> = _medalState.asStateFlow()
+
+    private val _blacklistState = MutableStateFlow(BlacklistSheetState())
+    val blacklistState: StateFlow<BlacklistSheetState> = _blacklistState.asStateFlow()
 
     private val accountStorage = AccountStorage.getInstance(application)
     private val cacheJson = Json { ignoreUnknownKeys = true }
@@ -91,7 +130,8 @@ class MineViewModel(
                         _uiState.value = current.copy(
                             onlineDay = detail.onlineDay,
                             continuousOnlineDay = detail.continuousOnlineDay,
-                            introduction = detail.introduction
+                            introduction = detail.introduction,
+                            medals = detail.medals
                         )
                     }
                 }
@@ -328,5 +368,108 @@ class MineViewModel(
         }
         
         return null
+    }
+
+    fun openCoinRecords() {
+        _coinRecordsState.value = CoinRecordsSheetState(isVisible = true, isLoading = true)
+        loadCoinRecords()
+    }
+
+    fun loadCoinRecords() {
+        _coinRecordsState.update { it.copy(isLoading = true, error = null) }
+        viewModelScope.launch {
+            repository.getCoinRecords(token).onSuccess { list ->
+                _coinRecordsState.update { it.copy(isLoading = false, records = list, error = null) }
+            }.onFailure { error ->
+                _coinRecordsState.update {
+                    it.copy(isLoading = false, error = error.message ?: "获取金币记录失败")
+                }
+            }
+        }
+    }
+
+    fun dismissCoinRecords() {
+        _coinRecordsState.value = CoinRecordsSheetState()
+    }
+
+    fun openMedalSheet() {
+        _medalState.value = MedalSheetState(isVisible = true, isLoading = true)
+        loadMedals()
+    }
+
+    fun loadMedals() {
+        val fallback = (_uiState.value as? MineUiState.Success)?.medals.orEmpty()
+        _medalState.update { it.copy(isLoading = true, error = null) }
+        viewModelScope.launch {
+            repository.getUserMedals(token, fallback).onSuccess { list ->
+                _medalState.update { it.copy(isLoading = false, medals = list, error = null) }
+            }.onFailure { error ->
+                _medalState.update {
+                    it.copy(isLoading = false, error = error.message ?: "获取勋章失败")
+                }
+            }
+        }
+    }
+
+    fun saveMedalSort(wearingIds: List<Long>) {
+        if (_medalState.value.isSaving) return
+        _medalState.update { it.copy(isSaving = true) }
+        viewModelScope.launch {
+            repository.sortUserMedals(token, wearingIds).onSuccess {
+                _medalState.value = MedalSheetState()
+                _eventFlow.emit(MineEvent.ShowToast("勋章顺序已更新"))
+                loadUserInfo()
+            }.onFailure { error ->
+                _medalState.update { it.copy(isSaving = false) }
+                _eventFlow.emit(MineEvent.ShowToast(error.message ?: "保存勋章顺序失败"))
+            }
+        }
+    }
+
+    fun dismissMedalSheet() {
+        if (_medalState.value.isSaving) return
+        _medalState.value = MedalSheetState()
+    }
+
+    fun openBlacklistSheet() {
+        _blacklistState.value = BlacklistSheetState(isVisible = true, isLoading = true)
+        loadBlacklist()
+    }
+
+    fun loadBlacklist() {
+        _blacklistState.update { it.copy(isLoading = true, error = null) }
+        viewModelScope.launch {
+            friendRepository.getBlacklist(token).onSuccess { users ->
+                _blacklistState.update { it.copy(isLoading = false, users = users, error = null) }
+            }.onFailure { error ->
+                _blacklistState.update {
+                    it.copy(isLoading = false, error = error.message ?: "获取黑名单失败")
+                }
+            }
+        }
+    }
+
+    fun unblockFromSheet(user: BlacklistedUserItem) {
+        if (_blacklistState.value.unblockingUserId != null) return
+        _blacklistState.update { it.copy(unblockingUserId = user.userId) }
+        viewModelScope.launch {
+            friendRepository.unblockUser(token, user.userId).onSuccess {
+                _blacklistState.update { state ->
+                    state.copy(
+                        unblockingUserId = null,
+                        users = state.users.filterNot { it.userId == user.userId }
+                    )
+                }
+                _eventFlow.emit(MineEvent.ShowToast("已将 ${user.name} 移出黑名单"))
+            }.onFailure { error ->
+                _blacklistState.update { it.copy(unblockingUserId = null) }
+                _eventFlow.emit(MineEvent.ShowToast(error.message ?: "移出黑名单失败"))
+            }
+        }
+    }
+
+    fun dismissBlacklistSheet() {
+        if (_blacklistState.value.unblockingUserId != null) return
+        _blacklistState.value = BlacklistSheetState()
     }
 }

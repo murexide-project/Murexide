@@ -17,7 +17,6 @@ import android.os.Environment
 import android.util.Log
 import android.view.ViewGroup
 import android.webkit.CookieManager
-import android.webkit.URLUtil
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -47,6 +46,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -71,6 +71,7 @@ import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.theme.MurexideTheme
 import com.juhao.murexide.utils.BrowserLauncher
 import com.juhao.murexide.utils.UrlSchemeHandler
+import com.juhao.murexide.utils.WebDownloadFileResolver
 
 class WebViewActivity : ComponentActivity() {
     private val viewModel: WebViewViewModel by viewModels()
@@ -330,11 +331,13 @@ fun WebViewScreen(
                                 viewModel.onReceivedTitle(title)
                             }
                         }
-                        setDownloadListener { downloadUrl, _, contentDisposition, mimetype, _ ->
+                        setDownloadListener { downloadUrl, userAgent, contentDisposition, mimetype, _ ->
                             viewModel.requestDownload(
                                 url = downloadUrl,
                                 contentDisposition = contentDisposition,
-                                mimeType = mimetype
+                                mimeType = mimetype,
+                                userAgent = userAgent,
+                                referer = this.url
                             )
                         }
                         loadUrl(initialUrl)
@@ -388,49 +391,85 @@ fun WebViewScreen(
     }
 
     if (uiState.showDownloadDialog) {
-        val fileName = URLUtil.guessFileName(
+        val resolvedDownload = remember(
             uiState.pendingDownloadUrl,
             uiState.pendingContentDisposition,
             uiState.pendingMimeType
-        )
+        ) {
+            WebDownloadFileResolver.resolve(
+                url = uiState.pendingDownloadUrl,
+                contentDisposition = uiState.pendingContentDisposition,
+                mimeType = uiState.pendingMimeType
+            )
+        }
+        var editableFileName by remember(resolvedDownload) {
+            mutableStateOf(resolvedDownload.fileName)
+        }
+
         AlertDialog(
             onDismissRequest = { viewModel.dismissDownloadDialog() },
             title = { Text("下载文件") },
             text = {
                 Column {
                     Text("该网站请求下载文件，是否继续？")
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = fileName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = editableFileName,
+                        onValueChange = { editableFileName = it },
+                        label = { Text("文件名") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
             confirmButton = {
                 Button(onClick = {
                     val downloadUrl = uiState.pendingDownloadUrl
-                    val mimeType = uiState.pendingMimeType
+                    val originalMimeType = uiState.pendingMimeType
+                    val userAgent = uiState.pendingDownloadUserAgent
+                    val referer = uiState.pendingDownloadReferer
+                    val finalFileName = WebDownloadFileResolver.sanitizeFileName(editableFileName)
+                        .ifBlank { resolvedDownload.fileName }
+                    val safeMimeType = WebDownloadFileResolver.resolveSafeMimeTypeForName(
+                        fileName = finalFileName,
+                        originalMimeType = originalMimeType
+                    )
                     viewModel.dismissDownloadDialog()
+                    if (!downloadUrl.startsWith("http://", ignoreCase = true) &&
+                        !downloadUrl.startsWith("https://", ignoreCase = true)
+                    ) {
+                        Toast.makeText(context, "不支持该下载链接协议", Toast.LENGTH_LONG).show()
+                        return@Button
+                    }
                     if (Environment.getExternalStorageState() != Environment.MEDIA_MOUNTED) {
                         Toast.makeText(context, "外部存储不可用", Toast.LENGTH_LONG).show()
                         return@Button
                     }
                     try {
                         val request = DownloadManager.Request(Uri.parse(downloadUrl)).apply {
-                            setMimeType(mimeType)
+                            if (!safeMimeType.isNullOrBlank()) {
+                                setMimeType(safeMimeType)
+                            }
+                            runCatching { CookieManager.getInstance().getCookie(downloadUrl) }
+                                .getOrNull()
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { addRequestHeader("Cookie", it) }
+                            userAgent?.takeIf { it.isNotBlank() }?.let {
+                                addRequestHeader("User-Agent", it)
+                            }
+                            referer?.takeIf { it.isNotBlank() }?.let {
+                                addRequestHeader("Referer", it)
+                            }
                             setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                            setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-                            setTitle(fileName)
+                            setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, finalFileName)
+                            setTitle(finalFileName)
                             setDescription("正在下载文件...")
                             setAllowedOverRoaming(true)
                             setAllowedOverMetered(true)
                         }
                         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
                         dm.enqueue(request)
-                        Toast.makeText(context, "开始下载: $fileName", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "开始下载: $finalFileName", Toast.LENGTH_SHORT).show()
                     } catch (e: Exception) {
                         Toast.makeText(context, "下载失败: ${e.message}", Toast.LENGTH_LONG).show()
                     }

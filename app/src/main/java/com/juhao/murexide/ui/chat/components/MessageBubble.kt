@@ -78,6 +78,8 @@ import com.juhao.murexide.ui.theme.UiState
 import com.juhao.murexide.ui.theme.usesDarkTheme
 import com.juhao.murexide.ui.community.detail.PostDetailActivity
 
+import com.juhao.murexide.repository.AudioTranscriptionState
+import com.juhao.murexide.repository.SpeechTranscriptionRepository
 import com.juhao.murexide.utils.*
 import com.juhao.murexide.utils.splitfile.RickkobeSplitProtocol
 import com.juhao.murexide.utils.splitfile.SplitFileTransfer
@@ -872,6 +874,18 @@ private fun MessageMenu(
                 }
             }
             HorizontalDivider()
+            if (message.contentType == MessageItem.CONTENT_TYPE_AUDIO && !message.audioUrl.isNullOrBlank()) {
+                DropdownMenuItem(
+                    text = { Text("转文字") },
+                    onClick = {
+                        showMenuChanged(null)
+                        SpeechTranscriptionRepository.transcribeMessage(context, message)
+                    },
+                    leadingIcon = {
+                        Icon(AppIcons.GraphicEq, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
+                )
+            }
             DropdownMenuItem(
                 text = { Text("转发") },
                 onClick = {
@@ -1193,39 +1207,123 @@ private fun AudioContent(
             .map { it.messageId == message.msgId && it.isPlaying }
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = false)
+    val transcriptionState by remember(message.msgId) {
+        SpeechTranscriptionRepository.states
+            .map { it[message.msgId] }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val clipboardManager = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+
     val durationText = formatAudioDuration(audioDuration)
     val audioWidth = (120 + audioDuration * 4).coerceIn(120, 240).dp
 
-    Surface(
-        modifier = Modifier
-            .width(audioWidth)
-            .height(48.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(enabled = !isSelectionMode && !message.isRecalled && audioUrl != null) {
-                audioUrl?.let {
-                    AudioPlaybackManager.toggle(context = context, messageId = message.msgId, url = it)
-                }
-            },
-        shape = RoundedCornerShape(16.dp),
-        color = if (isMine) MaterialTheme.colorScheme.primaryContainer else incomingAttachmentBackgroundColor
+    Column(
+        modifier = Modifier.animateContentSize(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Surface(
+            modifier = Modifier
+                .width(audioWidth)
+                .height(48.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(enabled = !isSelectionMode && !message.isRecalled && audioUrl != null) {
+                    audioUrl?.let {
+                        AudioPlaybackManager.toggle(context = context, messageId = message.msgId, url = it)
+                    }
+                },
+            shape = RoundedCornerShape(16.dp),
+            color = if (isMine) MaterialTheme.colorScheme.primaryContainer else incomingAttachmentBackgroundColor
         ) {
-            Icon(
-                imageVector = if (isPlaying) AppIcons.Pause else AppIcons.PlayArrow,
-                contentDescription = if (isPlaying) "暂停语音" else "播放语音",
-                modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = durationText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
-            )
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = if (isPlaying) AppIcons.Pause else AppIcons.PlayArrow,
+                    contentDescription = if (isPlaying) "暂停语音" else "播放语音",
+                    modifier = Modifier.size(24.dp),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = durationText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+            }
+        }
+
+        when (val state = transcriptionState) {
+            is AudioTranscriptionState.Loading -> {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
+                    modifier = Modifier.widthIn(min = 120.dp, max = 248.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AppLoadingIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp,
+                            style = LoadingIndicatorStyle.CIRCULAR
+                        )
+                        Text(
+                            text = "正在转为文字...",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+            is AudioTranscriptionState.Success -> {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f),
+                    modifier = Modifier
+                        .widthIn(min = 120.dp, max = 248.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(enabled = !isSelectionMode) {
+                            scope.launch {
+                                clipboardManager.setClipEntry(
+                                    ClipEntry(ClipData.newPlainText("voice_text", state.text))
+                                )
+                            }
+                            Toast.makeText(context, "已复制转写文字", Toast.LENGTH_SHORT).show()
+                        }
+                ) {
+                    Text(
+                        text = state.text,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
+            }
+            is AudioTranscriptionState.Error -> {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.78f),
+                    modifier = Modifier
+                        .widthIn(min = 120.dp, max = 248.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(enabled = !isSelectionMode) {
+                            SpeechTranscriptionRepository.dismiss(message.msgId)
+                        }
+                ) {
+                    Text(
+                        text = state.message,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
+            }
+            null -> Unit
         }
     }
 }

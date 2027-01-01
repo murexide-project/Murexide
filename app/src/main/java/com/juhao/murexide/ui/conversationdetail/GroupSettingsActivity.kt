@@ -15,6 +15,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.juhao.murexide.MainActivity
 import com.juhao.murexide.datastore.AccountStorage
 import com.juhao.murexide.ui.components.AppLoadingIndicator
 import com.juhao.murexide.ui.theme.MurexideTheme
@@ -45,6 +46,15 @@ class GroupSettingsActivity : ComponentActivity() {
                 } else {
                     GroupSettingsScreen(
                         onBack = { finish() },
+                        onGroupDismissed = {
+                            startActivity(Intent(this, MainActivity::class.java).apply {
+                                addFlags(
+                                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                )
+                            })
+                            finish()
+                        },
                         viewModel = viewModel(
                             factory = object : ViewModelProvider.Factory {
                                 @Suppress("UNCHECKED_CAST")

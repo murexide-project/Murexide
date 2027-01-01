@@ -10,12 +10,17 @@ import com.juhao.murexide.proto.list_message_by_seq
 import com.juhao.murexide.proto.list_message_by_seq_send
 import com.juhao.murexide.proto.list_message_by_mid_seq
 import com.juhao.murexide.proto.list_message_by_mid_seq_send
+import com.juhao.murexide.proto.list_message_by_update_send
+import com.juhao.murexide.proto.pic_list_message_by_mid_seq
+import com.juhao.murexide.proto.pic_list_message_by_mid_seq_send
 import com.juhao.murexide.proto.send_message_send
 import com.juhao.murexide.proto.send_message
 import com.juhao.murexide.proto.edit_message_send
 import com.juhao.murexide.proto.edit_message
 import com.juhao.murexide.proto.recall_msg_send
 import com.juhao.murexide.proto.recall_msg
+import com.juhao.murexide.proto.recall_msg_batch
+import com.juhao.murexide.proto.recall_msg_batch_send
 import com.juhao.murexide.proto.button_report_send
 import com.juhao.murexide.proto.button_report
 import kotlinx.coroutines.CancellationException
@@ -24,7 +29,10 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import okhttp3.Call
 import okhttp3.Callback
@@ -295,6 +303,141 @@ class MessageRepository(
                         }
                     } else {
                         Result.failure(Exception("HTTP error: ${response.code}"))
+                    }
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
+
+    /** 按序列号列出消息（/v1/msg/list-message-by-seq）。 */
+    suspend fun getMessagesBySeq(
+        token: String,
+        chatId: String,
+        chatType: Int,
+        msgSeq: Long
+    ): Result<List<MessageItem>> {
+        return withContext(Dispatchers.IO) {
+            try {
+                val requestBody = list_message_by_seq_send(
+                    msg_seq = msgSeq,
+                    chat_type = chatType.toLong(),
+                    chat_id = chatId
+                ).encode().toRequestBody("application/octet-stream".toMediaType())
+
+                val httpRequest = Request.Builder()
+                    .url("$baseUrl/v1/msg/list-message-by-seq")
+                    .post(requestBody)
+                    .header("token", token)
+                    .build()
+
+                client.newCall(httpRequest).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        return@use Result.failure(Exception("HTTP error: ${response.code}"))
+                    }
+                    val messageList = list_message_by_seq.ADAPTER.decode(response.body.bytes())
+                    if (messageList.status?.code == 1) {
+                        val messages = messageList.msg.map { msg ->
+                            msg.toMessageItem(chatId = chatId, chatType = chatType)
+                        }
+                        LocalCache.currentAccountId()?.let { accountId ->
+                            LocalCache.cacheMessages(accountId, messages)
+                        }
+                        Result.success(messages)
+                    } else {
+                        Result.failure(Exception(messageList.status?.msg ?: "获取序列消息失败"))
+                    }
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
+
+    /** 按更新时间增量拉取会话内变更消息（/v1/msg/list-message-by-update）。 */
+    suspend fun getMessagesByUpdate(
+        token: String,
+        chatId: String,
+        chatType: Int,
+        updateTime: Long,
+        msgCount: Int = 50
+    ): Result<List<MessageItem>> {
+        return withContext(Dispatchers.IO) {
+            try {
+                val requestBody = list_message_by_update_send(
+                    update_time = updateTime.coerceAtLeast(0L),
+                    chat_type = chatType.toLong(),
+                    chat_id = chatId,
+                    msg_count = msgCount.coerceAtLeast(1).toLong()
+                ).encode().toRequestBody("application/octet-stream".toMediaType())
+
+                val httpRequest = Request.Builder()
+                    .url("$baseUrl/v1/msg/list-message-by-update")
+                    .post(requestBody)
+                    .header("token", token)
+                    .build()
+
+                client.newCall(httpRequest).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        return@use Result.failure(Exception("HTTP error: ${response.code}"))
+                    }
+                    val messageList = list_message.ADAPTER.decode(response.body.bytes())
+                    if (messageList.status?.code == 1) {
+                        val messages = messageList.msg.map { msg ->
+                            msg.toMessageItem(chatId = chatId, chatType = chatType)
+                        }
+                        LocalCache.currentAccountId()?.let { accountId ->
+                            LocalCache.cacheMessages(accountId, messages)
+                        }
+                        Result.success(messages)
+                    } else {
+                        Result.failure(Exception(messageList.status?.msg ?: "增量同步消息失败"))
+                    }
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
+
+    /** 按图片序列游标双向获取会话前后图片（/v1/msg/pic-list-message-by-mid-seq）。 */
+    suspend fun getPictureMessagesAroundSeq(
+        token: String,
+        chatId: String,
+        chatType: Int,
+        imageSeq: Long,
+        earlierQuantities: Int = 20,
+        latestQuantities: Int = 20
+    ): Result<List<MessageItem>> {
+        return withContext(Dispatchers.IO) {
+            try {
+                val requestBody = pic_list_message_by_mid_seq_send(
+                    image_id = imageSeq,
+                    chat_type = chatType.toLong(),
+                    chat_id = chatId,
+                    earlier_quantities = earlierQuantities.coerceAtLeast(0).toLong(),
+                    latest_quantities = latestQuantities.coerceAtLeast(0).toLong()
+                ).encode().toRequestBody("application/octet-stream".toMediaType())
+
+                val httpRequest = Request.Builder()
+                    .url("$baseUrl/v1/msg/pic-list-message-by-mid-seq")
+                    .post(requestBody)
+                    .header("token", token)
+                    .build()
+
+                client.newCall(httpRequest).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        return@use Result.failure(Exception("HTTP error: ${response.code}"))
+                    }
+                    val decoded = pic_list_message_by_mid_seq.ADAPTER.decode(response.body.bytes())
+                    if (decoded.status?.code == 1) {
+                        val messages = decoded.msg.map { msg ->
+                            msg.toMessageItem(chatId = chatId, chatType = chatType)
+                        }
+                        Result.success(messages)
+                    } else {
+                        Result.failure(Exception(decoded.status?.msg ?: "获取会话图片列表失败"))
                     }
                 }
             } catch (e: Exception) {
@@ -624,37 +767,87 @@ class MessageRepository(
             }
         }
     }
+
+    /** 批量撤回多条消息（/v1/msg/recall-msg-batch）。 */
+    suspend fun recallMessagesBatch(
+        token: String,
+        msgIds: List<String>,
+        chatId: String,
+        chatType: Int
+    ): Result<Boolean> {
+        val validIds = msgIds.filter(String::isNotBlank).distinct()
+        if (validIds.isEmpty()) return Result.failure(IllegalArgumentException("未选择消息"))
+        if (validIds.size == 1) {
+            return recallMessage(token, validIds.first(), chatId, chatType)
+        }
+        return withContext(Dispatchers.IO) {
+            try {
+                val requestProto = recall_msg_batch_send(
+                    msg_id = validIds,
+                    chat_id = chatId,
+                    chat_type = chatType.toLong()
+                )
+                val requestBody = requestProto.encode().toRequestBody("application/octet-stream".toMediaType())
+
+                val httpRequest = Request.Builder()
+                    .url("$baseUrl/v1/msg/recall-msg-batch")
+                    .post(requestBody)
+                    .header("token", token)
+                    .build()
+
+                client.newCall(httpRequest).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        return@use Result.failure(Exception("HTTP error: ${response.code}"))
+                    }
+                    val recallResult = recall_msg_batch.ADAPTER.decode(response.body.bytes())
+                    if (recallResult.status?.code == 1) {
+                        Result.success(true)
+                    } else {
+                        Result.failure(Exception(recallResult.status?.msg ?: "批量撤回失败"))
+                    }
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
     
     internal suspend fun searchMessages(
         token: String,
         chatId: String,
         chatType: Int,
         keyword: String,
-        pageSize: Int = 30,
-        timeCursor: Long = Long.MAX_VALUE
-    ): Result<List<SearchMessageItem>> {
-        if (keyword.isBlank()) return Result.success(emptyList())
+        pageSize: Int = 50,
+        timeCursor: Long = 0L,
+        searchType: String = "all"
+    ): Result<SearchMessagePage> {
+        if (keyword.isBlank()) return Result.success(SearchMessagePage())
         return withContext(Dispatchers.IO) {
             try {
+                val safeTimeCursor = when {
+                    timeCursor <= 0L || timeCursor == Long.MAX_VALUE ->
+                        System.currentTimeMillis() + 86_400_000L
+                    else -> timeCursor
+                }
                 val json = buildJsonObject {
                     put("keyword", keyword)
                     put("word", keyword)
                     put("chatId", chatId)
                     put("chatType", chatType)
-                    put("type", "all")
+                    put("type", searchType)
                     put("size", pageSize)
-                    put("time", timeCursor)
+                    put("time", safeTimeCursor)
                     put("direction", 1)
                 }
                 val requestBody = forwardJson.encodeToString(json)
                     .toRequestBody("application/json; charset=utf-8".toMediaType())
-    
+
                 val httpRequest = Request.Builder()
                     .url("$baseUrl/v1/search/chat-search")
                     .post(requestBody)
                     .header("token", token)
                     .build()
-    
+
                 client.newCall(httpRequest).execute().use { response ->
                     if (!response.isSuccessful) {
                         return@use Result.failure(
@@ -667,7 +860,13 @@ class MessageRepository(
                     }
                     val parsed = forwardJson.decodeFromString<SearchMessageResponse>(bodyStr)
                     if (parsed.code == 1) {
-                        Result.success(parsed.data.list.orEmpty())
+                        val list = parsed.data?.list.orEmpty()
+                        Result.success(
+                            SearchMessagePage(
+                                items = list,
+                                total = parsed.data?.total ?: list.size
+                            )
+                        )
                     } else {
                         Result.failure(Exception(parsed.msg.ifBlank { "搜索失败" }))
                     }
@@ -738,11 +937,16 @@ internal fun Msg.toMessageItem(chatId: String, chatType: Int): MessageItem {
 
 // ==================== 聊天记录搜索 ====================
 
+internal data class SearchMessagePage(
+    val items: List<SearchMessageItem> = emptyList(),
+    val total: Int = 0
+)
+
 @Serializable
 internal data class SearchMessageResponse(
     val code: Int = 0,
     val msg: String = "",
-    val data: SearchMessageData
+    val data: SearchMessageData? = null
 )
 
 @Serializable
@@ -754,32 +958,88 @@ internal data class SearchMessageData(
 @Serializable
 internal data class SearchMessageItem(
     val id: String = "",
+    val msgId: String = "",
     val chatId: String = "",
+    val senderId: String = "",
+    val userId: String = "",
     val chatType: Int = 1,
     val name: String = "",
+    val nickname: String = "",
+    val senderNickname: String = "",
     val avatarUrl: String? = null,
+    val senderAvatar: String? = null,
     val content: String = "",
     val type: String = "1",
+    val contentType: Int = 0,
     val time: Long = 0,
-    val sequence: Long = 0
+    val sendTime: Long = 0,
+    val timestamp: Long = 0,
+    val sequence: Long = 0,
+    val msgSeq: Long = 0
 )
+
+private val searchHighlightTagRegex = Regex("</?em[^>]*>", RegexOption.IGNORE_CASE)
 
 internal fun SearchMessageItem.toMessageItem(
     fallbackChatId: String,
     fallbackChatType: Int
 ): MessageItem {
+    val resolvedId = msgId.ifBlank { id }
+    val resolvedSenderId = senderId.ifBlank { userId }.ifBlank { chatId }
+    val resolvedSenderName = senderNickname.ifBlank { nickname }.ifBlank { name }.ifBlank { "未知用户" }
+    val resolvedAvatar = senderAvatar?.takeIf { it.isNotBlank() } ?: avatarUrl.orEmpty()
+    val resolvedType = contentType.takeIf { it > 0 } ?: type.toIntOrNull() ?: MessageItem.CONTENT_TYPE_TEXT
+    val resolvedTime = when {
+        sendTime > 0L -> sendTime
+        timestamp > 0L -> timestamp
+        else -> time
+    }
+    val resolvedSeq = msgSeq.takeIf { it > 0L } ?: sequence
+
+    var parsedText = content
+    var parsedImageUrl: String? = null
+    var parsedVideoUrl: String? = null
+    var parsedFileUrl: String? = null
+    var parsedFileName: String? = null
+    var parsedPostTitle: String? = null
+
+    val trimmed = content.trim()
+    if (trimmed.startsWith("{") && trimmed.endsWith("}") && resolvedType != MessageItem.CONTENT_TYPE_A2UI) {
+        runCatching {
+            forwardJson.parseToJsonElement(trimmed) as? JsonObject
+        }.getOrNull()?.let { obj ->
+            fun JsonObject.str(vararg keys: String): String? =
+                keys.firstNotNullOfOrNull { k -> (this[k] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } }
+
+            obj.str("text", "content")?.let { parsedText = it }
+            parsedImageUrl = obj.str("imageUrl", "image_url", "image")
+            parsedVideoUrl = obj.str("videoUrl", "video_url", "video")
+            parsedFileUrl = obj.str("fileUrl", "file_url", "fileKey", "file_key")
+            parsedFileName = obj.str("fileName", "file_name")
+            parsedPostTitle = obj.str("postTitle", "post_title", "title")
+        }
+    }
+    if (searchHighlightTagRegex.containsMatchIn(parsedText)) {
+        parsedText = parsedText.replace(searchHighlightTagRegex, "")
+    }
+
     return MessageItem(
-        msgId = id,
-        senderId = chatId,
-        senderName = name.ifBlank { "未知用户" },
-        senderAvatar = avatarUrl.orEmpty(),
+        msgId = resolvedId,
+        senderId = resolvedSenderId,
+        senderName = resolvedSenderName,
+        senderAvatar = resolvedAvatar,
         senderType = if (fallbackChatType == 3) 3 else 1,
-        chatId = this.chatId.ifBlank { fallbackChatId },
-        chatType = this.chatType.takeIf { it > 0 } ?: fallbackChatType,
-        content = content,
-        contentType = type.toIntOrNull() ?: 1,
-        timestamp = time,
-        msgSeq = sequence,
-        direction = "left"
+        chatId = fallbackChatId,
+        chatType = fallbackChatType,
+        content = parsedText,
+        contentType = resolvedType,
+        timestamp = resolvedTime,
+        msgSeq = resolvedSeq,
+        direction = "left",
+        imageUrl = parsedImageUrl,
+        videoUrl = parsedVideoUrl,
+        fileUrl = parsedFileUrl,
+        fileName = parsedFileName,
+        postTitle = parsedPostTitle
     )
 }

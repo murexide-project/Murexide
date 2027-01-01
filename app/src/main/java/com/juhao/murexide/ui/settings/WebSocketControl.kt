@@ -173,7 +173,7 @@ private fun requestIgnoreBatteryOptimizations(context: Context, enable: Boolean)
                 runCatching {
                     context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                 }.let { }
-            }.let { }
+            }
         }
     } else {
         runCatching {

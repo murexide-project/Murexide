@@ -20,15 +20,7 @@ import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +31,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -68,7 +61,7 @@ fun InstructionPanel(
     val screenHeightPx = with(density) { configuration.screenHeightDp.dp.toPx() }
     val autoMaxPx = screenHeightPx * 0.75f
     val maxPx = maxHeight?.let { with(density) { it.toPx() } } ?: autoMaxPx
-    val safeMaxPx = maxPx.coerceAtLeast(minPx * 1.5f)
+    val safeMaxPx = maxOf(maxPx, autoMaxPx).coerceAtLeast(minPx * 1.5f)
 
     var panelHeightPx by remember { mutableFloatStateOf(minPx) }
     var listAtTop by remember { mutableStateOf(true) }
@@ -97,7 +90,7 @@ fun InstructionPanel(
                 if (delta >= 0f) return Offset.Zero
                 if (panelHeightPx >= safeMaxPx) return Offset.Zero
                 val newHeight = (panelHeightPx - delta).coerceAtMost(safeMaxPx)
-                val consumedByPanel = newHeight - panelHeightPx
+                val consumedByPanel = panelHeightPx - newHeight
                 panelHeightPx = newHeight
                 return Offset(0f, consumedByPanel)
             }
@@ -113,11 +106,13 @@ fun InstructionPanel(
             .fillMaxWidth()
             .height(with(density) { panelHeightPx.toDp() })
             .navigationBarsPadding()
+            .testTag("instruction_panel")
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(24.dp)
+                .testTag("instruction_panel_drag_handle")
                 .draggable(
                     state = handleDraggableState,
                     orientation = Orientation.Vertical,
@@ -170,7 +165,6 @@ fun InstructionPanel(
         }
 
         val pagerState = rememberPagerState(pageCount = { bots.size })
-        val scope = rememberCoroutineScope()
 
         if (bots.size > 1) {
             PrimaryScrollableTabRow(
@@ -199,11 +193,14 @@ fun InstructionPanel(
                 .nestedScroll(nestedScroll)
         ) { page ->
             val bot = bots[page]
-            val botInstructions = instructions.filter { it.botId == bot.id }
+            val botInstructions = remember(instructions, bot.id) {
+                instructions.filter { it.botId == bot.id }
+            }
             InstructionListPage(
                 instructions = botInstructions,
-                onItemClick = onInstructionClick,
-                onAtTopChanged = { listAtTop = it }
+                isCurrentPage = pagerState.currentPage == page,
+                onAtTopChanged = { listAtTop = it },
+                onItemClick = onInstructionClick
             )
         }
     }
@@ -212,11 +209,23 @@ fun InstructionPanel(
 @Composable
 private fun InstructionListPage(
     instructions: List<InstructionItem>,
-    onItemClick: (InstructionItem) -> Unit,
-    onAtTopChanged: (Boolean) -> Unit
+    isCurrentPage: Boolean,
+    onAtTopChanged: (Boolean) -> Unit,
+    onItemClick: (InstructionItem) -> Unit
 ) {
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(listState, isCurrentPage, instructions.isEmpty()) {
+        if (isCurrentPage) {
+            if (instructions.isEmpty()) {
+                onAtTopChanged(true)
+            } else {
+                snapshotFlow { !listState.canScrollBackward }.collect(onAtTopChanged)
+            }
+        }
+    }
+
     if (instructions.isEmpty()) {
-        LaunchedEffect(Unit) { onAtTopChanged(true) }
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
                 text = "暂无指令",
@@ -225,12 +234,6 @@ private fun InstructionListPage(
             )
         }
         return
-    }
-
-    val listState = rememberLazyListState()
-
-    LaunchedEffect(listState) {
-        snapshotFlow { !listState.canScrollBackward }.collect(onAtTopChanged)
     }
 
     LazyColumn(
@@ -253,8 +256,10 @@ private fun InstructionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 10.dp),
+            .padding(horizontal = 8.dp, vertical = 10.dp)
+            .testTag("instruction_item_${item.id}"),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {

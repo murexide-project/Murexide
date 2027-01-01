@@ -56,6 +56,8 @@ class PostDetailViewModel(
                 return@launch
             }
 
+            val currentUid = accountStorage.getCurrentUserId().orEmpty()
+            _uiState.update { it.copy(currentUserId = currentUid) }
             repository = CommunityRepository(token)
 
             loadDetail()
@@ -109,12 +111,15 @@ class PostDetailViewModel(
 
             repo.getPostDetail(postId)
                 .onSuccess { data ->
+                    val uid = accountStorage.getCurrentUserId().orEmpty()
                     _uiState.update {
                         it.copy(
+                            currentUserId = uid.ifBlank { it.currentUserId },
                             post = data.post,
                             ba = data.ba,
                             isLoadingDetail = false,
-                            isManageEnabled = data.post.senderId == accountStorage.getCurrentUserId()
+                            isManageEnabled = data.post.senderId == uid,
+                            isBaManager = it.isBaManager || data.isAdmin == 1
                         )
                     }
                     isDetailLoading = false
@@ -178,6 +183,7 @@ class PostDetailViewModel(
                             hasMoreComments = data.comments.size >= commentPageSize &&
                                     merged.size < data.total,
                             isLoadingComments = false,
+                            isBaManager = it.isBaManager || data.isAdmin == 1,
                             error = if (it.error?.contains("评论") == true) null else it.error
                         )
                     }
@@ -357,6 +363,61 @@ class PostDetailViewModel(
         }
     }
 
+    fun deleteComment(commentId: Int, onResult: (Boolean, String?) -> Unit = { _, _ -> }) {
+        val repo = repository ?: return
+        val state = _uiState.value
+        if (commentId in state.deletingCommentIds) return
+        _uiState.update { it.copy(deletingCommentIds = it.deletingCommentIds + commentId) }
+        viewModelScope.launch {
+            repo.deleteComment(commentId = commentId, postId = postId)
+                .onSuccess {
+                    _uiState.update { latest ->
+                        val wasRoot = latest.comments.any { it.id == commentId }
+                        val updatedComments = removeCommentRecursive(latest.comments, commentId)
+                        val updatedReplyStates = latest.replyStates
+                            .filterKeys { it != commentId }
+                            .mapValues { (_, rs) ->
+                                val before = rs.replies.size
+                                val filtered = removeCommentRecursive(rs.replies, commentId)
+                                val removedCount = (before - filtered.size).coerceAtLeast(0)
+                                rs.copy(
+                                    replies = filtered,
+                                    total = (rs.total - removedCount).coerceAtLeast(0)
+                                )
+                            }
+                        latest.copy(
+                            comments = updatedComments,
+                            replyStates = updatedReplyStates,
+                            commentTotal = if (wasRoot) {
+                                (latest.commentTotal - 1).coerceAtLeast(0)
+                            } else {
+                                latest.commentTotal
+                            },
+                            post = latest.post?.copy(
+                                commentNum = (latest.post.commentNum - 1).coerceAtLeast(0)
+                            ),
+                            deletingCommentIds = latest.deletingCommentIds - commentId
+                        )
+                    }
+                    onResult(true, null)
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(deletingCommentIds = it.deletingCommentIds - commentId) }
+                    onResult(false, error.message ?: "删除评论失败")
+                }
+        }
+    }
+
+    private fun removeCommentRecursive(list: List<CommentItem>, targetId: Int): List<CommentItem> =
+        list.filterNot { it.id == targetId }.map { item ->
+            val hadChild = item.replies.any { it.id == targetId }
+            val nextReplies = removeCommentRecursive(item.replies, targetId)
+            item.copy(
+                replies = nextReplies,
+                repliesNum = if (hadChild) (item.repliesNum - 1).coerceAtLeast(0) else item.repliesNum
+            )
+        }
+
     fun toggleSticky(onResult: (Boolean, String?) -> Unit = { _, _ -> }) {
         val repo = repository ?: return
         val post = _uiState.value.post ?: return
@@ -474,11 +535,13 @@ data class CommentRepliesState(
 )
 
 data class PostDetailUiState(
+    val currentUserId: String = "",
     val post: PostDetail? = null,
     val ba: BaDetail? = null,
     val comments: List<CommentItem> = emptyList(),
     val replyStates: Map<Int, CommentRepliesState> = emptyMap(),
     val likingCommentIds: Set<Int> = emptySet(),
+    val deletingCommentIds: Set<Int> = emptySet(),
     val isSendingComment: Boolean = false,
     val commentError: String? = null,
     val commentTotal: Int = 0,
@@ -493,3 +556,4 @@ data class PostDetailUiState(
     val isDeleted: Boolean = false,
     val error: String? = null
 )
+

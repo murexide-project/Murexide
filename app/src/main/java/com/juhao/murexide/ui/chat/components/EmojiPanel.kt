@@ -73,6 +73,7 @@ fun EmojiPanel(
     modifier: Modifier = Modifier,
     minHeight: Dp = PanelMinHeight,
     maxHeight: Dp? = null,
+    onOpenStickerStore: (() -> Unit)? = null,
     onManageStickerPacks: () -> Unit = {}
 ) {
     val density = LocalDensity.current
@@ -210,6 +211,16 @@ fun EmojiPanel(
                         icon = {
                             StickerPackTabIcon(pack = pack)
                         }
+                    )
+                }
+            }
+
+            if (onOpenStickerStore != null) {
+                IconButton(onClick = onOpenStickerStore) {
+                    Icon(
+                        imageVector = AppIcons.Explore,
+                        contentDescription = "表情商店",
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }

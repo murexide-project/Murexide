@@ -8,11 +8,11 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -52,6 +52,8 @@ fun StickerPackManagerScreen(
     var currentUserId by remember { mutableStateOf("") }
 
     var showCreateDialog by remember { mutableStateOf(false) }
+    var showStoreSheet by remember { mutableStateOf(false) }
+    var storeInitialMyCreated by remember { mutableStateOf(false) }
     var packToRemove by remember { mutableStateOf<StickerPack?>(null) }
 
     LaunchedEffect(Unit) {
@@ -143,6 +145,24 @@ fun StickerPackManagerScreen(
             }
         },
         actions = {
+            if (currentUserId.isNotBlank()) {
+                IconButton(
+                    onClick = {
+                        storeInitialMyCreated = true
+                        showStoreSheet = true
+                    }
+                ) {
+                    Icon(AppIcons.Person, contentDescription = "我创建的表情包")
+                }
+            }
+            IconButton(
+                onClick = {
+                    storeInitialMyCreated = false
+                    showStoreSheet = true
+                }
+            ) {
+                Icon(AppIcons.Explore, contentDescription = "表情商店")
+            }
             IconButton(onClick = { showCreateDialog = true }) {
                 Icon(AppIcons.Add, contentDescription = "新建表情包")
             }
@@ -184,6 +204,7 @@ fun StickerPackManagerScreen(
                             val isDragging = draggingPackId == pack.id
                             StickerPackRow(
                                 pack = pack,
+                                isOwnCreated = currentUserId.isNotBlank() && pack.createBy == currentUserId,
                                 isDragging = false,
                                 dragOffsetY = 0f,
                                 onClick = {
@@ -266,6 +287,7 @@ fun StickerPackManagerScreen(
                 val topPaddingPx = with(density) { innerPadding.calculateTopPadding().toPx() }
                 StickerPackRow(
                     pack = draggingPack,
+                    isOwnCreated = currentUserId.isNotBlank() && draggingPack.createBy == currentUserId,
                     isDragging = true,
                     dragOffsetY = 0f,
                     onClick = {},
@@ -332,6 +354,17 @@ fun StickerPackManagerScreen(
             }
         )
     }
+
+    if (showStoreSheet) {
+        StickerStoreBottomSheet(
+            token = viewModel.token,
+            currentUserId = currentUserId,
+            collectedPackIds = remember(state.packs) { state.packs.map { it.id }.toSet() },
+            initialMyCreatedOnly = storeInitialMyCreated,
+            onDismiss = { showStoreSheet = false },
+            onPackAdded = { viewModel.load() }
+        )
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -343,6 +376,7 @@ private fun StickerPackRow(
     onClick: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
+    isOwnCreated: Boolean = false,
     interactive: Boolean = true
 ) {
     val context = LocalContext.current
@@ -409,13 +443,32 @@ private fun StickerPackRow(
             Spacer(Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = pack.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = pack.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (isOwnCreated) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Text(
+                                text = "我创建的",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
                 Text(
                     text = "${pack.stickerItems.size} 个表情",
                     style = MaterialTheme.typography.bodySmall,

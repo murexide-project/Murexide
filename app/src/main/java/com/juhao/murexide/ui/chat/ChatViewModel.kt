@@ -70,7 +70,8 @@ internal data class ChatComposerState(
     val text: String = "",
     val selectionStart: Int = 0,
     val selectionEnd: Int = 0,
-    val mentions: List<MentionToken> = emptyList()
+    val mentions: List<MentionToken> = emptyList(),
+    val sendType: String = "text"
 )
 
 data class AvatarMenuState(
@@ -97,7 +98,8 @@ internal fun ChatUiState.toComposerState(): ChatComposerState = ChatComposerStat
     text = inputText,
     selectionStart = inputSelectionStart,
     selectionEnd = inputSelectionEnd,
-    mentions = mentions
+    mentions = mentions,
+    sendType = sendType
 )
 
 class ChatViewModel(
@@ -284,7 +286,10 @@ class ChatViewModel(
             _uiState.first { !it.isLoading }
             delay(200L.milliseconds)
             loadBackground()
-            if (chatType == 2 || chatType == 3) loadBoard()
+            if (chatType == 2 || chatType == 3) {
+                loadBoard()
+                loadInstructionData()
+            }
         }
     }
 
@@ -639,13 +644,33 @@ class ChatViewModel(
 
                 val newestMessage = currentMessages.maxByOrNull { it.msgSeq } ?: return@launch
 
-                val result = repository.getMessagesAroundMsgId(
-                    token = token,
-                    chatId = chatId,
-                    chatType = chatType,
-                    msgId = newestMessage.msgId,
-                    msgSeq = newestMessage.msgSeq
-                )
+                val result = if (newestMessage.msgSeq > 0L) {
+                    val seqResult = repository.getMessagesBySeq(
+                        token = token,
+                        chatId = chatId,
+                        chatType = chatType,
+                        msgSeq = newestMessage.msgSeq
+                    )
+                    if (seqResult.isSuccess && seqResult.getOrNull().orEmpty().any { it.msgId !in msgIdCache }) {
+                        seqResult
+                    } else {
+                        repository.getMessagesAroundMsgId(
+                            token = token,
+                            chatId = chatId,
+                            chatType = chatType,
+                            msgId = newestMessage.msgId,
+                            msgSeq = newestMessage.msgSeq
+                        )
+                    }
+                } else {
+                    repository.getMessagesAroundMsgId(
+                        token = token,
+                        chatId = chatId,
+                        chatType = chatType,
+                        msgId = newestMessage.msgId,
+                        msgSeq = newestMessage.msgSeq
+                    )
+                }
 
                 result.onSuccess { page ->
                     val current = _uiState.value.messages
@@ -954,8 +979,32 @@ class ChatViewModel(
     }
 
     fun refresh() {
+        val anchorUpdateTs = _uiState.value.messages
+            .minOfOrNull { it.updateTimestamp.takeIf { ts -> ts > 0L } ?: it.timestamp }
         _uiState.update { it.copy(hasNewer = false) }
         loadMessages()
+        if (anchorUpdateTs != null && anchorUpdateTs > 0L && token.isNotBlank()) {
+            syncUpdatedMessages(anchorUpdateTs)
+        }
+    }
+
+    private fun syncUpdatedMessages(sinceTimestamp: Long) {
+        viewModelScope.launch {
+            repository.getMessagesByUpdate(
+                token = token,
+                chatId = chatId,
+                chatType = chatType,
+                updateTime = sinceTimestamp
+            ).onSuccess { updatedList ->
+                updatedList.forEach { updated ->
+                    if (updated.isRecalled) {
+                        applyRecalledMessage(updated)
+                    } else if (updated.isEdited) {
+                        updateEditedMessage(updated)
+                    }
+                }
+            }
+        }
     }
 
     fun updateInputText(
@@ -1032,6 +1081,27 @@ class ChatViewModel(
         _uiState.update { it.copy(isSending = false) }
     }
 
+    fun setSendType(type: String) {
+        val normalized = when (type) {
+            "markdown", "html", "a2ui" -> type
+            else -> "text"
+        }
+        val state = _uiState.value
+        val contentType = when (normalized) {
+            "markdown" -> MessageItem.CONTENT_TYPE_MARKDOWN
+            "html" -> MessageItem.CONTENT_TYPE_HTML
+            "a2ui" -> MessageItem.CONTENT_TYPE_A2UI
+            else -> MessageItem.CONTENT_TYPE_TEXT
+        }
+        if (chatType == 2 && !state.isAdmin && contentType in state.limitedMsgType) {
+            viewModelScope.launch {
+                _toastMessage.emit("当前群聊不允许发送此消息类型")
+            }
+            return
+        }
+        _uiState.update { it.copy(sendType = normalized) }
+    }
+
     fun sendMessage(sendTypeOverride: String? = null) {
         val state = _uiState.value
         if (state.editingMessage != null) {
@@ -1045,11 +1115,21 @@ class ChatViewModel(
             val contentType = when (sendTypeOverride ?: state.sendType) {
                 "markdown" -> MessageItem.CONTENT_TYPE_MARKDOWN
                 "html" -> MessageItem.CONTENT_TYPE_HTML
+                "a2ui" -> MessageItem.CONTENT_TYPE_A2UI
                 else -> MessageItem.CONTENT_TYPE_TEXT
             }
             if (chatType == 2 && !state.isAdmin && contentType in state.limitedMsgType) {
                 _toastMessage.emit("当前群聊不允许发送此消息类型")
                 return@launchSend
+            }
+            if (contentType == MessageItem.CONTENT_TYPE_A2UI) {
+                val a2uiCheck = runCatching { parseA2uiMessages(state.inputText) }
+                if (a2uiCheck.isFailure) {
+                    _toastMessage.emit(
+                        "A2UI 格式校验未通过: ${a2uiCheck.exceptionOrNull()?.message ?: "无效的 A2UI JSON"}"
+                    )
+                    return@launchSend
+                }
             }
             val mentionedIds = MentionUtils.mentionedUserIds(state.inputText, state.mentions)
 
@@ -1611,7 +1691,23 @@ class ChatViewModel(
 
     fun showRecallDialog(msgId: String) {
         if (_recallDialog.value.isSubmitting) return
-        _recallDialog.value = RecallDialogState(isOpen = true, msgId = msgId)
+        _recallDialog.value = RecallDialogState(isOpen = true, msgId = msgId, batchMsgIds = listOf(msgId))
+    }
+
+    fun requestBatchRecall() {
+        if (_recallDialog.value.isSubmitting) return
+        val recallable = _uiState.value.selectedMessages
+            .filter { !it.isRecalled && (it.isMine || _uiState.value.isAdmin) }
+        if (recallable.isEmpty()) {
+            viewModelScope.launch { _toastMessage.emit("所选消息不可撤回") }
+            return
+        }
+        val ids = recallable.map { it.msgId }
+        _recallDialog.value = RecallDialogState(
+            isOpen = true,
+            msgId = ids.first(),
+            batchMsgIds = ids
+        )
     }
 
     fun hideRecallDialog() {
@@ -1621,7 +1717,12 @@ class ChatViewModel(
 
     fun recallMessage() {
         val dialog = _recallDialog.value
-        val msgId = dialog.msgId ?: return
+        val batchIds = dialog.batchMsgIds.filter { it.isNotBlank() }
+        if (batchIds.size > 1) {
+            executeBatchRecall(batchIds)
+            return
+        }
+        val msgId = dialog.msgId ?: batchIds.firstOrNull() ?: return
         if (dialog.isSubmitting || msgId in pendingRecallConfirmations) return
 
         val recalledMessage = _uiState.value.messages.firstOrNull { it.msgId == msgId }
@@ -1657,9 +1758,11 @@ class ChatViewModel(
                 val actor = currentRecallActor()
                 applyRecalledMessage(recalledMessage.copy(isRecalled = true), actor)
                 wsManager.publishLocalMessageRecalled(recalledMessage, actor)
+                if (_uiState.value.selectionMode) exitSelectionMode()
                 closeRecallDialog()
                 _toastMessage.emit("撤回成功")
             } else if (confirmedByWebSocket) {
+                if (_uiState.value.selectionMode) exitSelectionMode()
                 closeRecallDialog()
                 _toastMessage.emit("撤回成功")
             } else {
@@ -1669,6 +1772,61 @@ class ChatViewModel(
                 val error = result.exceptionOrNull()
                 _toastMessage.emit("撤回失败: ${error?.message ?: "未知错误"}")
                 Log.e(TAG, "recall-msg failed: msgId=$msgId", error)
+            }
+        }
+    }
+
+    private fun executeBatchRecall(msgIds: List<String>) {
+        if (_recallDialog.value.isSubmitting) return
+        val targets = _uiState.value.messages.filter { it.msgId in msgIds && !it.isRecalled }
+        if (targets.isEmpty()) {
+            closeRecallDialog()
+            exitSelectionMode()
+            return
+        }
+        _recallDialog.update { it.copy(isSubmitting = true) }
+        viewModelScope.launch {
+            val actor = currentRecallActor()
+            val batchResult = repository.recallMessagesBatch(
+                token = token,
+                msgIds = targets.map { it.msgId },
+                chatId = chatId,
+                chatType = chatType
+            )
+            if (batchResult.isSuccess) {
+                targets.forEach { message ->
+                    applyRecalledMessage(message.copy(isRecalled = true), actor)
+                    wsManager.publishLocalMessageRecalled(message, actor)
+                }
+                exitSelectionMode()
+                closeRecallDialog()
+                _toastMessage.emit("已撤回 ${targets.size} 条消息")
+            } else {
+                var successCount = 0
+                var failCount = 0
+                targets.forEach { message ->
+                    repository.recallMessage(
+                        token = token,
+                        msgId = message.msgId,
+                        chatId = chatId,
+                        chatType = chatType
+                    ).onSuccess {
+                        successCount++
+                        applyRecalledMessage(message.copy(isRecalled = true), actor)
+                        wsManager.publishLocalMessageRecalled(message, actor)
+                    }.onFailure {
+                        failCount++
+                    }
+                }
+                exitSelectionMode()
+                closeRecallDialog()
+                when {
+                    failCount == 0 -> _toastMessage.emit("已撤回 $successCount 条消息")
+                    successCount == 0 -> _toastMessage.emit(
+                        "批量撤回失败: ${batchResult.exceptionOrNull()?.message ?: "无权限或超时"}"
+                    )
+                    else -> _toastMessage.emit("成功撤回 $successCount 条，失败 $failCount 条")
+                }
             }
         }
     }
@@ -1698,6 +1856,7 @@ class ChatViewModel(
                 sendType = when (message.contentType) {
                     MessageItem.CONTENT_TYPE_MARKDOWN -> "markdown"
                     MessageItem.CONTENT_TYPE_HTML -> "html"
+                    MessageItem.CONTENT_TYPE_A2UI -> "a2ui"
                     else -> "text"
                 },
                 replyTo = null,
@@ -1731,11 +1890,21 @@ class ChatViewModel(
             val contentType = when (sendTypeOverride ?: state.sendType) {
                 "markdown" -> MessageItem.CONTENT_TYPE_MARKDOWN
                 "html" -> MessageItem.CONTENT_TYPE_HTML
+                "a2ui" -> MessageItem.CONTENT_TYPE_A2UI
                 else -> MessageItem.CONTENT_TYPE_TEXT
             }
             if (chatType == 2 && !state.isAdmin && contentType in state.limitedMsgType) {
                 _toastMessage.emit("当前群聊不允许发送此消息类型")
                 return@launchSend
+            }
+            if (contentType == MessageItem.CONTENT_TYPE_A2UI) {
+                val a2uiCheck = runCatching { parseA2uiMessages(state.inputText) }
+                if (a2uiCheck.isFailure) {
+                    _toastMessage.emit(
+                        "A2UI 格式校验未通过: ${a2uiCheck.exceptionOrNull()?.message ?: "无效的 A2UI JSON"}"
+                    )
+                    return@launchSend
+                }
             }
             val newContent = state.inputText
             val content = MessageContent(text = newContent)
@@ -1790,6 +1959,10 @@ class ChatViewModel(
 
     fun hideStickerPanel() {
         _stickerPanel.update { it.copy(isVisible = false) }
+    }
+
+    fun refreshStickerData() {
+        loadStickerData()
     }
 
     private fun loadStickerData() {
@@ -1893,19 +2066,23 @@ class ChatViewModel(
     }
 
     private fun loadInstructionData() {
+        val currentPanel = _uiState.value.instructionPanel
+        if (currentPanel.isLoading) return
         _uiState.update { it.copy(instructionPanel = it.instructionPanel.copy(isLoading = true)) }
         viewModelScope.launch(Dispatchers.IO) {
             val state = _uiState.value
             val bots: List<BotItem>
             val instructions: List<InstructionItem>
+            val menus: List<BotMenuItem>
             when (chatType) {
                 2 -> {
-                    val result = instructionRepository.getGroupBots(token, chatId).getOrElse {
+                    val bundle = instructionRepository.getGroupBotBundle(token, chatId).getOrElse {
                         Log.e(TAG, "Failed to load group bots", it)
-                        emptyList<BotItem>() to emptyList()
+                        GroupBotBundle()
                     }
-                    bots = result.first
-                    instructions = result.second
+                    bots = bundle.bots
+                    instructions = bundle.instructions
+                    menus = bundle.menus
                 }
                 3 -> {
                     val list = instructionRepository.getBotInstructions(
@@ -1914,12 +2091,17 @@ class ChatViewModel(
                         Log.e(TAG, "Failed to load bot instructions", it)
                         emptyList()
                     }
+                    val botMenus = instructionRepository.getBotMenus(token, chatId).getOrElse {
+                        emptyList()
+                    }
                     bots = listOf(BotItem(id = chatId, name = state.chatName, avatarUrl = state.chatAvatar))
                     instructions = list
+                    menus = botMenus
                 }
                 else -> {
                     bots = emptyList()
                     instructions = emptyList()
+                    menus = emptyList()
                 }
             }
             _uiState.update {
@@ -1928,10 +2110,85 @@ class ChatViewModel(
                         isLoading = false,
                         isLoaded = true,
                         bots = bots,
-                        instructions = instructions
+                        instructions = instructions,
+                        menus = menus
                     )
                 )
             }
+        }
+    }
+
+    fun onBotMenuClick(menu: BotMenuItem, selectedOption: String? = null) {
+        when (menu.menuType) {
+            BotMenuItem.TYPE_TOGGLE -> {
+                val nextSelect = if (menu.isToggled) "0" else "1"
+                updateMenuSelectLocal(menu.id, nextSelect)
+                viewModelScope.launch {
+                    instructionRepository.reportBotMenuAction(
+                        token = activeSendToken,
+                        chatId = chatId,
+                        chatType = chatType,
+                        menu = menu,
+                        value = nextSelect
+                    ).onFailure { err ->
+                        updateMenuSelectLocal(menu.id, menu.select)
+                        _toastMessage.emit("菜单操作失败: ${err.message}")
+                    }
+                }
+            }
+            BotMenuItem.TYPE_DROPDOWN -> {
+                val chosen = selectedOption ?: return
+                val previous = menu.select
+                updateMenuSelectLocal(menu.id, chosen)
+                viewModelScope.launch {
+                    instructionRepository.reportBotMenuAction(
+                        token = activeSendToken,
+                        chatId = chatId,
+                        chatType = chatType,
+                        menu = menu,
+                        value = chosen
+                    ).onFailure { err ->
+                        updateMenuSelectLocal(menu.id, previous)
+                        _toastMessage.emit("菜单选择失败: ${err.message}")
+                    }
+                }
+            }
+            else -> {
+                val trimmedContent = menu.content.trim()
+                when {
+                    menu.menuAction == BotMenuItem.ACTION_JUMP &&
+                        (trimmedContent.startsWith("http://") || trimmedContent.startsWith("https://")) -> {
+                        viewModelScope.launch { _buttonEvent.emit(ButtonEvent.OpenUrl(trimmedContent)) }
+                    }
+                    menu.menuAction == BotMenuItem.ACTION_COPY -> {
+                        viewModelScope.launch {
+                            _buttonEvent.emit(ButtonEvent.CopyText(trimmedContent.ifBlank { menu.name }))
+                        }
+                    }
+                    else -> {
+                        viewModelScope.launch {
+                            instructionRepository.reportBotMenuAction(
+                                token = activeSendToken,
+                                chatId = chatId,
+                                chatType = chatType,
+                                menu = menu,
+                                value = trimmedContent.ifBlank { menu.name }
+                            ).onFailure { err ->
+                                _toastMessage.emit("菜单触发失败: ${err.message}")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun updateMenuSelectLocal(menuId: Long, newSelect: String) {
+        _uiState.update { state ->
+            val updatedMenus = state.instructionPanel.menus.map { item ->
+                if (item.id == menuId) item.copy(select = newSelect) else item
+            }
+            state.copy(instructionPanel = state.instructionPanel.copy(menus = updatedMenus))
         }
     }
 
@@ -2254,37 +2511,7 @@ class ChatViewModel(
     }
 
     fun recallSelectedMessages() {
-        val selected = _uiState.value.selectedMessages
-        if (selected.isEmpty()) return
-
-        viewModelScope.launch {
-            var successCount = 0
-            var failCount = 0
-
-            selected.forEach { message ->
-                repository.recallMessage(
-                    token = token,
-                    msgId = message.msgId,
-                    chatId = chatId,
-                    chatType = chatType
-                ).onSuccess {
-                    successCount++
-                    val actor = currentRecallActor()
-                    applyRecalledMessage(message.copy(isRecalled = true), actor)
-                    wsManager.publishLocalMessageRecalled(message, actor)
-                }.onFailure {
-                    failCount++
-                }
-            }
-
-            exitSelectionMode()
-
-            when {
-                failCount == 0 -> _toastMessage.emit("撤回成功")
-                successCount == 0 -> _toastMessage.emit("撤回失败")
-                else -> _toastMessage.emit("成功撤回 $successCount 条，失败 $failCount 条")
-            }
-        }
+        requestBatchRecall()
     }
 
     fun startDownload(message: MessageItem, context: Context) {
@@ -2823,6 +3050,7 @@ sealed class ButtonEvent {
 data class RecallDialogState(
     val isOpen: Boolean = false,
     val msgId: String? = null,
+    val batchMsgIds: List<String> = emptyList(),
     val isSubmitting: Boolean = false
 )
 

@@ -24,7 +24,9 @@ val SettingsPageTitles: Map<Int, String> = mapOf(
     8 to "高级材质",
     9 to "分块文件传输",
     10 to "开发者选项",
-    11 to "应用字体"
+    11 to "应用字体",
+    12 to "文本显示",
+    13 to "语音转文字设置"
 )
 
 val AllSettingsIndex: List<SettingsItemSpec> = listOf(
@@ -75,7 +77,23 @@ val AllSettingsIndex: List<SettingsItemSpec> = listOf(
     SettingsItemSpec("action_app_lock", 3, "行为", "应用锁", AppIcons.Lock),
     SettingsItemSpec("action_lock_background", 3, "行为", "切到后台后重新锁定", AppIcons.Lock),
     SettingsItemSpec("action_change_pin", 3, "行为", "修改应用锁密码", AppIcons.Edit),
+    SettingsItemSpec("action_text_display", 3, "行为", "文本显示", AppIcons.Code),
+    SettingsItemSpec("action_stt_api", 3, "行为", "语音转文字设置", AppIcons.GraphicEq),
     SettingsItemSpec("action_screenshot", 3, "行为", "截图设置", AppIcons.Screenshot),
+
+    SettingsItemSpec("stt_api_enable", 13, "语音转文字", "启用自定义语音转文字 API", AppIcons.GraphicEq),
+    SettingsItemSpec("stt_api_presets", 13, "语音转文字", "语音转文字服务预设", AppIcons.Tune),
+    SettingsItemSpec("stt_api_url", 13, "语音转文字", "语音转文字 API 接口地址", AppIcons.Link),
+    SettingsItemSpec("stt_api_key", 13, "语音转文字", "语音转文字 API Key", AppIcons.Key),
+    SettingsItemSpec("stt_api_model", 13, "语音转文字", "语音转文字模型名称", AppIcons.SmartToy),
+    SettingsItemSpec("stt_api_language", 13, "语音转文字", "语音转文字识别语言", AppIcons.TextFields),
+    SettingsItemSpec("stt_api_prompt", 13, "语音转文字", "语音转文字提示词与热词", AppIcons.Edit),
+
+    SettingsItemSpec("text_display_code_highlight", 12, "文本显示", "开启代码高亮", AppIcons.Code),
+    SettingsItemSpec("text_display_line_numbers", 12, "文本显示", "显示代码块行号", AppIcons.List),
+    SettingsItemSpec("text_display_download_button", 12, "文本显示", "显示代码块下载按钮", AppIcons.Download),
+    SettingsItemSpec("text_display_collapsible", 12, "文本显示", "支持折叠代码块", AppIcons.ExpandLess),
+    SettingsItemSpec("text_display_auto_collapse", 12, "文本显示", "长代码块自动折叠", AppIcons.ExpandMore),
 
     SettingsItemSpec("update_channel", 4, "更新", "更新频道", AppIcons.List),
     SettingsItemSpec("update_auto_check", 4, "更新", "自动检查更新", AppIcons.Refresh),

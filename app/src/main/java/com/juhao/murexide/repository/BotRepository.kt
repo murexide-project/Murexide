@@ -5,6 +5,8 @@ import com.juhao.murexide.data.BotUserSettingsItem
 import com.juhao.murexide.data.GroupBotPermission
 import com.juhao.murexide.data.GroupBotPermissionItem
 import com.juhao.murexide.network.NetworkClient
+import com.juhao.murexide.proto.bot.bot_stop
+import com.juhao.murexide.proto.bot.bot_stop_send
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -117,21 +119,109 @@ class BotRepository(
             bots.firstOrNull { it.botId == botId } ?: throw Exception("只有机器人创建者可以编辑")
         }
 
-    /** 更改机器人信息：名称 / 简介 / 头像 / 公开或私有。 */
+    /** 更改机器人信息：名称 / 简介 / 头像 / 公开或私有（可选附带自动进群与限制进群配置）。 */
     suspend fun editBot(
         token: String,
         botId: String,
         nickname: String,
         introduction: String,
         avatarUrl: String,
-        isPrivate: Boolean
+        isPrivate: Boolean,
+        alwaysAgree: Boolean? = null,
+        groupLimit: Boolean? = null
     ): Result<Unit> = postJson(token, "/v1/bot/web-edit-bot", buildJsonObject {
         put("nickname", nickname)
         put("introduction", introduction)
         put("avatarUrl", avatarUrl)
         put("botId", botId)
         put("private", if (isPrivate) 1 else 0)
+        if (alwaysAgree != null) put("alwaysAgree", if (alwaysAgree) 1 else 0)
+        if (groupLimit != null) put("groupLimit", if (groupLimit) 1 else 0)
     }).map { }
+
+    /** 停用或启用机器人（/v1/bot/bot-stop，Protobuf；若网关要求 JSON 则自动回退）。 */
+    suspend fun setBotStop(token: String, botId: String, stop: Boolean): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            val protoResult = runCatching {
+                val requestBody = bot_stop_send(
+                    bot_id = botId,
+                    operation = if (stop) 1L else 0L
+                ).encode().toRequestBody("application/octet-stream".toMediaType())
+
+                val request = Request.Builder()
+                    .url("$baseUrl/v1/bot/bot-stop")
+                    .post(requestBody)
+                    .header("token", token)
+                    .build()
+
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw Exception("HTTP error: ${response.code}")
+                    }
+                    val decoded = bot_stop.ADAPTER.decode(response.body.bytes())
+                    if (decoded.status?.code == 1) {
+                        Unit
+                    } else {
+                        throw Exception(decoded.status?.msg?.ifBlank { "切换机器人状态失败" } ?: "切换机器人状态失败")
+                    }
+                }
+            }
+            if (protoResult.isSuccess) return@withContext protoResult
+
+            postJson(token, "/v1/bot/bot-stop", buildJsonObject {
+                put("botId", botId)
+                put("id", botId)
+                put("operation", if (stop) 1 else 0)
+                put("isStop", if (stop) 1 else 0)
+            }).fold(
+                onSuccess = { Result.success(Unit) },
+                onFailure = { protoResult }
+            )
+        }
+
+    /** 设置机器人是否自动同意进群（/v1/bot/edit-always-agree）。 */
+    suspend fun setAlwaysAgree(token: String, botId: String, alwaysAgree: Boolean): Result<Unit> {
+        val body = buildJsonObject {
+            put("botId", botId)
+            put("id", botId)
+            put("alwaysAgree", if (alwaysAgree) 1 else 0)
+        }
+        val first = postJson(token, "/v1/bot/edit-always-agree", body)
+        if (first.isSuccess) return Result.success(Unit)
+        return postJson(token, "/v1/bot/always-agree", body).fold(
+            onSuccess = { Result.success(Unit) },
+            onFailure = { first.map { } }
+        )
+    }
+
+    /** 设置机器人是否限制被邀请进群（/v1/bot/edit-group-limit）。 */
+    suspend fun setGroupLimit(token: String, botId: String, groupLimit: Boolean): Result<Unit> {
+        val body = buildJsonObject {
+            put("botId", botId)
+            put("id", botId)
+            put("groupLimit", if (groupLimit) 1 else 0)
+        }
+        val first = postJson(token, "/v1/bot/edit-group-limit", body)
+        if (first.isSuccess) return Result.success(Unit)
+        return postJson(token, "/v1/bot/group-limit", body).fold(
+            onSuccess = { Result.success(Unit) },
+            onFailure = { first.map { } }
+        )
+    }
+
+    /** 删除机器人（/v1/bot/delete-bot）。 */
+    suspend fun deleteBot(token: String, botId: String): Result<Unit> {
+        val body = buildJsonObject {
+            put("botId", botId)
+            put("id", botId)
+        }
+        val first = postJson(token, "/v1/bot/delete-bot", body)
+        if (first.isSuccess) return Result.success(Unit)
+        return postJson(token, "/v1/bot/del-bot", body).fold(
+            onSuccess = { Result.success(Unit) },
+            onFailure = { first.map { } }
+        )
+    }
 
     /** 设置消息订阅接口。subscribeType：0-url，1-wss。 */
     suspend fun editSubscribedLink(

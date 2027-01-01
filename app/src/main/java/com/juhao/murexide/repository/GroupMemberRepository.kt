@@ -334,4 +334,144 @@ class GroupRepository {
             Result.failure(e)
         }
     }
+
+    /** 全员禁言开关（群主/管理员可用）。 */
+    suspend fun setGroupGagAll(
+        token: String,
+        groupId: String,
+        gagAll: Boolean
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val primaryBody = JSONObject().apply {
+            put("groupId", groupId)
+            put("gag", if (gagAll) -1 else 0)
+        }.toString()
+        val firstAttempt = postGroupJsonWithFallback(
+            token = token,
+            body = primaryBody,
+            paths = listOf("/v1/group/gag", "/v1/group/gag-all"),
+            fallbackError = "设置全员禁言失败"
+        )
+        if (firstAttempt.isSuccess || !gagAll) return@withContext firstAttempt
+        val altBody = JSONObject().apply {
+            put("groupId", groupId)
+            put("gag", 1)
+        }.toString()
+        postGroupJsonWithFallback(
+            token = token,
+            body = altBody,
+            paths = listOf("/v1/group/gag", "/v1/group/gag-all"),
+            fallbackError = "设置全员禁言失败"
+        )
+    }
+
+    /** 设置群消息自动销毁时长（秒，0 为关闭，群主可用）。 */
+    suspend fun setAutoDeleteMessage(
+        token: String,
+        groupId: String,
+        seconds: Long
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val body = JSONObject().apply {
+            put("groupId", groupId)
+            put("autoDeleteMessage", seconds)
+        }.toString()
+        postGroupJsonWithFallback(
+            token = token,
+            body = body,
+            paths = listOf("/v1/group/edit-auto-delete-message", "/v1/group/auto-delete-message"),
+            fallbackError = "设置自动销毁失败"
+        )
+    }
+
+    /** 设置是否加入群推荐（群主可用）。 */
+    suspend fun setGroupRecommendation(
+        token: String,
+        groupId: String,
+        recommend: Boolean
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val flag = if (recommend) 1 else 0
+        val body = JSONObject().apply {
+            put("groupId", groupId)
+            put("recommend", flag)
+            put("recommandation", flag)
+        }.toString()
+        postGroupJsonWithFallback(
+            token = token,
+            body = body,
+            paths = listOf("/v1/group/edit-recommend", "/v1/group/recommend"),
+            fallbackError = "修改群推荐状态失败"
+        )
+    }
+
+    /** 转让群主身份（仅群主可用）。 */
+    suspend fun transferGroupOwner(
+        token: String,
+        groupId: String,
+        newOwnerUserId: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val body = JSONObject().apply {
+            put("groupId", groupId)
+            put("userId", newOwnerUserId)
+            put("ownerId", newOwnerUserId)
+        }.toString()
+        postGroupJsonWithFallback(
+            token = token,
+            body = body,
+            paths = listOf("/v1/group/transfer-owner", "/v1/group/change-owner"),
+            fallbackError = "转让群主失败"
+        )
+    }
+
+    /** 解散群聊（仅群主可用）。 */
+    suspend fun dismissGroup(
+        token: String,
+        groupId: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val body = JSONObject().apply {
+            put("groupId", groupId)
+        }.toString()
+        postGroupJsonWithFallback(
+            token = token,
+            body = body,
+            paths = listOf("/v1/group/dismiss-group", "/v1/group/dissolve-group", "/v1/group/delete-group"),
+            fallbackError = "解散群聊失败"
+        )
+    }
+
+    private fun postGroupJsonWithFallback(
+        token: String,
+        body: String,
+        paths: List<String>,
+        fallbackError: String
+    ): Result<Unit> {
+        var lastError: Exception? = null
+        for (path in paths) {
+            try {
+                val request = Request.Builder()
+                    .url("$baseUrl$path")
+                    .post(body.toRequestBody("application/json".toMediaType()))
+                    .header("token", token)
+                    .build()
+                client.newCall(request).execute().use { response ->
+                    if (response.code == 404 || response.code == 405) {
+                        lastError = Exception("HTTP ${response.code}")
+                        return@use
+                    }
+                    if (!response.isSuccessful) {
+                        lastError = Exception("HTTP error: ${response.code}")
+                        return@use
+                    }
+                    val resp = JSONObject(response.body.string())
+                    if (resp.optInt("code") == 1) {
+                        return Result.success(Unit)
+                    } else {
+                        lastError = Exception(resp.optString("msg").ifBlank { fallbackError })
+                    }
+                }
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+        return Result.failure(lastError ?: Exception(fallbackError))
+    }
 }
+

@@ -31,6 +31,7 @@ materialSymbols = "2.2.1"
 exifInterface = "1.4.1"
 luaKmp = "0.1.2"
 a2ui = "1.0.0-alpha03"
+zxingCore = "3.5.3"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -98,6 +99,7 @@ haze-blur-materials = { module = "dev.chrisbanes.haze:haze-blur-materials", vers
 backdrop = { module = "io.github.kyant0:backdrop", version.ref = "backdrop" }
 kyant-shapes = { module = "io.github.kyant0:shapes", version.ref = "kyantShapes" }
 lua-kmp = { group = "com.seanproctor", name = "lua-kmp", version.ref = "luaKmp" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxingCore" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

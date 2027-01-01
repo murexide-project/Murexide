@@ -51,6 +51,8 @@ class ChatSearchActivity : ComponentActivity() {
                     ) { AppLoadingIndicator() }
                 } else {
                     ChatSearchScreen(
+                        chatId = chatId,
+                        chatType = chatType,
                         chatName = chatName,
                         onBack = { finish() },
                         onOpenMessage = { msgId, msgSeq ->
@@ -72,7 +74,10 @@ class ChatSearchActivity : ComponentActivity() {
                                     return ChatSearchViewModel(
                                         token = account.token,
                                         chatId = chatId,
-                                        chatType = chatType
+                                        chatType = chatType,
+                                        accountId = account.id,
+                                        currentUserName = account.username,
+                                        currentUserAvatar = account.avatar
                                     ) as T
                                 }
                             }

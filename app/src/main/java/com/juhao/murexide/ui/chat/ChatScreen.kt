@@ -89,6 +89,7 @@ import com.juhao.murexide.ui.chat.components.BoardPanel
 import com.juhao.murexide.ui.chat.components.MessageInput
 import com.juhao.murexide.ui.chat.components.EmojiPanel
 import com.juhao.murexide.ui.chat.components.EditHistoryDialog
+import com.juhao.murexide.ui.chat.components.FullScreenComposerOverlay
 import com.juhao.murexide.ui.chat.components.InstructionPanel
 import com.juhao.murexide.ui.chat.components.InstructionFormDialog
 import com.juhao.murexide.ui.chat.components.UploadProgressBar
@@ -140,6 +141,8 @@ private enum class ChatInputPanel {
     Emoji,
     Instruction
 }
+
+private val DefaultInputPanelHeight = 280.dp
 
 private suspend fun View.measureShownImeHeight(): Int? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
@@ -200,6 +203,7 @@ private fun ChatComposer(
     onCancelRecording: () -> Unit,
     onSendRecording: () -> Unit,
     onPickVoiceFile: () -> Unit = {},
+    onOpenFullScreen: () -> Unit = {},
     focusRequester: FocusRequester,
     onInputFocused: () -> Unit,
     limitedMsgType: List<Int> = emptyList(),
@@ -221,6 +225,8 @@ private fun ChatComposer(
             inputText = composerState.text,
             inputSelectionStart = composerState.selectionStart,
             inputSelectionEnd = composerState.selectionEnd,
+            sendType = composerState.sendType,
+            onSendTypeChange = viewModel::setSendType,
             isSending = isSending,
             onTextChange = { text, mentions, selectionStart, selectionEnd ->
                 viewModel.updateInputText(
@@ -240,6 +246,7 @@ private fun ChatComposer(
             isInstructionPanelVisible = isInstructionPanelVisible,
             onInstructionClick = onInstructionClick,
             onVoiceClick = onVoiceClick,
+            onOpenFullScreen = onOpenFullScreen,
             mentions = composerState.mentions,
             onMentionTriggered = { position ->
                 if (chatType == 2) viewModel.showMentionPicker(position)
@@ -341,6 +348,8 @@ fun ChatScreen(
 
     var currentMsgHistoryToShow by remember { mutableStateOf<String?>(null) }
     var reportMessage by remember { mutableStateOf<MessageItem?>(null) }
+    var showStickerStoreSheet by remember { mutableStateOf(false) }
+    var showFullScreenComposer by rememberSaveable { mutableStateOf(false) }
     currentMsgHistoryToShow?.let {
         EditHistoryDialog(
             token = viewModel.token,
@@ -1038,8 +1047,9 @@ fun ChatScreen(
         }
     }
 
+    Box(modifier = modifier.fillMaxSize()) {
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         containerColor = chatBackgroundColor,
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState)
@@ -1243,9 +1253,12 @@ fun ChatScreen(
                             modifier = Modifier.animateContentSize()
                         ) {
                             if (selectionMode) {
+                                val canBatchRecall = selectedMessages.any {
+                                    !it.isRecalled && (it.isMine || uiState.isAdmin)
+                                }
                                 IconButton(
                                     onClick = { viewModel.recallSelectedMessages() },
-                                    modifier = Modifier.size(46.dp)
+                                    enabled = canBatchRecall
                                 ) {
                                     AutoMirroredIcon(
                                         AppIcons.Undo,
@@ -1256,7 +1269,7 @@ fun ChatScreen(
                                 if (selectedMessages.size == 1) {
                                     val message = selectedMessages.firstOrNull()
                                     message?.let {
-                                        if (it.content.isNotBlank()) {
+                                        if (it.content.isNotBlank() && !it.isRecalled) {
                                             IconButton(
                                                 onClick = {
                                                     scope.launch {
@@ -1275,8 +1288,7 @@ fun ChatScreen(
                                                         Toast.LENGTH_SHORT
                                                     ).show()
                                                     viewModel.exitSelectionMode()
-                                                },
-                                                modifier = Modifier.size(46.dp)
+                                                }
                                             ) {
                                                 Icon(
                                                     AppIcons.ContentCopy,
@@ -1288,8 +1300,7 @@ fun ChatScreen(
                                     }
                                 }
                                 IconButton(
-                                    onClick = { showScreenshotSheet = true },
-                                    modifier = Modifier.size(46.dp)
+                                    onClick = { showScreenshotSheet = true }
                                 ) {
                                     Icon(
                                         AppIcons.Screenshot,
@@ -1528,12 +1539,18 @@ fun ChatScreen(
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                             }
+                            val forwardableMessages = remember(uiState.messages, selectedMessages) {
+                                uiState.messages.asReversed().filter {
+                                    it in selectedMessages &&
+                                        !it.isRecalled &&
+                                        it.contentType != MessageItem.CONTENT_TYPE_TIP
+                                }
+                            }
                             TextButton(
                                 onClick = {
-                                    openForward(
-                                        uiState.messages.asReversed()
-                                            .filter { it in selectedMessages })
+                                    openForward(forwardableMessages)
                                 },
+                                enabled = forwardableMessages.isNotEmpty(),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Row(
@@ -1545,7 +1562,13 @@ fun ChatScreen(
                                         contentDescription = null
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("转发")
+                                    Text(
+                                        if (forwardableMessages.size > 1) {
+                                            "转发 (${forwardableMessages.size})"
+                                        } else {
+                                            "转发"
+                                        }
+                                    )
                                 }
                             }
                         }
@@ -1725,6 +1748,19 @@ fun ChatScreen(
                                 }
                             }
 
+                            AnimatedVisibility(
+                                visible = instructionPanel.menus.isNotEmpty() && !uiState.isRecordingVoice,
+                                enter = fadeIn() + expandVertically(),
+                                exit = fadeOut() + shrinkVertically()
+                            ) {
+                                com.juhao.murexide.ui.chat.components.BotQuickMenuBar(
+                                    menus = instructionPanel.menus,
+                                    onMenuClick = { menu, option ->
+                                        viewModel.onBotMenuClick(menu, option)
+                                    }
+                                )
+                            }
+
                             ChatComposer(
                                 viewModel = viewModel,
                                 chatType = chatType,
@@ -1747,6 +1783,13 @@ fun ChatScreen(
                                 onCancelRecording = { viewModel.cancelVoiceRecording() },
                                 onSendRecording = { viewModel.stopVoiceRecording() },
                                 onPickVoiceFile = { pickVoiceFile() },
+                                onOpenFullScreen = {
+                                    isMeasuringIme = false
+                                    pendingInputPanel = null
+                                    viewModel.hideStickerPanel()
+                                    viewModel.hideInstructionPanel()
+                                    showFullScreenComposer = true
+                                },
                                 focusRequester = inputFocusRequester,
                                 onInputFocused = {
                                     if (pendingInputPanel != null) return@ChatComposer
@@ -1819,8 +1862,15 @@ fun ChatScreen(
                                     },
                                     stickerPacks = expressions.stickerPacks,
                                     modifier = Modifier.fillMaxWidth(),
-                                    minHeight = 280.dp,
-                                    maxHeight = with(LocalDensity.current) { inputPanelHeightPx.toDp() },
+                                    minHeight = DefaultInputPanelHeight,
+                                    maxHeight = if (inputPanelHeightPx > 0) {
+                                        with(LocalDensity.current) { inputPanelHeightPx.toDp() }
+                                    } else {
+                                        null
+                                    },
+                                    onOpenStickerStore = {
+                                        showStickerStoreSheet = true
+                                    },
                                     onManageStickerPacks = {
                                         StickerPackManagerActivity.start(
                                             context = context,
@@ -1840,10 +1890,13 @@ fun ChatScreen(
                                     instructions = instructionPanel.instructions,
                                     isLoading = instructionPanel.isLoading,
                                     onInstructionClick = { viewModel.onInstructionClick(it) },
-                                    modifier = Modifier
-                                        .fillMaxWidth(),
-                                    minHeight = 280.dp,
-                                    maxHeight = with(LocalDensity.current) { inputPanelHeightPx.toDp() }
+                                    modifier = Modifier.fillMaxWidth(),
+                                    minHeight = DefaultInputPanelHeight,
+                                    maxHeight = if (inputPanelHeightPx > 0) {
+                                        with(LocalDensity.current) { inputPanelHeightPx.toDp() }
+                                    } else {
+                                        null
+                                    }
                                 )
                             }
 
@@ -2280,6 +2333,55 @@ fun ChatScreen(
         }
     }
 
+    AnimatedVisibility(
+        visible = showFullScreenComposer,
+        enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 6 },
+        exit = fadeOut(tween(150)) + slideOutVertically(tween(180)) { it / 6 }
+    ) {
+        val fullComposerState by viewModel.composerState.collectAsStateWithLifecycle()
+        val effectiveLimitedMsgType = if (uiState.isAdmin) emptyList() else uiState.limitedMsgType
+        val contextTitle = when {
+            uiState.editingMessage != null -> "编辑消息"
+            uiState.pendingCommandId != null -> "指令：${uiState.pendingCommandName.orEmpty()}"
+            uiState.replyTo != null -> "回复 ${uiState.replyTo?.senderName ?: "用户"}"
+            else -> "全屏编辑"
+        }
+        val contextSubtitle = when {
+            uiState.editingMessage != null -> uiState.editingMessage?.getDisplayContent()
+            uiState.replyTo != null -> uiState.replyTo?.getDisplayContent()
+            else -> null
+        }
+        FullScreenComposerOverlay(
+            inputText = fullComposerState.text,
+            inputSelectionStart = fullComposerState.selectionStart,
+            inputSelectionEnd = fullComposerState.selectionEnd,
+            mentions = fullComposerState.mentions,
+            sendType = fullComposerState.sendType,
+            isSending = uiState.isSending,
+            chatType = chatType,
+            limitedMsgType = effectiveLimitedMsgType,
+            contextBannerTitle = contextTitle,
+            contextBannerSubtitle = contextSubtitle,
+            placeholder = uiState.pendingCommandHint ?: "",
+            onSendTypeChange = viewModel::setSendType,
+            onTextChange = { text, mentions, selectionStart, selectionEnd ->
+                viewModel.updateInputText(
+                    text = text,
+                    mentions = mentions,
+                    selectionStart = selectionStart,
+                    selectionEnd = selectionEnd
+                )
+            },
+            onMentionTriggered = { position ->
+                if (chatType == 2) viewModel.showMentionPicker(position)
+            },
+            onSendClick = { viewModel.sendMessage() },
+            onCancelSend = viewModel::cancelSend,
+            onDismiss = { showFullScreenComposer = false }
+        )
+    }
+    }
+
     if (uiState.mentionPicker.isVisible) {
         GroupMemberSheet(
             title = "选择要@的成员",
@@ -2322,12 +2424,21 @@ fun ChatScreen(
     }
 
     if (recallDialog.isOpen) {
+        val batchCount = recallDialog.batchMsgIds.size
         AlertDialog(
             onDismissRequest = {
                 if (!recallDialog.isSubmitting) viewModel.hideRecallDialog()
             },
-            title = { Text("撤回消息") },
-            text = { Text("确定要撤回这条消息吗？") },
+            title = { Text(if (batchCount > 1) "批量撤回消息" else "撤回消息") },
+            text = {
+                Text(
+                    if (batchCount > 1) {
+                        "确定要撤回选中的 $batchCount 条消息吗？"
+                    } else {
+                        "确定要撤回这条消息吗？"
+                    }
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = { viewModel.recallMessage() },
@@ -2352,6 +2463,18 @@ fun ChatScreen(
             item = item,
             onDismiss = { viewModel.dismissInstructionForm() },
             onSubmit = { formJson -> viewModel.submitInstructionForm(item, formJson) }
+        )
+    }
+
+    if (showStickerStoreSheet) {
+        com.juhao.murexide.ui.sticker.StickerStoreBottomSheet(
+            token = viewModel.token,
+            currentUserId = viewModel.currentUserId,
+            collectedPackIds = remember(expressions.stickerPacks) {
+                expressions.stickerPacks.map { it.id }.toSet()
+            },
+            onDismiss = { showStickerStoreSheet = false },
+            onPackAdded = { viewModel.refreshStickerData() }
         )
     }
 

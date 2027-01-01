@@ -1,11 +1,5 @@
 package com.juhao.murexide.ui.conversationdetail
 
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-
-import com.juhao.murexide.ui.components.AppLoadingIndicator
-import com.juhao.murexide.ui.icons.AppIcons
-import com.juhao.murexide.ui.icons.AutoMirroredIcon
-
 import android.content.ClipData
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -25,7 +19,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.juhao.murexide.ui.components.*
+import com.juhao.murexide.ui.icons.AppIcons
+import com.juhao.murexide.ui.icons.AutoMirroredIcon
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -34,7 +31,8 @@ import kotlinx.coroutines.launch
 fun BotSettingsScreen(
     viewModel: BotSettingsViewModel,
     onBack: () -> Unit,
-    onSaved: () -> Unit = onBack
+    onSaved: () -> Unit = onBack,
+    onBotDeleted: () -> Unit = onBack
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
@@ -58,6 +56,7 @@ fun BotSettingsScreen(
                 is BotSettingsViewModel.BotSettingsEvent.ShowToast ->
                     Toast.makeText(context, event.message, Toast.LENGTH_SHORT).show()
                 is BotSettingsViewModel.BotSettingsEvent.Saved -> onSaved()
+                is BotSettingsViewModel.BotSettingsEvent.BotDeleted -> onBotDeleted()
             }
         }
     }
@@ -186,6 +185,64 @@ fun BotSettingsScreen(
                 isBottom = true
             )
 
+            SettingsGroupHeader("运行与进群控制")
+            SettingsSwitchItem(
+                icon = AppIcons.PowerSettingsNew,
+                title = "启用机器人",
+                subtitle = if (uiState.isStop) "当前已停用，不再接收或发送消息" else "当前运行中",
+                checked = !uiState.isStop,
+                onCheckedChange = viewModel::toggleBotEnabled,
+                isEnabled = !uiState.isSavingStop,
+                isTop = true,
+                isBottom = false
+            )
+            SettingsSwitchItem(
+                icon = AppIcons.HowToReg,
+                title = "自动同意进群",
+                subtitle = "被邀请加入群聊时自动通过",
+                checked = uiState.alwaysAgree,
+                onCheckedChange = viewModel::toggleAlwaysAgree,
+                isEnabled = !uiState.isSavingAlwaysAgree,
+                isTop = false,
+                isBottom = false
+            )
+            SettingsSwitchItem(
+                icon = AppIcons.Shield,
+                title = "限制被邀请进群",
+                subtitle = "开启后仅允许创建者邀请进群",
+                checked = uiState.groupLimit,
+                onCheckedChange = viewModel::toggleGroupLimit,
+                isEnabled = !uiState.isSavingGroupLimit,
+                isTop = false,
+                isBottom = true
+            )
+
+            SettingsGroupHeader("指令与快捷菜单")
+            SettingsItem(
+                icon = AppIcons.Code,
+                title = "指令管理",
+                subtitle = if (uiState.instructions.isEmpty()) {
+                    "创建、编辑与排序斜杠指令"
+                } else {
+                    "已配置 ${uiState.instructions.size} 条指令"
+                },
+                isTop = true,
+                isBottom = false,
+                onClick = viewModel::openInstructionSheet
+            )
+            SettingsItem(
+                icon = AppIcons.BottomBar,
+                title = "底部快捷菜单",
+                subtitle = if (uiState.menus.isEmpty()) {
+                    "配置会话输入框上方的快捷按钮、开关与下拉项"
+                } else {
+                    "已配置 ${uiState.menus.size} 个快捷菜单"
+                },
+                isTop = false,
+                isBottom = true,
+                onClick = viewModel::openMenuSheet
+            )
+
             SettingsGroupHeader("消息订阅")
             SettingsGroupSurface(isTop = true, isBottom = false) {
                 CustomItemCell {
@@ -235,7 +292,7 @@ fun BotSettingsScreen(
                 }
             }
 
-            SettingsGroupHeader("Token")
+            SettingsGroupHeader("Token 与危险操作")
             SettingsItem(
                 icon = AppIcons.Key,
                 endIcon = if (uiState.tokenVisible) AppIcons.VisibilityOff else AppIcons.Visibility,
@@ -269,12 +326,48 @@ fun BotSettingsScreen(
                 isDestructive = true,
                 isEnabled = !uiState.isResettingToken,
                 isTop = false,
-                isBottom = true,
+                isBottom = false,
                 onClick = { viewModel.showResetConfirm(true) }
+            )
+            SettingsItem(
+                endIcon = null,
+                icon = AppIcons.Delete,
+                title = if (uiState.isDeletingBot) "删除中…" else "删除机器人",
+                subtitle = "永久移除该机器人及关联配置",
+                isDestructive = true,
+                isEnabled = !uiState.isDeletingBot,
+                isTop = false,
+                isBottom = true,
+                onClick = { viewModel.showDeleteConfirm(true) }
             )
 
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    if (uiState.showInstructionSheet) {
+        BotInstructionManageSheet(
+            instructions = uiState.instructions,
+            isLoading = uiState.isLoadingInstructions,
+            isSubmitting = uiState.isSubmittingInstruction,
+            sortDirty = uiState.instructionSortDirty,
+            onDismiss = viewModel::closeInstructionSheet,
+            onMoveInstruction = viewModel::moveInstruction,
+            onSaveSort = viewModel::saveInstructionSort,
+            onSaveInstruction = viewModel::saveInstruction,
+            onDeleteInstruction = viewModel::deleteInstruction
+        )
+    }
+
+    if (uiState.showMenuSheet) {
+        BotMenuManageSheet(
+            menus = uiState.menus,
+            isLoading = uiState.isLoadingMenus,
+            isSubmitting = uiState.isSubmittingMenu,
+            onDismiss = viewModel::closeMenuSheet,
+            onSaveMenu = viewModel::saveMenu,
+            onDeleteMenu = viewModel::deleteMenu
+        )
     }
 
     if (uiState.showResetConfirm) {
@@ -289,6 +382,30 @@ fun BotSettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.showResetConfirm(false) }) { Text("取消") }
+            }
+        )
+    }
+
+    if (uiState.showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { viewModel.showDeleteConfirm(false) },
+            title = { Text("删除机器人？") },
+            text = {
+                Text("删除后「${uiState.name}」将被永久移除，所有群聊中的该机器人与指令均会失效，无法恢复。")
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !uiState.isDeletingBot,
+                    onClick = viewModel::confirmDeleteBot
+                ) {
+                    Text("确认删除", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !uiState.isDeletingBot,
+                    onClick = { viewModel.showDeleteConfirm(false) }
+                ) { Text("取消") }
             }
         )
     }

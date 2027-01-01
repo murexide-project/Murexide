@@ -9,6 +9,7 @@ import com.juhao.murexide.ui.navigation.HomeNavItem
 import com.juhao.murexide.ui.navigation.defaultHomeNavRoutes
 import com.juhao.murexide.ui.navigation.homeNavItems
 
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
@@ -519,10 +520,22 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabSlideDirection(
     }
 }
 
+data class PendingOpenConversation(
+    val chatId: String,
+    val chatType: Int,
+    val chatName: String,
+    val chatAvatar: String,
+    val requestId: Long = System.nanoTime()
+)
+
 class MainActivity : ComponentActivity() {
+
+    private var pendingOpenConversation by mutableStateOf<PendingOpenConversation?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        readOpenConversationIntent(intent)
 
         val accountStorage = AccountStorage.getInstance(this)
         val settingsStorage = SettingsStorage(this)
@@ -549,17 +562,76 @@ class MainActivity : ComponentActivity() {
             setContent {
                 MurexideTheme {
                     Surface(modifier = Modifier.fillMaxSize()) {
-                        MainScreen(account)
+                        MainScreen(
+                            account = account,
+                            pendingOpenConversation = pendingOpenConversation,
+                            onConsumePendingOpenConversation = { pendingOpenConversation = null }
+                        )
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        readOpenConversationIntent(intent)
+    }
+
+    private fun readOpenConversationIntent(intent: Intent?) {
+        val chatId = intent?.getStringExtra(EXTRA_OPEN_CHAT_ID)?.takeIf { it.isNotBlank() } ?: return
+        val chatType = intent.getIntExtra(EXTRA_OPEN_CHAT_TYPE, 1)
+        val chatName = intent.getStringExtra(EXTRA_OPEN_CHAT_NAME).orEmpty()
+        val chatAvatar = intent.getStringExtra(EXTRA_OPEN_CHAT_AVATAR).orEmpty()
+        pendingOpenConversation = PendingOpenConversation(
+            chatId = chatId,
+            chatType = chatType,
+            chatName = chatName,
+            chatAvatar = chatAvatar
+        )
+        intent.removeExtra(EXTRA_OPEN_CHAT_ID)
+        intent.removeExtra(EXTRA_OPEN_CHAT_TYPE)
+        intent.removeExtra(EXTRA_OPEN_CHAT_NAME)
+        intent.removeExtra(EXTRA_OPEN_CHAT_AVATAR)
+    }
+
+    companion object {
+        private const val EXTRA_OPEN_CHAT_ID = "open_chat_id"
+        private const val EXTRA_OPEN_CHAT_TYPE = "open_chat_type"
+        private const val EXTRA_OPEN_CHAT_NAME = "open_chat_name"
+        private const val EXTRA_OPEN_CHAT_AVATAR = "open_chat_avatar"
+
+        fun openConversationInBigScreen(
+            context: Context,
+            chatId: String,
+            chatType: Int,
+            chatName: String,
+            chatAvatar: String
+        ) {
+            val intent = Intent(context, MainActivity::class.java).apply {
+                putExtra(EXTRA_OPEN_CHAT_ID, chatId)
+                putExtra(EXTRA_OPEN_CHAT_TYPE, chatType)
+                putExtra(EXTRA_OPEN_CHAT_NAME, chatName)
+                putExtra(EXTRA_OPEN_CHAT_AVATAR, chatAvatar)
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+            }
+            context.startActivity(intent)
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(account: UserAccount) {
+fun MainScreen(
+    account: UserAccount,
+    pendingOpenConversation: PendingOpenConversation? = null,
+    onConsumePendingOpenConversation: () -> Unit = {}
+) {
     val themeColor by UiState.themeColor
     val token = account.token
     val navController = rememberNavController()
@@ -662,6 +734,39 @@ fun MainScreen(account: UserAccount) {
         if (navItems.none { it.route == route }) {
             navigateTo("conversations")
         }
+    }
+
+    LaunchedEffect(pendingOpenConversation, isBigScreen, bigScreenEnabled) {
+        val target = pendingOpenConversation ?: return@LaunchedEffect
+        val resolved = LocalCache.getCachedConversation(
+            accountId = account.id,
+            chatId = target.chatId,
+            chatType = target.chatType
+        ) ?: ConversationItem(
+            chatId = target.chatId,
+            chatType = target.chatType,
+            name = target.chatName,
+            chatContent = "",
+            timestampMs = System.currentTimeMillis(),
+            avatarUrl = target.chatAvatar
+        )
+        val activeRoute = navController.currentDestination?.route
+        if (activeRoute != null && activeRoute != "conversations") {
+            navigateTo("conversations")
+        }
+        if (isBigScreen && bigScreenEnabled) {
+            currentConversation = resolved
+        } else {
+            ChatActivity.start(
+                context = context,
+                chatId = resolved.chatId,
+                chatType = resolved.chatType,
+                chatName = resolved.displayName,
+                chatAvatar = resolved.avatarUrl,
+                initialUnreadCount = resolved.unreadMessage
+            )
+        }
+        onConsumePendingOpenConversation()
     }
 
     val useWideNavigationRail = bigScreenEnabled && isBigScreen

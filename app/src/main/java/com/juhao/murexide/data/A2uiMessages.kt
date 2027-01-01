@@ -64,8 +64,10 @@ internal fun parseA2uiMessages(content: String): List<String> {
     return elements.flatMap { element ->
         require(element is JsonObject) { "A2UI 消息必须是 JSON 对象" }
         require(element.keys.count { it in a2uiOperations } == 1) { "A2UI 消息操作无效" }
-        val version = element["version"]
-        require(version == null || version == JsonPrimitive(A2UI_VERSION)) {
+        val version = (element["version"] as? JsonPrimitive)?.content
+        require(
+            version == null || version in setOf("1.0", "v1.0", "0.9", "v0.9", "0.9.1", "v0.9.1")
+        ) {
             "暂不支持此 A2UI 协议版本，请使用 1.0"
         }
         val operation = element.keys.single { it in a2uiOperations }
@@ -106,7 +108,12 @@ internal fun parseA2uiMessages(content: String): List<String> {
             )))
             "updateDataModel" -> {
                 require("value" in payload) { "A2UI 数据模型更新缺少 value" }
-                listOf(a2uiRuntimeMessage(operation, payload))
+                val normalizedPayload = if ("path" in payload) {
+                    payload
+                } else {
+                    JsonObject(payload + ("path" to JsonPrimitive("/")))
+                }
+                listOf(a2uiRuntimeMessage(operation, normalizedPayload))
             }
             else -> listOf(a2uiRuntimeMessage(operation, payload))
         }
@@ -126,16 +133,43 @@ private fun JsonElement.toA2uiRuntimeComponents(): JsonArray {
     require(this is JsonArray && isNotEmpty()) { "A2UI 组件列表无效" }
     return JsonArray(map { component ->
         require(component is JsonObject) { "A2UI 组件必须是 JSON 对象" }
-        JsonObject(component.filterKeys { it != "@metadata" }).toA2uiRuntimeValue()
+        val flattened = flattenLegacyComponentObject(component)
+        JsonObject(flattened.filterKeys { it != "@metadata" }).toA2uiRuntimeValue()
     })
+}
+
+private fun flattenLegacyComponentObject(component: JsonObject): JsonObject {
+    val compField = component["component"]
+    if (compField is JsonObject && compField.size == 1) {
+        val (typeName, propsElement) = compField.entries.single()
+        val props = propsElement as? JsonObject ?: JsonObject(emptyMap())
+        val merged = LinkedHashMap<String, JsonElement>()
+        component.forEach { (k, v) ->
+            if (k != "component") merged[k] = v
+        }
+        merged["component"] = JsonPrimitive(typeName)
+        props.forEach { (k, v) -> merged[k] = v }
+        return JsonObject(merged)
+    }
+    return component
 }
 
 private fun JsonElement.toA2uiRuntimeValue(): JsonElement = when (this) {
     is JsonArray -> JsonArray(map { it.toA2uiRuntimeValue() })
     is JsonObject -> {
-        val function = this["@call"]
-        val returnType = function?.let {
-            a2uiFunctionReturnTypes[(it as? JsonPrimitive)?.content] ?: "any"
+        if (size == 1) {
+            this["literalString"]?.let { return it }
+            this["literalNumber"]?.let { return it }
+            this["literalBoolean"]?.let { return it }
+            this["explicitList"]?.let { if (it is JsonArray) return it.toA2uiRuntimeValue() }
+        }
+        val function = this["@call"] ?: this["call"]
+        val returnType = if ("@call" in this || ("call" in this && "returnType" !in this)) {
+            function?.let {
+                a2uiFunctionReturnTypes[(it as? JsonPrimitive)?.content] ?: "any"
+            }
+        } else {
+            null
         }
         val converted = entries.associate { (key, value) ->
             val runtimeKey = when (key) {
@@ -146,25 +180,62 @@ private fun JsonElement.toA2uiRuntimeValue(): JsonElement = when (this) {
                 "@catalogId" -> "catalogId"
                 else -> key
             }
-            runtimeKey to if (runtimeKey == "catalogId") {
-                value.toA2uiRuntimeCatalog()
-            } else {
-                value.toA2uiRuntimeValue()
+            runtimeKey to when (runtimeKey) {
+                "catalogId" -> value.toA2uiRuntimeCatalog()
+                "action" -> value.toA2uiRuntimeAction()
+                else -> value.toA2uiRuntimeValue()
             }
         }.toMutableMap()
-        if (returnType != null) converted["returnType"] = JsonPrimitive(returnType)
-        val event = converted["event"] as? JsonObject
-        event?.get("userMessage")?.let { userMessage ->
-            val context = event["context"] as? JsonObject ?: JsonObject(emptyMap())
-            require(A2UI_USER_MESSAGE_KEY !in context) { "A2UI 事件上下文使用了保留字段" }
-            converted["event"] = JsonObject(
-                event.filterKeys { it != "userMessage" } +
-                    ("context" to JsonObject(context + (A2UI_USER_MESSAGE_KEY to userMessage)))
-            )
+        if ("usageHint" in converted && "variant" !in converted) {
+            converted.remove("usageHint")?.let { converted["variant"] = it }
+        }
+        if (returnType != null && "returnType" !in converted) {
+            converted["returnType"] = JsonPrimitive(returnType)
+        }
+        converted["event"]?.let { rawEvent ->
+            if (rawEvent is JsonObject) {
+                converted["event"] = rawEvent.normalizeA2uiEvent()
+            }
         }
         JsonObject(converted)
     }
     else -> this
+}
+
+private fun JsonElement.toA2uiRuntimeAction(): JsonElement {
+    val converted = toA2uiRuntimeValue()
+    if (converted !is JsonObject) return converted
+    if ("event" in converted || "functionCall" in converted) {
+        return converted
+    }
+    if ("call" in converted) {
+        val callName = (converted["call"] as? JsonPrimitive)?.content
+        val normalizedCall = if ("returnType" in converted) {
+            converted
+        } else {
+            val inferred = a2uiFunctionReturnTypes[callName] ?: "any"
+            JsonObject(converted + ("returnType" to JsonPrimitive(inferred)))
+        }
+        return buildJsonObject {
+            put("functionCall", normalizedCall)
+        }
+    }
+    if ("name" in converted) {
+        return buildJsonObject {
+            put("event", converted.normalizeA2uiEvent())
+        }
+    }
+    return converted
+}
+
+private fun JsonObject.normalizeA2uiEvent(): JsonObject {
+    val userMessage = this["userMessage"] ?: return this
+    val context = this["context"] as? JsonObject ?: JsonObject(emptyMap())
+    require(A2UI_USER_MESSAGE_KEY !in context) { "A2UI 事件上下文使用了保留字段" }
+    return JsonObject(
+        filterKeys { it != "userMessage" } +
+            ("context" to JsonObject(context + (A2UI_USER_MESSAGE_KEY to userMessage)))
+    )
 }
 
 internal fun A2uiClientEventMessage.toMessageButton(): MessageButton {

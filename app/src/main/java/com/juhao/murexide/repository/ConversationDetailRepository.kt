@@ -1,6 +1,7 @@
 package com.juhao.murexide.repository
 
 import com.juhao.murexide.data.ConversationDetail
+import com.juhao.murexide.data.ExtraRemarkItem
 import com.juhao.murexide.data.local.LocalCache
 import com.juhao.murexide.data.UserMedal
 import com.juhao.murexide.network.NetworkClient
@@ -15,6 +16,7 @@ import com.juhao.murexide.proto.user.get_user_send
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -177,6 +179,18 @@ class ConversationDetailRepository(
                         return@use Result.failure(Exception(result.status?.msg ?: "加载失败"))
                     }
                     val d = result.data_
+                    val parsedExtraRemarks = d?.remark_info?.extra_remark
+                        ?.trim()
+                        ?.takeIf { it.startsWith("[") }
+                        ?.let { raw ->
+                            runCatching {
+                                json.decodeFromString(
+                                    ListSerializer(ExtraRemarkItem.serializer()),
+                                    raw
+                                ).filter { it.key.isNotBlank() || it.value.isNotBlank() }
+                            }.getOrDefault(emptyList())
+                        }
+                        .orEmpty()
                     Result.success(
                         ConversationDetail(
                             chatId = chatId,
@@ -192,7 +206,16 @@ class ConversationDetailRepository(
                             ipGeo = d?.ipGeo?.takeIf { it.isNotEmpty() },
                             doNotDisturb = d?.do_not_disturb ?: false,
                             isVip = (d?.is_vip ?: 0) == 1,
+                            vipExpiredTime = d?.vip_expired_time?.takeIf { it > 0L },
+                            banTime = d?.ban_time?.takeIf { it > 0L },
                             gender = d?.profile_info?.gender ?: 3,
+                            birthday = d?.profile_info?.birthday?.takeIf { it > 0L },
+                            city = d?.profile_info?.city?.takeIf { it.isNotBlank() },
+                            district = d?.profile_info?.district?.takeIf { it.isNotBlank() },
+                            address = d?.profile_info?.address?.takeIf { it.isNotBlank() },
+                            remarkName = d?.remark_info?.remark_name?.takeIf { it.isNotBlank() },
+                            remarkPhone = d?.remark_info?.phone_number?.takeIf { it.isNotBlank() },
+                            extraRemarks = parsedExtraRemarks,
                             medals = d?.medal?.map { m ->
                                 UserMedal(
                                     id = m.id,
@@ -225,10 +248,18 @@ class ConversationDetailRepository(
                         return@use Result.failure(Exception(result.status?.msg ?: "加载失败"))
                     }
                     val d = result.data_
+                    val currentAccountId = LocalCache.currentAccountId().orEmpty()
+                    val resolvedPermissionLevel = when {
+                        (d?.permisson_level ?: 0) > 0 -> d?.permisson_level ?: 0
+                        currentAccountId.isNotBlank() && d?.owner == currentAccountId -> 100
+                        currentAccountId.isNotBlank() && d?.admin?.contains(currentAccountId) == true -> 2
+                        else -> 0
+                    }
                     Result.success(
                         ConversationDetail(
                             chatId = chatId,
                             chatType = 2,
+                            groupId = d?.group_id?.takeIf { it.isNotEmpty() } ?: chatId,
                             name = d?.name ?: "",
                             avatarUrl = d?.avatar_url ?: "",
                             introduction = d?.introduction ?: "",
@@ -240,8 +271,11 @@ class ConversationDetailRepository(
                             myGroupNickname = d?.my_group_nickname?.takeIf { it.isNotEmpty() },
                             isPrivate = (d?.private_ ?: 0) == 1,
                             isGag = d?.is_gag ?: false,
+                            gagUntilTimestamp = d?.gag_until_timestamp?.takeIf { it != 0L },
+                            autoDeleteMessage = d?.auto_delete_message ?: 0L,
+                            recommendation = (d?.recommandation ?: 0) == 1,
                             doNotDisturb = (d?.do_not_disturb ?: 0) == 1,
-                            permissionLevel = d?.permisson_level ?: 0,
+                            permissionLevel = resolvedPermissionLevel,
                             directJoin = (d?.direct_join ?: 0) == 1,
                             historyMsg = (d?.history_msg ?: 0) == 1,
                             hideGroupMembers = (d?.hide_group_members ?: 0L) == 1L,

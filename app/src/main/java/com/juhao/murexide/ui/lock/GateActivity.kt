@@ -164,7 +164,9 @@ private fun GateContent(
                     state = pinState,
                     inputTransformation = {
                         val filtered = asCharSequence().filter { it.isDigit() }.take(12)
-                        if (asCharSequence().toString() != filtered) replace(0, length, filtered)
+                        if (asCharSequence().toString() != filtered.toString()) {
+                            replace(0, length, filtered)
+                        }
                         error = null
                     },
                     label = { Text("密码") },

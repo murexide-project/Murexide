@@ -85,3 +85,8 @@ message bot_stop_send {
     int64 operation = 3;            // 操作类型：0-启用机器人，1-停用机器人
 }
 
+message bot_stop {
+    Status status = 1;
+}
+
+

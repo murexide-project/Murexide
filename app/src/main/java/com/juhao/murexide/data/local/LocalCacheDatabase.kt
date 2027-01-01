@@ -256,6 +256,32 @@ interface MessageCacheDao {
     @Query("SELECT MAX(updateTimestamp) FROM cached_messages WHERE accountId = :accountId AND chatId = :chatId AND chatType = :chatType")
     suspend fun latestUpdateTimestamp(accountId: String, chatId: String, chatType: Int): Long?
 
+    @Query(
+        "SELECT m.*, s.name AS senderName, s.avatarUrl AS senderAvatarUrl, s.tagsJson AS senderTagsJson " +
+            "FROM cached_messages m LEFT JOIN cached_message_senders s " +
+            "ON m.accountId = s.accountId AND m.chatType = s.chatType AND m.chatId = s.chatId " +
+            "AND m.senderType = s.senderType AND m.senderId = s.senderId " +
+            "WHERE m.accountId = :accountId AND m.chatId = :chatId AND m.chatType = :chatType " +
+            "ORDER BY m.timestamp DESC, m.msgSeq DESC, m.msgId DESC LIMIT :limit"
+    )
+    suspend fun getAllConversationMessages(
+        accountId: String,
+        chatId: String,
+        chatType: Int,
+        limit: Int
+    ): List<CachedMessageRow>
+
+    @Query(
+        "SELECT * FROM cached_message_senders " +
+            "WHERE accountId = :accountId AND chatId = :chatId AND chatType = :chatType " +
+            "ORDER BY name ASC"
+    )
+    suspend fun getConversationSenders(
+        accountId: String,
+        chatId: String,
+        chatType: Int
+    ): List<CachedMessageSenderEntity>
+
     @Query("SELECT msgId FROM cached_messages WHERE accountId = :accountId AND chatId = :chatId AND chatType = :chatType ORDER BY timestamp ASC, msgSeq ASC LIMIT -1 OFFSET :keep")
     suspend fun oldestMessageIdsAfter(accountId: String, chatId: String, chatType: Int, keep: Int): List<String>
 

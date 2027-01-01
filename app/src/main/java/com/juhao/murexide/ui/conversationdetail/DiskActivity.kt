@@ -6,43 +6,35 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.juhao.murexide.datastore.AccountStorage
+import com.juhao.murexide.datastore.UserAccount
 import com.juhao.murexide.ui.components.AppLoadingIndicator
 import com.juhao.murexide.ui.theme.MurexideTheme
 import kotlinx.coroutines.launch
 
 class DiskActivity : ComponentActivity() {
-    private var token: String = ""
-    private var chatId: String = ""
-    private var canManage: Boolean = false
-    private val tokenState = mutableStateOf<String?>(null)
-
-    private val viewModel: DiskViewModel by viewModels {
-        object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                DiskViewModel(token, chatId) as T
-        }
-    }
+    private val accountState = mutableStateOf<UserAccount?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        chatId = intent.getStringExtra(EXTRA_CHAT_ID).orEmpty()
-        canManage = intent.getBooleanExtra(EXTRA_CAN_MANAGE, false)
+        val chatId = intent.getStringExtra(EXTRA_CHAT_ID).orEmpty()
+        val canManage = intent.getBooleanExtra(EXTRA_CAN_MANAGE, false)
+
         setContent {
             MurexideTheme {
-                val loadedToken = tokenState.value
-                if (loadedToken == null) {
+                val account = accountState.value
+                if (account == null) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
@@ -50,18 +42,36 @@ class DiskActivity : ComponentActivity() {
                         AppLoadingIndicator()
                     }
                 } else {
+                    val diskViewModel: DiskViewModel = viewModel(
+                        key = "disk_${account.id}_$chatId",
+                        factory = remember(account.id, account.token, chatId, canManage) {
+                            object : ViewModelProvider.Factory {
+                                @Suppress("UNCHECKED_CAST")
+                                override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                                    DiskViewModel(
+                                        token = account.token,
+                                        chatId = chatId,
+                                        initialCanManage = canManage,
+                                        initialCurrentUserId = account.id
+                                    ) as T
+                            }
+                        }
+                    )
                     DiskScreen(
-                        viewModel = viewModel,
-                        token = loadedToken,
-                        canManage = canManage,
+                        viewModel = diskViewModel,
                         onBack = { finish() }
                     )
                 }
             }
         }
+
         lifecycleScope.launch {
-            token = AccountStorage.getInstance(this@DiskActivity).getCurrentToken().orEmpty()
-            tokenState.value = token
+            val account = AccountStorage.getInstance(this@DiskActivity).getCurrentUserInfo()
+            if (account == null || account.token.isBlank()) {
+                finish()
+                return@launch
+            }
+            accountState.value = account
         }
     }
 

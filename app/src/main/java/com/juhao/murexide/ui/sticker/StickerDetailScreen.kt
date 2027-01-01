@@ -68,7 +68,6 @@ fun StickerDetailScreen(
     var stickerToDelete by remember { mutableStateOf<StickerItem?>(null) }
     var showMenu by remember { mutableStateOf(false) }
     var stickerNameInput by remember { mutableStateOf("") }
-    val stickerNameState = rememberSyncedTextFieldState(stickerNameInput) { stickerNameInput = it }
 
     LaunchedEffect(Unit) {
         viewModel.toast.collect { snackbarHostState.showSnackbar(it) }
@@ -322,6 +321,7 @@ fun StickerDetailScreen(
     }
 
     if (pendingUpload != null) {
+        val stickerNameState = rememberSyncedTextFieldState(stickerNameInput) { stickerNameInput = it }
         AlertDialog(
             onDismissRequest = {
                 if (!state.isSubmitting) {

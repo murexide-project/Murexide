@@ -4,9 +4,14 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.juhao.murexide.data.GroupMember
+import com.juhao.murexide.data.local.LocalCache
 import com.juhao.murexide.repository.ConversationDetailRepository
+import com.juhao.murexide.repository.GroupMemberRepository
 import com.juhao.murexide.repository.GroupRepository
 import com.juhao.murexide.utils.QiniuUploader
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -32,12 +37,27 @@ data class GroupSettingsUiState(
     val limitedMsgType: Set<Int> = emptySet(), // 被限制的消息类型
     val denyMembersUploadToGroupDisk: Boolean = false,
     val groupCode: String = "",
+    val isMuteAll: Boolean = false,
+    val autoDeleteMessageSeconds: Long = 0L,
+    val recommendation: Boolean = false,
+    val isSavingMuteAll: Boolean = false,
+    val isSavingAutoDelete: Boolean = false,
+    val isSavingRecommendation: Boolean = false,
     val isSavingDenyUpload: Boolean = false,
     val isSavingMsgTypeLimit: Boolean = false,
     val isSavingGroupCode: Boolean = false,
     val isUploadingAvatar: Boolean = false,
     val uploadProgress: Float = 0f,
-    val isSaving: Boolean = false
+    val isSaving: Boolean = false,
+    // 转让群主与解散群聊
+    val showTransferSheet: Boolean = false,
+    val transferMembers: List<GroupMember> = emptyList(),
+    val transferKeyword: String = "",
+    val isLoadingTransferMembers: Boolean = false,
+    val transferTarget: GroupMember? = null,
+    val isTransferringOwner: Boolean = false,
+    val showDismissConfirm: Boolean = false,
+    val isDismissingGroup: Boolean = false
 ) {
     val isOwner: Boolean get() = permissionLevel == 100
     val canManage: Boolean get() = permissionLevel >= 2
@@ -49,7 +69,8 @@ class GroupSettingsViewModel(
     fallbackName: String = "",
     fallbackAvatar: String = "",
     private val repository: ConversationDetailRepository = ConversationDetailRepository(),
-    private val groupRepository: GroupRepository = GroupRepository()
+    private val groupRepository: GroupRepository = GroupRepository(),
+    private val memberRepository: GroupMemberRepository = GroupMemberRepository()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -60,9 +81,12 @@ class GroupSettingsViewModel(
     private val _events = MutableSharedFlow<GroupSettingsEvent>()
     val events: SharedFlow<GroupSettingsEvent> = _events.asSharedFlow()
 
+    private var transferSearchJob: Job? = null
+
     sealed class GroupSettingsEvent {
         data class ShowToast(val message: String) : GroupSettingsEvent()
         object Saved : GroupSettingsEvent()
+        object GroupDismissed : GroupSettingsEvent()
     }
 
     init {
@@ -74,6 +98,11 @@ class GroupSettingsViewModel(
             _uiState.update { it.copy(isLoading = true) }
             repository.getDetail(token, groupId, 2)
                 .onSuccess { d ->
+                    val nowSec = System.currentTimeMillis() / 1000L
+                    val gagUntil = d.gagUntilTimestamp ?: 0L
+                    val muteAllActive = gagUntil == -1L ||
+                        (gagUntil in 1L..9_999_999_999L && gagUntil > nowSec) ||
+                        (gagUntil >= 10_000_000_000L && gagUntil > System.currentTimeMillis())
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -90,7 +119,10 @@ class GroupSettingsViewModel(
                             permissionLevel = d.permissionLevel,
                             limitedMsgType = parseMsgTypes(d.limitedMsgType),
                             denyMembersUploadToGroupDisk = d.denyMembersUploadToGroupDisk,
-                            groupCode = d.groupCode ?: ""
+                            groupCode = d.groupCode ?: "",
+                            isMuteAll = muteAllActive,
+                            autoDeleteMessageSeconds = d.autoDeleteMessage,
+                            recommendation = d.recommendation
                         )
                     }
                 }
@@ -233,6 +265,188 @@ class GroupSettingsViewModel(
                 _uiState.update { it.copy(isSaving = false) }
                 _events.emit(GroupSettingsEvent.ShowToast(e.message ?: "保存失败"))
             }
+        }
+    }
+
+    fun toggleMuteAll(value: Boolean) {
+        val state = _uiState.value
+        if (!state.canManage || state.isSavingMuteAll) return
+        _uiState.update { it.copy(isMuteAll = value, isSavingMuteAll = true) }
+        viewModelScope.launch {
+            groupRepository.setGroupGagAll(token, groupId, value)
+                .onSuccess {
+                    _uiState.update { it.copy(isSavingMuteAll = false) }
+                    _events.emit(
+                        GroupSettingsEvent.ShowToast(if (value) "已开启全员禁言" else "已关闭全员禁言")
+                    )
+                }
+                .onFailure { e ->
+                    _uiState.update {
+                        it.copy(isMuteAll = state.isMuteAll, isSavingMuteAll = false)
+                    }
+                    _events.emit(GroupSettingsEvent.ShowToast(e.message ?: "设置失败"))
+                }
+        }
+    }
+
+    fun setAutoDeleteTimer(seconds: Long) {
+        val state = _uiState.value
+        if (!state.isOwner || state.isSavingAutoDelete || state.autoDeleteMessageSeconds == seconds) return
+        _uiState.update { it.copy(autoDeleteMessageSeconds = seconds, isSavingAutoDelete = true) }
+        viewModelScope.launch {
+            groupRepository.setAutoDeleteMessage(token, groupId, seconds)
+                .onSuccess {
+                    _uiState.update { it.copy(isSavingAutoDelete = false) }
+                    _events.emit(GroupSettingsEvent.ShowToast("消息自动销毁设置已保存"))
+                }
+                .onFailure { e ->
+                    _uiState.update {
+                        it.copy(
+                            autoDeleteMessageSeconds = state.autoDeleteMessageSeconds,
+                            isSavingAutoDelete = false
+                        )
+                    }
+                    _events.emit(GroupSettingsEvent.ShowToast(e.message ?: "设置失败"))
+                }
+        }
+    }
+
+    fun toggleRecommendation(value: Boolean) {
+        val state = _uiState.value
+        if (!state.isOwner || state.isSavingRecommendation) return
+        _uiState.update { it.copy(recommendation = value, isSavingRecommendation = true) }
+        viewModelScope.launch {
+            groupRepository.setGroupRecommendation(token, groupId, value)
+                .onSuccess {
+                    _uiState.update { it.copy(isSavingRecommendation = false) }
+                    _events.emit(
+                        GroupSettingsEvent.ShowToast(if (value) "已加入群推荐" else "已取消群推荐")
+                    )
+                }
+                .onFailure { e ->
+                    _uiState.update {
+                        it.copy(recommendation = state.recommendation, isSavingRecommendation = false)
+                    }
+                    _events.emit(GroupSettingsEvent.ShowToast(e.message ?: "设置失败"))
+                }
+        }
+    }
+
+    fun openTransferOwnerSheet() {
+        val state = _uiState.value
+        if (!state.isOwner || state.isTransferringOwner) return
+        _uiState.update {
+            it.copy(
+                showTransferSheet = true,
+                transferKeyword = "",
+                isLoadingTransferMembers = true
+            )
+        }
+        loadTransferMembers("")
+    }
+
+    fun closeTransferOwnerSheet() {
+        if (_uiState.value.isTransferringOwner) return
+        transferSearchJob?.cancel()
+        _uiState.update {
+            it.copy(showTransferSheet = false, transferTarget = null, transferKeyword = "")
+        }
+    }
+
+    fun searchTransferMembers(keyword: String) {
+        _uiState.update { it.copy(transferKeyword = keyword) }
+        transferSearchJob?.cancel()
+        transferSearchJob = viewModelScope.launch {
+            delay(280)
+            loadTransferMembers(keyword)
+        }
+    }
+
+    private fun loadTransferMembers(keyword: String) {
+        _uiState.update { it.copy(isLoadingTransferMembers = true) }
+        viewModelScope.launch {
+            memberRepository.listMembers(
+                token = token,
+                groupId = groupId,
+                page = 1,
+                size = 100,
+                keywords = keyword.trim()
+            ).onSuccess { list ->
+                val candidates = list.filter { it.permissionLevel != 100 }
+                _uiState.update {
+                    it.copy(isLoadingTransferMembers = false, transferMembers = candidates)
+                }
+            }.onFailure { e ->
+                _uiState.update { it.copy(isLoadingTransferMembers = false) }
+                _events.emit(GroupSettingsEvent.ShowToast(e.message ?: "加载成员失败"))
+            }
+        }
+    }
+
+    fun requestTransferTo(member: GroupMember) {
+        if (!_uiState.value.isOwner || _uiState.value.isTransferringOwner) return
+        _uiState.update { it.copy(transferTarget = member) }
+    }
+
+    fun cancelTransferConfirm() {
+        if (_uiState.value.isTransferringOwner) return
+        _uiState.update { it.copy(transferTarget = null) }
+    }
+
+    fun confirmTransferOwner() {
+        val target = _uiState.value.transferTarget ?: return
+        if (!_uiState.value.isOwner || _uiState.value.isTransferringOwner) return
+        _uiState.update { it.copy(isTransferringOwner = true) }
+        viewModelScope.launch {
+            groupRepository.transferGroupOwner(token, groupId, target.userId)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            isTransferringOwner = false,
+                            showTransferSheet = false,
+                            transferTarget = null,
+                            permissionLevel = 0
+                        )
+                    }
+                    _events.emit(GroupSettingsEvent.ShowToast("已将群主转让给 ${target.name}"))
+                    loadDetail()
+                }
+                .onFailure { e ->
+                    _uiState.update { it.copy(isTransferringOwner = false) }
+                    _events.emit(GroupSettingsEvent.ShowToast(e.message ?: "转让群主失败"))
+                }
+        }
+    }
+
+    fun requestDismissGroup() {
+        if (!_uiState.value.isOwner || _uiState.value.isDismissingGroup) return
+        _uiState.update { it.copy(showDismissConfirm = true) }
+    }
+
+    fun cancelDismissGroup() {
+        if (_uiState.value.isDismissingGroup) return
+        _uiState.update { it.copy(showDismissConfirm = false) }
+    }
+
+    fun confirmDismissGroup() {
+        if (!_uiState.value.isOwner || _uiState.value.isDismissingGroup) return
+        _uiState.update { it.copy(isDismissingGroup = true) }
+        viewModelScope.launch {
+            groupRepository.dismissGroup(token, groupId)
+                .onSuccess {
+                    LocalCache.currentAccountId()?.let { accountId ->
+                        LocalCache.removeConversation(accountId, groupId, 2)
+                    }
+                    _uiState.update {
+                        it.copy(isDismissingGroup = false, showDismissConfirm = false)
+                    }
+                    _events.emit(GroupSettingsEvent.ShowToast("群聊已解散"))
+                    _events.emit(GroupSettingsEvent.GroupDismissed)
+                }
+                .onFailure { e ->
+                    _uiState.update { it.copy(isDismissingGroup = false) }
+                    _events.emit(GroupSettingsEvent.ShowToast(e.message ?: "解散群聊失败"))
+                }
         }
     }
 }

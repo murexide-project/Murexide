@@ -93,6 +93,7 @@ fun PostDetailScreen(
     var replyRootId by remember { mutableStateOf(0) }
     var showRewardPostDialog by remember { mutableStateOf(false) }
     var rewardCommentTarget by remember { mutableStateOf<CommentItem?>(null) }
+    var deleteCommentTarget by remember { mutableStateOf<CommentItem?>(null) }
 
     LaunchedEffect(uiState.commentError) {
         uiState.commentError?.let {
@@ -254,6 +255,43 @@ fun PostDetailScreen(
                     } else {
                         Toast.makeText(context, error ?: "打赏失败", Toast.LENGTH_SHORT).show()
                     }
+                }
+            }
+        )
+    }
+
+    deleteCommentTarget?.let { target ->
+        val isDeleting = target.id in uiState.deletingCommentIds
+        AlertDialog(
+            onDismissRequest = { if (!isDeleting) deleteCommentTarget = null },
+            title = { Text("删除评论") },
+            text = { Text("确定要删除这条评论吗？此操作不可撤销。") },
+            confirmButton = {
+                TextButton(
+                    enabled = !isDeleting,
+                    onClick = {
+                        viewModel.deleteComment(target.id) { success, error ->
+                            if (success) {
+                                deleteCommentTarget = null
+                                Toast.makeText(context, "评论已删除", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(context, error ?: "删除失败", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text(if (isDeleting) "删除中…" else "删除")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !isDeleting,
+                    onClick = { deleteCommentTarget = null }
+                ) {
+                    Text("取消")
                 }
             }
         )
@@ -509,12 +547,20 @@ fun PostDetailScreen(
 
                         items(uiState.comments, key = { it.id }) { comment ->
                             CommentThread(
+                                modifier = Modifier.animateItem(),
                                 comment = comment,
                                 replyState = uiState.replyStates[comment.id],
                                 likingCommentIds = uiState.likingCommentIds,
+                                deletingCommentIds = uiState.deletingCommentIds,
+                                canDeleteComment = { target ->
+                                    uiState.isBaManager ||
+                                        uiState.isManageEnabled ||
+                                        (uiState.currentUserId.isNotBlank() && target.senderId == uiState.currentUserId)
+                                },
                                 onLikeClick = viewModel::toggleCommentLike,
                                 onLoadReplies = { viewModel.loadReplies(comment.id) },
                                 onRewardClick = { rewardCommentTarget = it },
+                                onDeleteClick = { deleteCommentTarget = it },
                                 onReplyClick = { target ->
                                     replyToComment = target
                                     replyRootId = comment.id
@@ -978,21 +1024,27 @@ private fun CommentThread(
     comment: CommentItem,
     replyState: CommentRepliesState?,
     likingCommentIds: Set<Int>,
+    deletingCommentIds: Set<Int>,
+    canDeleteComment: (CommentItem) -> Boolean,
     onLikeClick: (Int) -> Unit,
     onLoadReplies: () -> Unit,
     onRewardClick: (CommentItem) -> Unit,
-    onReplyClick: (CommentItem) -> Unit
+    onDeleteClick: (CommentItem) -> Unit,
+    onReplyClick: (CommentItem) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val replies = remember(comment.replies, replyState?.replies, replyState?.page) {
         flattenReplies(if (replyState != null && replyState.page > 0) replyState.replies else comment.replies)
     }
-    Column {
+    Column(modifier = modifier) {
         CommentRow(
             comment = comment,
             onReplyClick = { onReplyClick(comment) },
             onLikeClick = { onLikeClick(comment.id) },
             onRewardClick = { onRewardClick(comment) },
-            isLiking = comment.id in likingCommentIds
+            onDeleteClick = if (canDeleteComment(comment)) ({ onDeleteClick(comment) }) else null,
+            isLiking = comment.id in likingCommentIds,
+            isDeleting = comment.id in deletingCommentIds
         )
         replies.forEach { reply ->
             key(reply.id) {
@@ -1001,7 +1053,9 @@ private fun CommentThread(
                     onReplyClick = { onReplyClick(reply) },
                     onLikeClick = { onLikeClick(reply.id) },
                     onRewardClick = { onRewardClick(reply) },
+                    onDeleteClick = if (canDeleteComment(reply)) ({ onDeleteClick(reply) }) else null,
                     isLiking = reply.id in likingCommentIds,
+                    isDeleting = reply.id in deletingCommentIds,
                     isNested = true
                 )
             }
@@ -1035,7 +1089,9 @@ private fun CommentRow(
     onReplyClick: () -> Unit,
     onLikeClick: () -> Unit,
     onRewardClick: () -> Unit,
+    onDeleteClick: (() -> Unit)? = null,
     isLiking: Boolean,
+    isDeleting: Boolean = false,
     isNested: Boolean = false
 ) {
     val context = LocalContext.current
@@ -1122,6 +1178,14 @@ private fun CommentRow(
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    if (onDeleteClick != null) {
+                        Text(
+                            text = if (isDeleting) "删除中" else "删除",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.clickable(enabled = !isDeleting, onClick = onDeleteClick)
                         )
                     }
                 }

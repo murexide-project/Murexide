@@ -348,6 +348,49 @@ class CommunityRepository(
         }
     }
 
+    /** 查看自己收藏的文章 (/v1/community/posts/my-collect-list) */
+    suspend fun getMyCollectedPosts(size: Int = 20, page: Int = 1): Result<PostListData> {
+        return withContext(Dispatchers.IO) {
+            val paths = listOf(
+                "/v1/community/posts/my-collect-list",
+                "/v1/community/posts/collect-list"
+            )
+            var lastFailure: Result<PostListData> = Result.failure(Exception("获取收藏文章失败"))
+            for (path in paths) {
+                try {
+                    val params = buildJsonObject {
+                        put("size", size)
+                        put("page", page)
+                    }
+                    val requestBody = json.encodeToString(params).toRequestBody("application/json".toMediaType())
+                    val httpRequest = Request.Builder()
+                        .url("$baseUrl$path")
+                        .post(requestBody)
+                        .header("token", token)
+                        .build()
+
+                    val attempt = client.newCall(httpRequest).execute().use { response ->
+                        if (response.isSuccessful) {
+                            val result = json.decodeFromString<PostListResponse>(response.body.string())
+                            if (result.code == 1) {
+                                Result.success(result.data ?: PostListData(emptyList(), 0))
+                            } else {
+                                Result.failure(Exception(result.msg.ifEmpty { "获取收藏文章失败" }))
+                            }
+                        } else {
+                            Result.failure(Exception("HTTP error: ${response.code}"))
+                        }
+                    }
+                    if (attempt.isSuccess) return@withContext attempt
+                    lastFailure = attempt
+                } catch (e: Exception) {
+                    lastFailure = Result.failure(e)
+                }
+            }
+            lastFailure
+        }
+    }
+
     suspend fun getBaInfo(baId: Int): Result<BaDetail> {
         return withContext(Dispatchers.IO) {
             try {
@@ -815,6 +858,51 @@ class CommunityRepository(
             } catch (e: Exception) {
                 Result.failure(e)
             }
+        }
+    }
+
+    /** 删除评论 (/v1/community/comment/delete) */
+    suspend fun deleteComment(commentId: Int, postId: Int = 0): Result<Boolean> {
+        return withContext(Dispatchers.IO) {
+            val paths = listOf(
+                "/v1/community/comment/delete",
+                "/v1/community/comment/comment-delete"
+            )
+            var lastError: Exception = Exception("删除评论失败")
+            for (path in paths) {
+                try {
+                    val params = buildJsonObject {
+                        put("id", commentId)
+                        put("commentId", commentId)
+                        if (postId > 0) put("postId", postId)
+                    }
+                    val requestBody = json.encodeToString(params).toRequestBody("application/json".toMediaType())
+                    val httpRequest = Request.Builder()
+                        .url("$baseUrl$path")
+                        .post(requestBody)
+                        .header("token", token)
+                        .build()
+
+                    val ok = client.newCall(httpRequest).execute().use { response ->
+                        if (response.isSuccessful) {
+                            val result = json.decodeFromString<BaseResponse>(response.body.string())
+                            if (result.code == 1) {
+                                true
+                            } else {
+                                lastError = Exception(result.msg.ifEmpty { "删除评论失败" })
+                                false
+                            }
+                        } else {
+                            lastError = Exception("HTTP error: ${response.code}")
+                            false
+                        }
+                    }
+                    if (ok) return@withContext Result.success(true)
+                } catch (e: Exception) {
+                    lastError = e
+                }
+            }
+            Result.failure(lastError)
         }
     }
 

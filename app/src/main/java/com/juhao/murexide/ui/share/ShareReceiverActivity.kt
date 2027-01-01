@@ -15,25 +15,34 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.juhao.murexide.MainActivity
+import com.juhao.murexide.MyApplication
+import com.juhao.murexide.data.ContactGroup
 import com.juhao.murexide.data.ConversationItem
 import com.juhao.murexide.data.MessageContent
 import com.juhao.murexide.data.MessageItem
+import com.juhao.murexide.data.StickyItem
 import com.juhao.murexide.data.local.LocalCache
-import com.juhao.murexide.MyApplication
 import com.juhao.murexide.datastore.AccountStorage
+import com.juhao.murexide.datastore.SettingsStorage
+import com.juhao.murexide.repository.ConversationRepository
 import com.juhao.murexide.repository.ForwardReceiveRequest
+import com.juhao.murexide.repository.FriendRepository
 import com.juhao.murexide.repository.MessageRepository
 import com.juhao.murexide.ui.chat.ChatActivity
 import com.juhao.murexide.ui.components.AppLoadingIndicator
@@ -41,13 +50,17 @@ import com.juhao.murexide.ui.components.Avatar
 import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AutoMirroredIcon
 import com.juhao.murexide.ui.theme.MurexideTheme
+import com.juhao.murexide.ui.theme.UiCache
 import com.juhao.murexide.utils.QiniuUploader
 import com.juhao.murexide.utils.splitfile.SplitFileTransfer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 
 sealed class SharePayload {
@@ -59,6 +72,13 @@ sealed class SharePayload {
     data class Video(val uri: Uri) : SharePayload()
     data class File(val uri: Uri) : SharePayload()
     data class Multiple(val items: List<SharePayload>) : SharePayload()
+}
+
+private enum class ShareTargetFilter(val label: String, val chatType: Int?) {
+    ALL("全部", null),
+    GROUP("群聊", 2),
+    USER("私聊", 1),
+    BOT("机器人", 3)
 }
 
 private data class ShareTarget(
@@ -117,17 +137,19 @@ class ShareReceiverActivity : ComponentActivity() {
         }
 
         setContent {
-            MurexideTheme {
+            // Disable window backdrop/RenderEffect when hosted inside another app's task
+            // to avoid rendering stalls on Android 12+ system share transitions.
+            MurexideTheme(windowBackdrop = false) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    val payload = payloadState.value
+                    val currentPayload = payloadState.value
                     val accountId = accountIdState.value
                     val token = tokenState.value
-                    if (payload != null && accountId != null && token != null) {
+                    if (currentPayload != null && accountId != null && token != null) {
                         ShareTargetScreen(
-                            payload = payload,
+                            payload = currentPayload,
                             accountId = accountId,
                             token = token,
                             onDismiss = { finish() }
@@ -157,25 +179,56 @@ class ShareReceiverActivity : ComponentActivity() {
         else -> null
     }
 
+    private fun extractSharedText(intent: Intent): Pair<String, Boolean>? {
+        val type = intent.type.orEmpty()
+        val htmlExtra = intent.getStringExtra(Intent.EXTRA_HTML_TEXT)?.takeIf { it.isNotBlank() }
+        val textExtra = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() }
+            ?: intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }
+        val clipText = runCatching {
+            val clip = intent.clipData ?: return@runCatching null
+            buildString {
+                for (i in 0 until clip.itemCount) {
+                    val part = clip.getItemAt(i)?.coerceToText(this@ShareReceiverActivity)?.toString()
+                    if (!part.isNullOrBlank()) {
+                        if (isNotEmpty()) append('\n')
+                        append(part)
+                    }
+                }
+            }.takeIf { it.isNotBlank() }
+        }.getOrNull()
+        val subjectExtra = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.takeIf { it.isNotBlank() }
+
+        return when {
+            type == "text/html" && !htmlExtra.isNullOrBlank() -> htmlExtra to true
+            type == "text/html" && !textExtra.isNullOrBlank() -> textExtra to true
+            !textExtra.isNullOrBlank() -> textExtra to false
+            !clipText.isNullOrBlank() -> clipText to false
+            !htmlExtra.isNullOrBlank() -> htmlExtra to true
+            !subjectExtra.isNullOrBlank() -> subjectExtra to false
+            else -> null
+        }
+    }
+
     private fun parseSingle(intent: Intent): SharePayload? {
-        val type = intent.type ?: return null
-        val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+        val type = intent.type.orEmpty()
         @Suppress("DEPRECATION")
         val uri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
         } else {
             intent.getParcelableExtra(Intent.EXTRA_STREAM)
-        }
+        } ?: runCatching {
+            intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+        }.getOrNull()
+
+        val sharedText = extractSharedText(intent)
 
         return when {
-            type == "text/html" && !text.isNullOrBlank() ->
-                SharePayload.Text(text, isHtml = true)
-            type.startsWith("text/") && !text.isNullOrBlank() ->
-                SharePayload.Text(text, isHtml = false)
+            type.startsWith("text/") && sharedText != null ->
+                SharePayload.Text(sharedText.first, isHtml = sharedText.second)
             type.startsWith("image/") && uri != null -> SharePayload.Images(listOf(uri))
             type.startsWith("video/") && uri != null -> SharePayload.Video(uri)
             uri != null -> SharePayload.File(uri)
-            !text.isNullOrBlank() -> SharePayload.Text(text, isHtml = false)
+            sharedText != null -> SharePayload.Text(sharedText.first, isHtml = sharedText.second)
             else -> null
         }
     }
@@ -187,9 +240,12 @@ class ShareReceiverActivity : ComponentActivity() {
         } else {
             intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
         }
-        if (uris.isNullOrEmpty()) return null
-
         val type = intent.type.orEmpty()
+        if (uris.isNullOrEmpty()) {
+            val sharedText = extractSharedText(intent)
+            return sharedText?.let { SharePayload.Text(it.first, isHtml = it.second) }
+        }
+
         return when {
             type.startsWith("image/") -> SharePayload.Images(uris)
             type.startsWith("video/") && uris.size == 1 -> SharePayload.Video(uris.first())
@@ -207,14 +263,92 @@ private fun ShareTargetScreen(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val settingsStorage = remember { SettingsStorage(context.applicationContext) }
+    val bigScreenEnabled by settingsStorage.bigScreenFlow.collectAsStateWithLifecycle(initialValue = true)
+    val isBigScreenMode = configuration.screenWidthDp >= 600 && bigScreenEnabled
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
-    val conversations by LocalCache.observeConversations(accountId)
+
+    // CRITICAL: remember Room Flow instances per accountId so recompositions
+    // never recreate SQLite queries on every animation/input frame.
+    val cachedConversationsFlow = remember(accountId) {
+        LocalCache.observeConversations(accountId)
+    }
+    val cachedStickyFlow = remember(accountId) {
+        LocalCache.observeSticky(accountId)
+    }
+    val cachedConversations by cachedConversationsFlow
         .collectAsStateWithLifecycle(initialValue = emptyList<ConversationItem>())
+    val cachedSticky by cachedStickyFlow
+        .collectAsStateWithLifecycle(initialValue = emptyList<StickyItem>())
+
+    val uiCachedConversations by UiCache.conversation
+    val uiCachedSticky by UiCache.stickyConversations
+
+    var remoteConversations by remember(accountId) { mutableStateOf<List<ConversationItem>>(emptyList()) }
+    var remoteSticky by remember(accountId) { mutableStateOf<List<StickyItem>>(emptyList()) }
+    var addressBookGroups by remember(accountId) { mutableStateOf<List<ContactGroup>>(emptyList()) }
+    var loadingRemote by remember(accountId) { mutableStateOf(true) }
+    var reloadTick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(accountId, token, reloadTick) {
+        loadingRemote = true
+        val convRepo = ConversationRepository()
+        val friendRepo = FriendRepository()
+        try {
+            supervisorScope {
+                val convDeferred = async {
+                    convRepo.getConversationList(token).getOrNull()
+                }
+                val stickyDeferred = async {
+                    convRepo.getStickyList(token, accountId).getOrNull()
+                }
+                val bookDeferred = async {
+                    friendRepo.getAddressBook(token).getOrNull()
+                }
+                convDeferred.await()?.let { list ->
+                    remoteConversations = list
+                }
+                stickyDeferred.await()?.let { list ->
+                    remoteSticky = list
+                }
+                bookDeferred.await()?.let { groups ->
+                    addressBookGroups = groups
+                }
+            }
+        } catch (_: CancellationException) {
+            // Cancelled when Activity closes or reloads
+        } catch (_: Throwable) {
+            // Keep cached/partial results without blocking UI
+        } finally {
+            loadingRemote = false
+        }
+    }
+
+    val allTargets = remember(
+        remoteConversations,
+        cachedConversations,
+        uiCachedConversations,
+        remoteSticky,
+        cachedSticky,
+        uiCachedSticky,
+        addressBookGroups
+    ) {
+        mergeShareTargets(
+            remoteConversations = remoteConversations,
+            cachedConversations = cachedConversations,
+            uiCachedConversations = uiCachedConversations,
+            stickyItems = remoteSticky.ifEmpty { cachedSticky.ifEmpty { uiCachedSticky } },
+            contactGroups = addressBookGroups
+        )
+    }
 
     var query by remember { mutableStateOf("") }
+    var selectedFilter by remember { mutableStateOf(ShareTargetFilter.ALL) }
     var selectedKeys by remember { mutableStateOf<List<String>>(emptyList()) }
     var sending by remember { mutableStateOf(false) }
-    var progress by remember { mutableStateOf(0f) }
+    var activeJob by remember { mutableStateOf<Job?>(null) }
+    var progress by remember { mutableFloatStateOf(0f) }
     var progressText by remember { mutableStateOf("") }
     var shareResult by remember { mutableStateOf<ShareDispatchResult?>(null) }
 
@@ -224,17 +358,46 @@ private fun ShareTargetScreen(
         label = "share_progress"
     )
 
-    val filtered = remember(conversations, query) {
-        if (query.isBlank()) conversations
-        else conversations.filter { it.displayName.contains(query, ignoreCase = true) }
+    val filtered = remember(allTargets, query, selectedFilter) {
+        val typeFiltered = selectedFilter.chatType?.let { targetType ->
+            allTargets.filter { it.chatType == targetType }
+        } ?: allTargets
+        if (query.isBlank()) {
+            typeFiltered
+        } else {
+            val keyword = query.trim()
+            typeFiltered.filter { item ->
+                item.displayName.contains(keyword, ignoreCase = true) ||
+                    item.name.contains(keyword, ignoreCase = true) ||
+                    item.chatId.contains(keyword, ignoreCase = true)
+            }
+        }
     }
 
-    val conversationsByKey = remember(conversations) {
-        conversations.associateBy { conversationKey(it.chatType, it.chatId) }
+    val targetsByKey = remember(allTargets) {
+        allTargets.associateBy { conversationKey(it.chatType, it.chatId) }
     }
-    val selectedConversations = selectedKeys.mapNotNull { conversationsByKey[it] }
+    val selectedConversations = remember(selectedKeys, targetsByKey) {
+        selectedKeys.mapNotNull { targetsByKey[it] }
+    }
 
-    BackHandler(enabled = sending) {}
+    val cancelActiveSend: () -> Unit = {
+        activeJob?.cancel()
+        activeJob = null
+        sending = false
+        progress = 0f
+        progressText = ""
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            activeJob?.cancel()
+        }
+    }
+
+    BackHandler(enabled = sending) {
+        cancelActiveSend()
+    }
 
     Scaffold(
         topBar = {
@@ -246,7 +409,16 @@ private fun ShareTargetScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onDismiss, enabled = !sending) {
+                    IconButton(
+                        onClick = {
+                            if (sending) {
+                                cancelActiveSend()
+                            } else {
+                                onDismiss()
+                            }
+                        },
+                        modifier = Modifier.testTag("share_close_button")
+                    ) {
                         AutoMirroredIcon(AppIcons.ArrowBack, contentDescription = "取消")
                     }
                 }
@@ -275,8 +447,15 @@ private fun ShareTargetScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            Spacer(Modifier.width(4.dp))
+                            TextButton(
+                                onClick = cancelActiveSend,
+                                modifier = Modifier.testTag("share_cancel_send_button")
+                            ) {
+                                Text("取消")
+                            }
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(6.dp))
                         LinearProgressIndicator(
                             progress = { animatedProgress },
                             modifier = Modifier
@@ -298,6 +477,8 @@ private fun ShareTargetScreen(
                         Text(
                             text = if (selectedConversations.size == 1) {
                                 "将分享到「${selectedConversations.first().displayName}」"
+                            } else if (payload is SharePayload.Text) {
+                                "将依次发送到所选的 ${selectedConversations.size} 个会话"
                             } else {
                                 "先分享到「${selectedConversations.first().displayName}」，再转发到其余 ${selectedConversations.size - 1} 个会话"
                             },
@@ -326,7 +507,7 @@ private fun ShareTargetScreen(
                                 } else {
                                     "正在发送到「${targets.first().chatName}」…"
                                 }
-                                ShareDispatcher.dispatch(
+                                activeJob = ShareDispatcher.dispatch(
                                     context = context,
                                     token = token,
                                     payload = payload,
@@ -340,14 +521,23 @@ private fun ShareTargetScreen(
                                         }
                                     },
                                     onComplete = { result ->
+                                        activeJob = null
                                         sending = false
                                         progress = 0f
                                         progressText = ""
                                         shareResult = result
+                                    },
+                                    onCancel = {
+                                        activeJob = null
+                                        sending = false
+                                        progress = 0f
+                                        progressText = ""
                                     }
                                 )
                             },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("share_confirm_button")
                         ) {
                             Icon(
                                 AppIcons.Send,
@@ -363,14 +553,34 @@ private fun ShareTargetScreen(
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            if (payload is SharePayload.Text) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = payload.text.trim(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+            }
+
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
                 enabled = !sending,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text("搜索会话…") },
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .testTag("share_search_input"),
+                placeholder = { Text("搜索会话、群聊或好友…") },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 leadingIcon = {
@@ -385,12 +595,42 @@ private fun ShareTargetScreen(
                 }
             )
 
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                items(ShareTargetFilter.entries, key = { it.name }) { filter ->
+                    FilterChip(
+                        selected = selectedFilter == filter,
+                        onClick = { if (!sending) selectedFilter = filter },
+                        enabled = !sending,
+                        label = { Text(filter.label) },
+                        modifier = Modifier.testTag("share_filter_${filter.name.lowercase()}")
+                    )
+                }
+            }
+
             when {
-                conversations.isEmpty() -> CenterLoading()
+                allTargets.isEmpty() && loadingRemote -> CenterLoading()
+                allTargets.isEmpty() -> {
+                    Box(Modifier.fillMaxSize(), Alignment.Center) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text("暂无可分享的会话", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            OutlinedButton(onClick = { reloadTick += 1 }) {
+                                Text("重新加载")
+                            }
+                        }
+                    }
+                }
                 filtered.isEmpty() -> CenterHint("未找到相关会话")
                 else -> {
                     LazyColumn(
-                        contentPadding = PaddingValues(vertical = 8.dp)
+                        contentPadding = PaddingValues(vertical = 8.dp),
+                        modifier = Modifier.fillMaxSize()
                     ) {
                         items(filtered, key = { conversationKey(it.chatType, it.chatId) }) { conversation ->
                             val key = conversationKey(conversation.chatType, conversation.chatId)
@@ -419,13 +659,13 @@ private fun ShareTargetScreen(
         val message = when {
             result.allSuccess -> {
                 if (result.succeededTargets.size > 1) {
-                    "已分享给「${first?.chatName.orEmpty()}」，并转发到其余 ${result.succeededTargets.size - 1} 个会话"
+                    "已成功分享到「${first?.chatName.orEmpty()}」等 ${result.succeededTargets.size} 个会话"
                 } else {
                     "已分享给「${first?.chatName.orEmpty()}」"
                 }
             }
             result.firstShared -> {
-                "已分享给「${first?.chatName.orEmpty()}」，转发到其余 ${result.failedTargets.size} 个会话失败：${result.error?.takeIf { it.isNotBlank() } ?: "未知错误"}"
+                "已分享给 ${result.succeededTargets.size} 个会话，其余 ${result.failedTargets.size} 个会话失败：${result.error?.takeIf { it.isNotBlank() } ?: "未知错误"}"
             }
             else -> {
                 "分享失败：${result.error?.takeIf { it.isNotBlank() } ?: "未知错误"}"
@@ -451,13 +691,24 @@ private fun ShareTargetScreen(
                     TextButton(
                         onClick = {
                             shareResult = null
-                            ChatActivity.start(
-                                context = context,
-                                chatId = first.chatId,
-                                chatType = first.chatType,
-                                chatName = first.chatName,
-                                chatAvatar = first.chatAvatar
-                            )
+                            if (isBigScreenMode) {
+                                MainActivity.openConversationInBigScreen(
+                                    context = context,
+                                    chatId = first.chatId,
+                                    chatType = first.chatType,
+                                    chatName = first.chatName,
+                                    chatAvatar = first.chatAvatar
+                                )
+                            } else {
+                                val chatIntent = Intent(context, ChatActivity::class.java).apply {
+                                    putExtra("chat_id", first.chatId)
+                                    putExtra("chat_type", first.chatType)
+                                    putExtra("chat_name", first.chatName)
+                                    putExtra("chat_avatar", first.chatAvatar)
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                }
+                                context.startActivity(chatIntent)
+                            }
                             onDismiss()
                         }
                     ) {
@@ -485,6 +736,76 @@ private fun ShareTargetScreen(
     }
 }
 
+private fun mergeShareTargets(
+    remoteConversations: List<ConversationItem>,
+    cachedConversations: List<ConversationItem>,
+    uiCachedConversations: List<ConversationItem>,
+    stickyItems: List<StickyItem>,
+    contactGroups: List<ContactGroup>
+): List<ConversationItem> {
+    val merged = LinkedHashMap<String, ConversationItem>()
+
+    // 1. Live recent conversations first, then Room cache, then in-memory UiCache
+    val conversationSources = listOf(remoteConversations, cachedConversations, uiCachedConversations)
+    for (source in conversationSources) {
+        for (item in source) {
+            if (item.chatId.isBlank() || item.chatType !in 1..3) continue
+            val key = conversationKey(item.chatType, item.chatId)
+            if (key !in merged) {
+                merged[key] = item
+            }
+        }
+    }
+
+    // 2. Sticky conversations not already present
+    for (sticky in stickyItems) {
+        if (sticky.chatId.isBlank() || sticky.chatType !in 1..3) continue
+        val key = conversationKey(sticky.chatType, sticky.chatId)
+        if (key !in merged) {
+            merged[key] = ConversationItem(
+                chatId = sticky.chatId,
+                chatType = sticky.chatType,
+                name = sticky.chatName.ifBlank { sticky.chatId },
+                remark = null,
+                chatContent = defaultSubtitleForChatType(sticky.chatType),
+                timestampMs = 0L,
+                avatarUrl = sticky.avatarUrl,
+                certificationLevel = sticky.certificationLevel
+            )
+        }
+    }
+
+    // 3. Full address book (all joined groups, friends, and bots)
+    for (group in contactGroups) {
+        for (contact in group.contacts) {
+            val effectiveType = contact.chatType.takeIf { it in 1..3 }
+                ?: group.chatType.takeIf { it in 1..3 }
+                ?: continue
+            if (contact.chatId.isBlank()) continue
+            val key = conversationKey(effectiveType, contact.chatId)
+            if (key !in merged) {
+                merged[key] = ConversationItem(
+                    chatId = contact.chatId,
+                    chatType = effectiveType,
+                    name = contact.name.ifBlank { contact.chatId },
+                    remark = contact.remark,
+                    chatContent = defaultSubtitleForChatType(effectiveType),
+                    timestampMs = 0L,
+                    avatarUrl = contact.avatarUrl
+                )
+            }
+        }
+    }
+
+    return merged.values.toList()
+}
+
+private fun defaultSubtitleForChatType(chatType: Int): String = when (chatType) {
+    2 -> "群聊"
+    3 -> "机器人"
+    else -> "好友"
+}
+
 @Composable
 private fun ShareTargetItem(
     conversation: ConversationItem,
@@ -492,6 +813,11 @@ private fun ShareTargetItem(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
+    val badgeText = when (conversation.chatType) {
+        2 -> "群聊"
+        3 -> "机器人"
+        else -> null
+    }
     ListItem(
         onClick = onClick,
         enabled = enabled,
@@ -514,17 +840,37 @@ private fun ShareTargetItem(
         )
     ) {
         Column {
-            Text(
-                text = conversation.displayName,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = conversation.displayName,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (badgeText != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(6.dp)
+                    ) {
+                        Text(
+                            text = badgeText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                        )
+                    }
+                }
+            }
             Text(
                 text = conversation.chatContent,
                 style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -579,102 +925,203 @@ private object ShareDispatcher {
         payload: SharePayload,
         targets: List<ShareTarget>,
         onProgress: (Float, String) -> Unit,
+        onComplete: (ShareDispatchResult) -> Unit,
+        onCancel: () -> Unit
+    ): Job {
+        if (targets.isEmpty()) {
+            return Job().apply { complete() }
+        }
+        val appContext = context.applicationContext
+        return scope.launch {
+            try {
+                // For text shares, send directly to each target (including groups) instead of
+                // relying on /v1/msg/msg-forward, and fall back from HTML to plain text if rejected.
+                if (payload is SharePayload.Text) {
+                    dispatchTextDirect(
+                        token = token,
+                        payload = payload,
+                        targets = targets,
+                        onProgress = onProgress,
+                        onComplete = onComplete
+                    )
+                    return@launch
+                }
+
+                val first = targets.first()
+                val rest = targets.drop(1)
+                val firstProgressText = if (payload.hasUpload()) {
+                    "正在上传到「${first.chatName}」…"
+                } else {
+                    "正在发送到「${first.chatName}」…"
+                }
+                val firstProgress = ProgressThrottle { value ->
+                    onProgress(value, firstProgressText)
+                }
+                val sentMessages = mutableListOf<SharedMessage>()
+                try {
+                    val totalUnits = payload.unitCount().coerceAtLeast(1)
+                    firstProgress.update(0f)
+                    sendPayload(
+                        context = appContext,
+                        token = token,
+                        target = first,
+                        payload = payload,
+                        totalUnits = totalUnits,
+                        startUnit = 0,
+                        onProgress = firstProgress::update,
+                        onMessageSent = { sentMessages += it }
+                    )
+                    firstProgress.update(1f)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    complete(
+                        onComplete,
+                        ShareDispatchResult(
+                            succeededTargets = emptyList(),
+                            failedTargets = targets,
+                            firstShared = false,
+                            error = t.message ?: "分享失败"
+                        )
+                    )
+                    return@launch
+                }
+
+                if (rest.isEmpty()) {
+                    complete(
+                        onComplete,
+                        ShareDispatchResult(
+                            succeededTargets = listOf(first),
+                            failedTargets = emptyList(),
+                            firstShared = true,
+                            error = null
+                        )
+                    )
+                    return@launch
+                }
+
+                val recipients = rest.map {
+                    ForwardReceiveRequest(chatId = it.chatId, chatType = it.chatType)
+                }
+                val forwardProgressText = "正在转发到其余 ${rest.size} 个会话…"
+                val forwardProgress = ProgressThrottle { value ->
+                    onProgress(value, forwardProgressText)
+                }
+                var forwardError: String? = if (sentMessages.isEmpty()) "没有可转发的消息" else null
+
+                if (forwardError == null) {
+                    val count = sentMessages.size
+                    for ((index, message) in sentMessages.withIndex()) {
+                        forwardProgress.update(index.toFloat() / count)
+                        val result = repository.forwardMessage(
+                            token = token,
+                            msgId = message.msgId,
+                            sourceChatType = message.chatType,
+                            recipients = recipients
+                        )
+                        if (result.isFailure) {
+                            forwardError = result.exceptionOrNull()?.message ?: "转发失败"
+                            break
+                        }
+                        forwardProgress.update((index + 1).toFloat() / count)
+                    }
+                }
+
+                val result = if (forwardError == null) {
+                    ShareDispatchResult(
+                        succeededTargets = listOf(first) + rest,
+                        failedTargets = emptyList(),
+                        firstShared = true,
+                        error = null
+                    )
+                } else {
+                    ShareDispatchResult(
+                        succeededTargets = listOf(first),
+                        failedTargets = rest,
+                        firstShared = true,
+                        error = forwardError
+                    )
+                }
+                complete(onComplete, result)
+            } catch (_: CancellationException) {
+                withContext(Dispatchers.Main) { onCancel() }
+            } catch (t: Throwable) {
+                complete(
+                    onComplete,
+                    ShareDispatchResult(
+                        succeededTargets = emptyList(),
+                        failedTargets = targets,
+                        firstShared = false,
+                        error = t.message ?: "分享失败"
+                    )
+                )
+            }
+        }
+    }
+
+    private suspend fun dispatchTextDirect(
+        token: String,
+        payload: SharePayload.Text,
+        targets: List<ShareTarget>,
+        onProgress: (Float, String) -> Unit,
         onComplete: (ShareDispatchResult) -> Unit
     ) {
-        if (targets.isEmpty()) return
-        val appContext = context.applicationContext
-        val first = targets.first()
-        val rest = targets.drop(1)
-        scope.launch {
-            val firstProgressText = if (payload.hasUpload()) {
-                "正在上传到「${first.chatName}」…"
+        val succeeded = mutableListOf<ShareTarget>()
+        val failed = mutableListOf<ShareTarget>()
+        var lastError: String? = null
+        val total = targets.size.coerceAtLeast(1)
+
+        targets.forEachIndexed { index, target ->
+            onProgress(index.toFloat() / total, "正在发送到「${target.chatName}」…")
+            val sendResult = sendTextMessage(token = token, target = target, payload = payload)
+            if (sendResult.isSuccess) {
+                succeeded += target
             } else {
-                "正在发送到「${first.chatName}」…"
+                failed += target
+                lastError = sendResult.exceptionOrNull()?.message ?: "发送失败"
             }
-            val firstProgress = ProgressThrottle { value ->
-                onProgress(value, firstProgressText)
-            }
-            val sentMessages = mutableListOf<SharedMessage>()
-            try {
-                val totalUnits = payload.unitCount().coerceAtLeast(1)
-                firstProgress.update(0f)
-                sendPayload(
-                    context = appContext,
-                    token = token,
-                    target = first,
-                    payload = payload,
-                    totalUnits = totalUnits,
-                    startUnit = 0,
-                    onProgress = firstProgress::update,
-                    onMessageSent = { sentMessages += it }
-                )
-                firstProgress.update(1f)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                complete(onComplete, ShareDispatchResult(
-                    succeededTargets = emptyList(),
-                    failedTargets = targets,
-                    firstShared = false,
-                    error = e.message ?: "分享失败"
-                ))
-                return@launch
-            }
-
-            if (rest.isEmpty()) {
-                complete(onComplete, ShareDispatchResult(
-                    succeededTargets = listOf(first),
-                    failedTargets = emptyList(),
-                    firstShared = true,
-                    error = null
-                ))
-                return@launch
-            }
-
-            val recipients = rest.map {
-                ForwardReceiveRequest(chatId = it.chatId, chatType = it.chatType)
-            }
-            val forwardProgressText = "正在转发到其余 ${rest.size} 个会话…"
-            val forwardProgress = ProgressThrottle { value ->
-                onProgress(value, forwardProgressText)
-            }
-            var forwardError: String? = if (sentMessages.isEmpty()) "没有可转发的消息" else null
-
-            if (forwardError == null) {
-                val count = sentMessages.size
-                for ((index, message) in sentMessages.withIndex()) {
-                    forwardProgress.update(index.toFloat() / count)
-                    val result = repository.forwardMessage(
-                        token = token,
-                        msgId = message.msgId,
-                        sourceChatType = message.chatType,
-                        recipients = recipients
-                    )
-                    if (result.isFailure) {
-                        forwardError = result.exceptionOrNull()?.message ?: "转发失败"
-                        break
-                    }
-                    forwardProgress.update((index + 1).toFloat() / count)
-                }
-            }
-
-            val result = if (forwardError == null) {
-                ShareDispatchResult(
-                    succeededTargets = listOf(first) + rest,
-                    failedTargets = emptyList(),
-                    firstShared = true,
-                    error = null
-                )
-            } else {
-                ShareDispatchResult(
-                    succeededTargets = listOf(first),
-                    failedTargets = rest,
-                    firstShared = true,
-                    error = forwardError
-                )
-            }
-            complete(onComplete, result)
+            onProgress((index + 1).toFloat() / total, "正在发送到「${target.chatName}」…")
         }
+
+        complete(
+            onComplete,
+            ShareDispatchResult(
+                succeededTargets = succeeded,
+                failedTargets = failed,
+                firstShared = succeeded.isNotEmpty(),
+                error = if (failed.isEmpty()) null else lastError
+            )
+        )
+    }
+
+    private suspend fun sendTextMessage(
+        token: String,
+        target: ShareTarget,
+        payload: SharePayload.Text
+    ): Result<String> {
+        val primaryType = if (payload.isHtml) {
+            MessageItem.CONTENT_TYPE_HTML
+        } else {
+            MessageItem.CONTENT_TYPE_TEXT
+        }
+        val primaryResult = repository.sendMessage(
+            token = token,
+            chatId = target.chatId,
+            chatType = target.chatType,
+            content = MessageContent(text = payload.text),
+            contentType = primaryType
+        )
+        if (primaryResult.isSuccess || !payload.isHtml) {
+            return primaryResult
+        }
+        // Some groups disallow HTML messages; retry cleanly as plain text
+        return repository.sendMessage(
+            token = token,
+            chatId = target.chatId,
+            chatType = target.chatType,
+            content = MessageContent(text = payload.text),
+            contentType = MessageItem.CONTENT_TYPE_TEXT
+        )
     }
 
     private suspend fun complete(
@@ -696,13 +1143,7 @@ private object ShareDispatcher {
     ): Int = when (payload) {
         is SharePayload.Text -> {
             onProgress(startUnit.toFloat() / totalUnits)
-            val msgId = repository.sendMessage(
-                token = token,
-                chatId = target.chatId,
-                chatType = target.chatType,
-                content = MessageContent(text = payload.text),
-                contentType = if (payload.isHtml) MessageItem.CONTENT_TYPE_HTML else MessageItem.CONTENT_TYPE_TEXT
-            ).getOrThrow()
+            val msgId = sendTextMessage(token = token, target = target, payload = payload).getOrThrow()
             onMessageSent(SharedMessage(msgId, target.chatType))
             onProgress((startUnit + 1).toFloat() / totalUnits)
             startUnit + 1

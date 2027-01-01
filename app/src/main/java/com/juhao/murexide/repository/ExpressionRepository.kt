@@ -5,10 +5,10 @@ import com.juhao.murexide.network.NetworkClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -500,5 +500,23 @@ class ExpressionRepository {
                 Result.failure(e)
             }
         }
+    }
+
+    /** 通过云湖表情包目录接口 (https://yhsticker.us.ci) 获取最新表情包列表 */
+    suspend fun getRecommendedStickerPacks(
+        @Suppress("UNUSED_PARAMETER") token: String,
+        page: Int = 1,
+        size: Int = 20
+    ): Result<List<StickerPack>> {
+        val safePage = page.coerceAtLeast(1)
+        val safeSize = size.coerceIn(1, 500)
+        val offset = (safePage - 1) * safeSize
+        return StickerDirectoryRepository()
+            .searchPacks(
+                sort = StickerDirectorySort.CREATED_DESC,
+                limit = safeSize,
+                offset = offset
+            )
+            .map { result -> result.items.map { it.toStickerPack() } }
     }
 }

@@ -81,12 +81,69 @@ data class InstructionItem(
     val botName: String = ""
 )
 
+/**
+ * 机器人底部快捷菜单项（对应 group.proto Menu_data 与 /v1/menu 相关接口）。
+ * @property menuType 1-普通按钮，2-选中开关按钮，3-下拉选择按钮
+ * @property menuAction 1-跳转链接，2-复制内容，3-上报点击事件
+ * @property select 当前选中值（menuType=2 时 "1" 为选中，"0" 为未选中；menuType=3 时为当前选项名）
+ */
+@Serializable
+data class BotMenuItem(
+    val id: Long = 0L,
+    val botId: String = "",
+    val name: String = "",
+    val content: String = "",
+    val menuType: Int = 1,
+    val menuAction: Int = 3,
+    val select: String = "",
+    val createTime: Long = 0L
+) {
+    val isToggled: Boolean
+        get() = select == "1" || select.equals("true", ignoreCase = true)
+
+    fun dropdownOptions(): List<String> {
+        val raw = content.trim()
+        if (raw.isEmpty()) return emptyList()
+        if (raw.startsWith("[") && raw.endsWith("]")) {
+            val inner = raw.removePrefix("[").removeSuffix("]")
+            return inner.split(",")
+                .map { it.trim().trim('"', '\'') }
+                .filter { it.isNotEmpty() }
+        }
+        val delimiter = when {
+            '#' in raw -> '#'
+            '\n' in raw -> '\n'
+            '|' in raw -> '|'
+            '，' in raw -> '，'
+            else -> ','
+        }
+        return raw.split(delimiter).map { it.trim() }.filter { it.isNotEmpty() }
+    }
+
+    companion object {
+        const val TYPE_NORMAL = 1
+        const val TYPE_TOGGLE = 2
+        const val TYPE_DROPDOWN = 3
+
+        const val ACTION_JUMP = 1
+        const val ACTION_COPY = 2
+        const val ACTION_REPORT = 3
+    }
+}
+
+data class GroupBotBundle(
+    val bots: List<BotItem> = emptyList(),
+    val instructions: List<InstructionItem> = emptyList(),
+    val menus: List<BotMenuItem> = emptyList()
+)
+
 data class InstructionPanelState(
     val isVisible: Boolean = false,
     val isLoading: Boolean = false,
     val isLoaded: Boolean = false,
     val bots: List<BotItem> = emptyList(),
-    val instructions: List<InstructionItem> = emptyList()
+    val instructions: List<InstructionItem> = emptyList(),
+    val menus: List<BotMenuItem> = emptyList()
 )
 
 // ---------- 机器人私聊指令 (instruction/web-list, JSON) ----------

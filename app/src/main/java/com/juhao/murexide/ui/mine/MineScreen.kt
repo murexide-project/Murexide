@@ -22,6 +22,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.foundation.clickable
 import com.juhao.murexide.repository.UserInfo
 import com.juhao.murexide.ui.components.*
+import com.juhao.murexide.ui.conversationdetail.ConversationDetailActivity
 import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -52,6 +53,9 @@ fun MineScreen(
     val scrollState = rememberScrollState()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val inviteCodeState by viewModel.inviteCodeState.collectAsStateWithLifecycle()
+    val coinRecordsState by viewModel.coinRecordsState.collectAsStateWithLifecycle()
+    val medalState by viewModel.medalState.collectAsStateWithLifecycle()
+    val blacklistState by viewModel.blacklistState.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         viewModel.eventFlow.collectLatest { event ->
@@ -116,6 +120,7 @@ fun MineScreen(
                 MineContent(
                     innerPadding = innerPadding,
                     userInfo = state.userInfo,
+                    medalCount = state.medals.size,
                     onlineDay = state.onlineDay,
                     continuousOnlineDay = state.continuousOnlineDay,
                     scrollState = scrollState,
@@ -129,7 +134,10 @@ fun MineScreen(
                     onAvatarEditClick = {
                         avatarLauncher.launch("image/*")
                     },
-                    onInviteCodeClick = viewModel::openInviteCodeEditor
+                    onInviteCodeClick = viewModel::openInviteCodeEditor,
+                    onCoinRecordsClick = viewModel::openCoinRecords,
+                    onMedalsClick = viewModel::openMedalSheet,
+                    onBlacklistClick = viewModel::openBlacklistSheet
                 )
 
                 if (state.isUploadingAvatar) {
@@ -144,6 +152,50 @@ fun MineScreen(
                         onCodeChange = viewModel::updateInviteCode,
                         onConfirm = viewModel::confirmInviteCode,
                         onDismiss = viewModel::dismissInviteCodeEditor
+                    )
+                }
+
+                if (coinRecordsState.isVisible) {
+                    CoinRecordsBottomSheet(
+                        currentCoin = state.userInfo.coin,
+                        records = coinRecordsState.records,
+                        isLoading = coinRecordsState.isLoading,
+                        error = coinRecordsState.error,
+                        onRetry = viewModel::loadCoinRecords,
+                        onDismiss = viewModel::dismissCoinRecords
+                    )
+                }
+
+                if (medalState.isVisible) {
+                    MedalManageBottomSheet(
+                        medals = medalState.medals,
+                        isLoading = medalState.isLoading,
+                        isSaving = medalState.isSaving,
+                        error = medalState.error,
+                        onRetry = viewModel::loadMedals,
+                        onSave = viewModel::saveMedalSort,
+                        onDismiss = viewModel::dismissMedalSheet
+                    )
+                }
+
+                if (blacklistState.isVisible) {
+                    BlacklistManageBottomSheet(
+                        users = blacklistState.users,
+                        isLoading = blacklistState.isLoading,
+                        unblockingUserId = blacklistState.unblockingUserId,
+                        error = blacklistState.error,
+                        onRetry = viewModel::loadBlacklist,
+                        onOpenUser = { target ->
+                            ConversationDetailActivity.start(
+                                context = context,
+                                chatId = target.userId,
+                                chatType = 1,
+                                chatName = target.name,
+                                chatAvatar = target.avatarUrl
+                            )
+                        },
+                        onUnblock = viewModel::unblockFromSheet,
+                        onDismiss = viewModel::dismissBlacklistSheet
                     )
                 }
             }
@@ -193,6 +245,7 @@ fun UploadProgressDialog(progress: Float) {
 private fun MineContent(
     innerPadding: PaddingValues,
     userInfo: UserInfo,
+    medalCount: Int,
     onlineDay: Int?,
     continuousOnlineDay: Int?,
     introduction: String,
@@ -200,7 +253,10 @@ private fun MineContent(
     paddingValues: PaddingValues,
     onEditProfileClick: () -> Unit,
     onAvatarEditClick: () -> Unit,
-    onInviteCodeClick: () -> Unit
+    onInviteCodeClick: () -> Unit,
+    onCoinRecordsClick: () -> Unit,
+    onMedalsClick: () -> Unit,
+    onBlacklistClick: () -> Unit
 ) {
     var isPhoneVisible by remember { mutableStateOf(false) }
     var isEmailVisible by remember { mutableStateOf(false) }
@@ -228,6 +284,7 @@ private fun MineContent(
             introduction = introduction,
             onEditProfileClick = onEditProfileClick,
             onAvatarEditClick = onAvatarEditClick,
+            onCoinClick = onCoinRecordsClick,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
 
@@ -266,6 +323,35 @@ private fun MineContent(
             isTop = false,
             isBottom = true,
             onClick = onInviteCodeClick
+        )
+
+        SettingsGroupHeader("资产与隐私")
+        InfoItem(
+            icon = AppIcons.MonetizationOn,
+            title = "金币收支记录",
+            value = "查看近期金币流水明细",
+            endIcon = AppIcons.ChevronRight,
+            isTop = true,
+            isBottom = false,
+            onClick = onCoinRecordsClick
+        )
+        InfoItem(
+            icon = AppIcons.WorkspacePremium,
+            title = "我的勋章",
+            value = if (medalCount > 0) "已佩戴 $medalCount 枚勋章，点击管理与排序" else "管理勋章佩戴与展示顺序",
+            endIcon = AppIcons.ChevronRight,
+            isTop = false,
+            isBottom = false,
+            onClick = onMedalsClick
+        )
+        InfoItem(
+            icon = AppIcons.Shield,
+            title = "黑名单管理",
+            value = "查看或移出已屏蔽的用户",
+            endIcon = AppIcons.ChevronRight,
+            isTop = false,
+            isBottom = true,
+            onClick = onBlacklistClick
         )
 
         Spacer(modifier = Modifier.height(innerPadding.calculateBottomPadding()))
@@ -367,6 +453,7 @@ private fun ProfileCard(
     introduction: String,
     onEditProfileClick: () -> Unit,
     onAvatarEditClick: () -> Unit,
+    onCoinClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val formattedCoin = remember(userInfo.coin) {
@@ -472,6 +559,7 @@ private fun ProfileCard(
                     icon = AppIcons.MonetizationOn,
                     label = "金币",
                     value = formattedCoin,
+                    onClick = onCoinClick,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -484,10 +572,11 @@ private fun ProfileStat(
     icon: ImageVector,
     label: String,
     value: String,
+    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier,
+        modifier = if (onClick != null) modifier.clickable(onClick = onClick) else modifier,
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {

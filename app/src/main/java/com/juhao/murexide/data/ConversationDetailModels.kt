@@ -9,6 +9,12 @@ data class UserMedal(
     val sort: Long = 0L
 )
 
+@Serializable
+data class ExtraRemarkItem(
+    val key: String = "",
+    val value: String = ""
+)
+
 /**
  * 会话详情统一数据模型（用户 / 群聊 / 机器人）
  */
@@ -29,6 +35,9 @@ data class ConversationDetail(
     val myGroupNickname: String? = null,
     val isPrivate: Boolean = false,
     val isGag: Boolean = false,
+    val gagUntilTimestamp: Long? = null,
+    val autoDeleteMessage: Long = 0L,
+    val recommendation: Boolean = false,
     val doNotDisturb: Boolean = false,
     // 群聊设置（权限与开关）
     val permissionLevel: Int = 0,      // 群主 100 / 管理员 2 / 普通 0
@@ -45,7 +54,16 @@ data class ConversationDetail(
     val continuousOnlineDay: Int? = null,
     val ipGeo: String? = null,
     val isVip: Boolean = false,
+    val vipExpiredTime: Long? = null,
+    val banTime: Long? = null,
     val gender: Int = 3,
+    val birthday: Long? = null,
+    val city: String? = null,
+    val district: String? = null,
+    val address: String? = null,
+    val remarkName: String? = null,
+    val remarkPhone: String? = null,
+    val extraRemarks: List<ExtraRemarkItem> = emptyList(),
     val medals: List<UserMedal> = emptyList(),
     // 机器人
     val createBy: String? = null,
@@ -95,6 +113,10 @@ data class ConversationDetailUiState(
     val createdBoards: List<BaItem> = emptyList(),
     val isLoadingCreatedBoards: Boolean = false,
     val hasLoadedCreatedBoards: Boolean = false,
+    val createdStickerPacks: List<StickerDirectoryPack> = emptyList(),
+    val createdStickerPackCovers: Map<Long, String> = emptyMap(),
+    val isLoadingCreatedStickerPacks: Boolean = false,
+    val hasLoadedCreatedStickerPacks: Boolean = false,
     val fileMessages: List<MessageItem> = emptyList(),
     val historyAnchorMessageId: String? = null,
     val mediaImageAnchor: Long = 0L,
@@ -108,5 +130,10 @@ data class ConversationDetailUiState(
     val showGagDialog: Boolean = false,
     val showAdminConfirm: Boolean = false,
     val isLeaving: Boolean = false,
-    val hasLeft: Boolean = false
+    val hasLeft: Boolean = false,
+    // 好友备注与黑名单
+    val showRemarkSheet: Boolean = false,
+    val isSavingRemark: Boolean = false,
+    val isBlocked: Boolean = false,
+    val isUpdatingBlock: Boolean = false
 )

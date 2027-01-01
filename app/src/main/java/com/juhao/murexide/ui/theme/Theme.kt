@@ -115,8 +115,8 @@ internal fun usesDarkTheme(themeMode: String, systemInDarkTheme: Boolean): Boole
     else -> false
 }
 
-@Composable
 @Suppress("DEPRECATION")
+@Composable
 fun MurexideTheme(
     windowBackdrop: Boolean = true,
     content: @Composable () -> Unit

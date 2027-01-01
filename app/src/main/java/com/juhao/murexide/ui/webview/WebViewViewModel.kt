@@ -19,7 +19,9 @@ data class WebViewUiState(
     val showDownloadDialog: Boolean = false,
     val pendingDownloadUrl: String = "",
     val pendingContentDisposition: String? = null,
-    val pendingMimeType: String? = null
+    val pendingMimeType: String? = null,
+    val pendingDownloadUserAgent: String? = null,
+    val pendingDownloadReferer: String? = null
 )
 
 class WebViewViewModel : ViewModel() {
@@ -91,13 +93,21 @@ class WebViewViewModel : ViewModel() {
         }
     }
 
-    fun requestDownload(url: String, contentDisposition: String?, mimeType: String?) {
+    fun requestDownload(
+        url: String,
+        contentDisposition: String?,
+        mimeType: String?,
+        userAgent: String? = null,
+        referer: String? = null
+    ) {
         _uiState.update {
             it.copy(
                 showDownloadDialog = true,
                 pendingDownloadUrl = url,
                 pendingContentDisposition = contentDisposition,
-                pendingMimeType = mimeType
+                pendingMimeType = mimeType,
+                pendingDownloadUserAgent = userAgent,
+                pendingDownloadReferer = referer
             )
         }
     }
@@ -108,7 +118,9 @@ class WebViewViewModel : ViewModel() {
                 showDownloadDialog = false,
                 pendingDownloadUrl = "",
                 pendingContentDisposition = null,
-                pendingMimeType = null
+                pendingMimeType = null,
+                pendingDownloadUserAgent = null,
+                pendingDownloadReferer = null
             )
         }
     }
