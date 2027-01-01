@@ -1470,7 +1470,7 @@ class ChatViewModel(
                         ?: 0L
                     (ms / 1000).toInt().coerceAtLeast(1)
                 } finally {
-                    runCatching { retriever.release() }
+                    runCatching { retriever.release() }.let { }
                 }
             }.getOrDefault(1)
         }
@@ -1747,7 +1747,7 @@ class ChatViewModel(
                 chatType = chatType,
                 content = content,
                 contentType = contentType
-            ).getOrThrow()
+            ).getOrThrow().let { }
             currentCoroutineContext().ensureActive()
             draftSaveJob?.cancel()
             draftSaveJob = null

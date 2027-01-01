@@ -48,7 +48,7 @@ class PluginContext(
             env["app.version"] = pkg.versionName
             env["app.versionCode"] = pkg.longVersionCode
             env["app.package"] = context.packageName
-        }
+        }.let { }
 
         extras.forEach { (key, value) ->
             env[key] = value

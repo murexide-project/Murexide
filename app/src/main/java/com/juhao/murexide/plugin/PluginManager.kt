@@ -116,7 +116,7 @@ object PluginManager {
             val obj = JSONObject(f.readText())
             obj.put("enabled", enabled)
             f.writeText(obj.toString(2))
-        }
+        }.let { }
         reload(context, id)
     }
 

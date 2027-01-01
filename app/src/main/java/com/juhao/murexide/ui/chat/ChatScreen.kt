@@ -20,6 +20,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
@@ -51,6 +52,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -317,8 +319,9 @@ fun ChatScreen(
     var showLiveRoomsSheet by rememberSaveable(chatId) { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val forwardSendingState = rememberUpdatedState(forwardState.isSending)
-    val forwardSheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = false,
+    val forwardSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded),
         confirmValueChange = { value ->
             value != SheetValue.Hidden || !forwardSendingState.value
         }
@@ -572,7 +575,7 @@ fun ChatScreen(
     ) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             val editedUris = result.data
-                ?.getParcelableArrayListExtra<Uri>(ImageEditActivity.EXTRA_RESULT_URIS)
+                ?.let { IntentCompat.getParcelableArrayListExtra(it, ImageEditActivity.EXTRA_RESULT_URIS, Uri::class.java) }
                 .orEmpty()
             if (editedUris.isNotEmpty()) {
                 viewModel.uploadAndSendMedia(editedUris, context)
@@ -2362,16 +2365,19 @@ fun ChatScreen(
     val conversationDetailRepository = ConversationDetailRepository()
 
     if (showEditNickNameDialog) {
+        val nicknameState = rememberSyncedTextFieldState(
+            value = uiState.myGroupNickname ?: "",
+            onValueChange = viewModel::updateNickName
+        )
         AlertDialog(
             onDismissRequest = { showEditNickNameDialog = false },
             icon = { Icon(AppIcons.DriveFileRenameOutline, contentDescription = null) },
             title = { Text("我的群名称") },
             text = {
                 OutlinedTextField(
-                    value = uiState.myGroupNickname ?: "",
-                    onValueChange = viewModel::updateNickName,
+                    state = nicknameState,
                     label = { Text("群名称（为空复原）") },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth()
                 )
             },

@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -205,15 +206,15 @@ fun DiskScreen(
 
     if (showCreateDialog) {
         var name by remember { mutableStateOf("") }
+        val nameState = rememberSyncedTextFieldState(name) { name = it }
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
             title = { Text("新建文件夹") },
             text = {
                 OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
+                    state = nameState,
                     label = { Text("名称") },
-                    singleLine = true
+                    lineLimits = TextFieldLineLimits.SingleLine
                 )
             },
             confirmButton = {
@@ -232,14 +233,14 @@ fun DiskScreen(
 
     renameTarget?.let { target ->
         var name by remember(target.id) { mutableStateOf(target.name) }
+        val nameState = rememberSyncedTextFieldState(name) { name = it }
         AlertDialog(
             onDismissRequest = { renameTarget = null },
             title = { Text("重命名") },
             text = {
                 OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    singleLine = true
+                    state = nameState,
+                    lineLimits = TextFieldLineLimits.SingleLine
                 )
             },
             confirmButton = {

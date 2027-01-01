@@ -98,7 +98,7 @@ object UrlSchemeHandler {
                 Intent(Intent.ACTION_VIEW, url.toUri())
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
-        }
+        }.let { }
     }
 
     private fun toast(context: Context, msg: String) {

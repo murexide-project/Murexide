@@ -160,7 +160,7 @@ object FileDownloader {
             resolver.update(uri, publishedValues, null, null)
             return uri.toString()
         } catch (error: Throwable) {
-            runCatching { resolver.delete(uri, null, null) }
+            runCatching { resolver.delete(uri, null, null) }.let { }
             throw error
         }
     }
@@ -269,7 +269,7 @@ object FileDownloader {
             }
             return file.absolutePath
         } catch (error: Throwable) {
-            runCatching { file.delete() }
+            runCatching { file.delete() }.let { }
             throw error
         }
     }

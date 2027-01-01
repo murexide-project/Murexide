@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.animateTo
 import androidx.compose.foundation.gestures.AnchoredDraggableState
+import androidx.compose.foundation.gestures.AnchoredDraggableDefaults
 import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.anchoredDraggable
@@ -613,15 +614,12 @@ private fun SwipeableConversationItem(
 
     val itemKey = "${conversation.chatType}:${conversation.chatId}"
 
-    val state = remember(density) {
-        AnchoredDraggableState(
-            initialValue = SwipeState.Closed,
-            positionalThreshold = { distance -> distance * 0.5f },
-            velocityThreshold = { with(density) { 125.dp.toPx() } },
-            snapAnimationSpec = spring(),
-            decayAnimationSpec = splineBasedDecay(density)
-        )
-    }
+    val state = remember { AnchoredDraggableState(SwipeState.Closed) }
+    val flingBehavior = AnchoredDraggableDefaults.flingBehavior(
+        state = state,
+        positionalThreshold = { distance -> distance * 0.5f },
+        animationSpec = spring()
+    )
 
     LaunchedEffect(totalWidthPx) {
         state.updateAnchors(
@@ -660,14 +658,20 @@ private fun SwipeableConversationItem(
             .background(listItemColor)
             .anchoredDraggable(
                 state = state,
-                orientation = Orientation.Horizontal
+                orientation = Orientation.Horizontal,
+                flingBehavior = flingBehavior
             )
     ) {
         Row(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(
+                    RoundedCornerShape(
+                        topEnd = 16.dp,
+                        bottomEnd = 16.dp
+                    )
+                )
                 .width(totalWidth)
         ) {
             Box(

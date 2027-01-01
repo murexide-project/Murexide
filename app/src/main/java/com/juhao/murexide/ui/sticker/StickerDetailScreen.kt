@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -67,6 +68,7 @@ fun StickerDetailScreen(
     var stickerToDelete by remember { mutableStateOf<StickerItem?>(null) }
     var showMenu by remember { mutableStateOf(false) }
     var stickerNameInput by remember { mutableStateOf("") }
+    val stickerNameState = rememberSyncedTextFieldState(stickerNameInput) { stickerNameInput = it }
 
     LaunchedEffect(Unit) {
         viewModel.toast.collect { snackbarHostState.showSnackbar(it) }
@@ -330,10 +332,9 @@ fun StickerDetailScreen(
             title = { Text("为表情命名") },
             text = {
                 OutlinedTextField(
-                    value = stickerNameInput,
-                    onValueChange = { stickerNameInput = it },
+                    state = stickerNameState,
                     label = { Text("表情名称") },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth()
                 )
             },
@@ -374,14 +375,14 @@ fun StickerDetailScreen(
 
     if (showRenamePackDialog) {
         var newName by remember { mutableStateOf(state.pack?.name ?: "") }
+        val newNameState = rememberSyncedTextFieldState(newName) { newName = it }
         AlertDialog(
             onDismissRequest = { showRenamePackDialog = false },
             title = { Text("重命名表情包") },
             text = {
                 OutlinedTextField(
-                    value = newName,
-                    onValueChange = { newName = it },
-                    singleLine = true,
+                    state = newNameState,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth()
                 )
             },
@@ -418,14 +419,14 @@ fun StickerDetailScreen(
 
     stickerToRename?.let { sticker ->
         var newName by remember { mutableStateOf(sticker.name) }
+        val newNameState = rememberSyncedTextFieldState(newName) { newName = it }
         AlertDialog(
             onDismissRequest = { stickerToRename = null },
             title = { Text("重命名表情") },
             text = {
                 OutlinedTextField(
-                    value = newName,
-                    onValueChange = { newName = it },
-                    singleLine = true,
+                    state = newNameState,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth()
                 )
             },

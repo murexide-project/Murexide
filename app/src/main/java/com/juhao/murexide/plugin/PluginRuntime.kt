@@ -133,7 +133,7 @@ object PluginNotification {
             .setAutoCancel(true)
         runCatching {
             NotificationManagerCompat.from(context).notify(id, builder.build())
-        }
+        }.let { }
     }
 }
 

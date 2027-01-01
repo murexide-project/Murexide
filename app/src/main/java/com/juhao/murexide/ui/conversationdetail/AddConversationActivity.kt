@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -106,6 +107,7 @@ private fun NewConversationScreen(
 
     var selectedType by remember { mutableStateOf(chatTypeOptions.first().type) }
     var chatId by remember { mutableStateOf("") }
+    val chatIdState = rememberSyncedTextFieldState(chatId) { chatId = it }
 
     val currentOption = chatTypeOptions.firstOrNull { it.type == selectedType } ?: chatTypeOptions.first()
     val trimmedId = chatId.trim()
@@ -156,11 +158,10 @@ private fun NewConversationScreen(
             )
 
             OutlinedTextField(
-                value = chatId,
-                onValueChange = { chatId = it },
+                state = chatIdState,
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text(currentOption.placeholder) },
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                 shape = RoundedCornerShape(16.dp)
             )

@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,6 +71,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.juhao.murexide.ui.icons.AppIcons
+import com.juhao.murexide.ui.components.rememberSyncedTextFieldState
 import com.juhao.murexide.utils.BrushStroke
 import com.juhao.murexide.utils.ImageTextMark
 import kotlinx.coroutines.coroutineScope
@@ -816,6 +818,9 @@ private fun AddTextDialog(
 ) {
     var value by remember { mutableStateOf("") }
     var sizeFraction by remember { mutableFloatStateOf(0.06f) }
+    val textState = rememberSyncedTextFieldState(value) { value = it }
+    val sliderState = rememberSliderState(value = sizeFraction, trackRange = 0.03f..0.18f)
+    sliderState.value = sizeFraction
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(AppIcons.TextFields, contentDescription = null, tint = color) },
@@ -823,17 +828,14 @@ private fun AddTextDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
-                    value = value,
-                    onValueChange = { value = it },
-                    singleLine = false,
+                    state = textState,
                     label = { Text("文字内容") },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text("字号 ${(sizeFraction * 100).roundToInt()}", style = MaterialTheme.typography.labelMedium)
                 Slider(
-                    value = sizeFraction,
+                    state = sliderState,
                     onValueChange = { sizeFraction = it },
-                    valueRange = 0.03f..0.18f,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -859,15 +861,14 @@ private fun EditTextDialog(
     onDelete: () -> Unit
 ) {
     var value by remember(mark.id) { mutableStateOf(mark.text) }
+    val textState = rememberSyncedTextFieldState(value) { value = it }
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(AppIcons.Edit, contentDescription = null, tint = Color(mark.colorArgb)) },
         title = { Text("编辑文字") },
         text = {
             OutlinedTextField(
-                value = value,
-                onValueChange = { value = it },
-                singleLine = false,
+                state = textState,
                 label = { Text("文字内容") },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -1475,13 +1476,6 @@ private fun Rect.withDrag(handle: DragHandle, imageDelta: Offset, imageWidth: Fl
     }
     return changed.translate(Offset(dx, dy)).coerceToImage(imageWidth, imageHeight)
 }
-
-private fun Rect.copy(
-    left: Float = this.left,
-    top: Float = this.top,
-    right: Float = this.right,
-    bottom: Float = this.bottom
-) = Rect(left, top, right, bottom)
 
 private fun Offset.distanceTo(other: Offset): Float {
     val dx = x - other.x

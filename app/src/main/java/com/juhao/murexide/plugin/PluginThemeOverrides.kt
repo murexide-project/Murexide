@@ -53,7 +53,7 @@ object PluginThemeOverrides {
         val text = value.trim()
         if (!hexColor.matches(text)) return null
         val argb = runCatching { android.graphics.Color.parseColor(text) }.getOrNull() ?: return null
-        return Color(argb.toInt())
+        return Color(argb)
     }
 
     private fun publish() {

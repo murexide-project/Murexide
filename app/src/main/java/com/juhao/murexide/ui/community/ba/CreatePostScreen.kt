@@ -10,6 +10,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -55,6 +56,11 @@ fun CreatePostScreen(
         mutableStateOf(TextFieldValue(content, TextRange(content.length)))
     }
     var contentInitialized by remember { mutableStateOf(false) }
+    val titleState = rememberSyncedTextFieldState(uiState.title, viewModel::onTitleChange)
+    val contentState = rememberSyncedTextFieldState(contentFieldValue) {
+        contentFieldValue = it
+        viewModel.onContentChange(it.text)
+    }
 
     LaunchedEffect(Unit) {
         viewModel.onTitleChange(title)
@@ -209,10 +215,9 @@ fun CreatePostScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             OutlinedTextField(
-                value = uiState.title,
-                onValueChange = viewModel::onTitleChange,
+                state = titleState,
                 label = { Text("标题") },
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -261,11 +266,7 @@ fun CreatePostScreen(
                 }
             } else {
                 OutlinedTextField(
-                    value = contentFieldValue,
-                    onValueChange = { newValue ->
-                        contentFieldValue = newValue
-                        viewModel.onContentChange(newValue.text)
-                    },
+                    state = contentState,
                     label = { Text(if (uiState.contentType == 2) "内容（支持 Markdown）" else "内容") },
                     modifier = Modifier
                         .fillMaxWidth()

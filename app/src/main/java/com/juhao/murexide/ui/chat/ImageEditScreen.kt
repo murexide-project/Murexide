@@ -46,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -168,6 +169,8 @@ fun ImageEditScreen(
     var tool by remember { mutableStateOf(EditorTool.View) }
     var brushColor by remember { mutableStateOf(Color(0xFF00A7F7)) }
     var brushWidth by remember { mutableFloatStateOf(0.012f) }
+    val brushWidthState = rememberSliderState(value = brushWidth, trackRange = 0.003f..0.06f)
+    brushWidthState.value = brushWidth
     var brushShape by remember { mutableStateOf("画笔") }
     var fillShape by remember { mutableStateOf(false) }
     var cropRect by remember { mutableStateOf(FULL_CROP) }
@@ -562,9 +565,8 @@ fun ImageEditScreen(
                                     if (showColor && showWidth) Spacer(Modifier.height(6.dp))
                                     if (showWidth) {
                                         Slider(
-                                            value = brushWidth,
+                                            state = brushWidthState,
                                             onValueChange = { brushWidth = it },
-                                            valueRange = 0.003f..0.06f,
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .padding(horizontal = 28.dp)

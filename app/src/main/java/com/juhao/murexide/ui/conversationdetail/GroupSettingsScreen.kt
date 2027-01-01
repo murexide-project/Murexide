@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -44,6 +45,8 @@ fun GroupSettingsScreen(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val nameState = rememberSyncedTextFieldState(uiState.name, viewModel::updateName)
+    val introductionState = rememberSyncedTextFieldState(uiState.introduction, viewModel::updateIntroduction)
     val scrollState = rememberScrollState()
 
     var showMsgTypeDialog by remember { mutableStateOf(false) }
@@ -144,11 +147,10 @@ fun GroupSettingsScreen(
             SettingsGroupSurface(isTop = true, isBottom = false) {
                 CustomItemCell {
                     OutlinedTextField(
-                        value = uiState.name,
-                        onValueChange = viewModel::updateName,
+                        state = nameState,
                         readOnly = !uiState.canManage,
                         label = { Text("群名称") },
-                        singleLine = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -156,12 +158,10 @@ fun GroupSettingsScreen(
             SettingsGroupSurface(isTop = false, isBottom = true) {
                 CustomItemCell {
                     OutlinedTextField(
-                        value = uiState.introduction,
-                        onValueChange = viewModel::updateIntroduction,
+                        state = introductionState,
                         readOnly = !uiState.canManage,
                         label = { Text("群简介") },
-                        minLines = 2,
-                        maxLines = 5,
+                        lineLimits = TextFieldLineLimits.MultiLine(2, 5),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -325,6 +325,7 @@ fun GroupSettingsScreen(
         var code by remember(uiState.groupCode) {
             mutableStateOf(uiState.groupCode)
         }
+        val codeState = rememberSyncedTextFieldState(code) { code = it }
         AlertDialog(
             onDismissRequest = {
                 if (!uiState.isSavingGroupCode) showGroupCodeDialog = false
@@ -333,10 +334,9 @@ fun GroupSettingsScreen(
             title = { Text("群口令") },
             text = {
                 OutlinedTextField(
-                    value = code,
-                    onValueChange = { code = it },
+                    state = codeState,
                     label = { Text("群口令（为空删除）") },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     enabled = !uiState.isSavingGroupCode,
                     modifier = Modifier.fillMaxWidth()
                 )

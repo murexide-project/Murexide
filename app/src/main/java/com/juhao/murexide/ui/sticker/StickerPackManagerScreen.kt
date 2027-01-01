@@ -8,6 +8,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -283,15 +284,15 @@ fun StickerPackManagerScreen(
 
     if (showCreateDialog) {
         var newName by remember { mutableStateOf("") }
+        val newNameState = rememberSyncedTextFieldState(newName) { newName = it }
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
             title = { Text("新建表情包") },
             text = {
                 OutlinedTextField(
-                    value = newName,
-                    onValueChange = { newName = it },
+                    state = newNameState,
                     label = { Text("表情包名称") },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth()
                 )
             },

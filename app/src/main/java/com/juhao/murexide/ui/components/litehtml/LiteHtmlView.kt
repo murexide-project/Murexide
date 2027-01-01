@@ -641,7 +641,7 @@ class LiteHtmlView @JvmOverloads constructor(
 
     @Keep
     private fun restoreClipFromNative(canvas: Canvas) {
-        runCatching { canvas.restore() }
+        runCatching { canvas.restore() }.let { }
     }
 
     @Keep

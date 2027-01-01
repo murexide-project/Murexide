@@ -29,7 +29,9 @@ import android.os.IBinder
 import android.os.Looper
 import android.view.Surface
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -182,8 +184,8 @@ internal class LiveScreenPipe(bufferSize: Int) {
     }
 
     fun close() {
-        runCatching { input.close() }
-        runCatching { output.close() }
+        runCatching { input.close() }.let { }
+        runCatching { output.close() }.let { }
     }
 }
 
@@ -324,7 +326,7 @@ class LiveScreenCaptureService : Service() {
         when (intent?.action) {
             ACTION_START -> {
                 val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
-                val data = intent.getParcelableExtra<Intent>(EXTRA_RESULT_DATA)
+                val data = IntentCompat.getParcelableExtra(intent, EXTRA_RESULT_DATA, Intent::class.java)
                 val options = ScreenCaptureOptions.parse(intent.getStringExtra(EXTRA_OPTIONS))
                 startForegroundCapture(options.audioMode != "none")
                 if (data == null) {
@@ -791,7 +793,7 @@ class LiveScreenCaptureService : Service() {
             } catch (error: Throwable) {
                 source.failed = true
                 synchronized(records) { records.remove(source.record) }
-                runCatching { source.record.release() }
+                runCatching { source.record.release() }.let { }
                 val label = audioSourceLabel(source.id)
                 errors.add("$label：${audioFailureDetail(error)}")
                 LiveScreenCaptureBus.emitAudio(
@@ -899,22 +901,22 @@ class LiveScreenCaptureService : Service() {
         }
         encoderThread = null
         audioThread = null
-        runCatching { virtualDisplay?.release() }
+        runCatching { virtualDisplay?.release() }.let { }
         virtualDisplay = null
-        runCatching { encoder?.stop() }
-        runCatching { encoder?.release() }
+        runCatching { encoder?.stop() }.let { }
+        runCatching { encoder?.release() }.let { }
         encoder = null
         synchronized(records) {
-            records.forEach { runCatching { it.stop() }; runCatching { it.release() } }
+            records.forEach { runCatching { it.stop() }.let { }; runCatching { it.release() }.let { } }
             records.clear()
         }
-        runCatching { projection?.stop() }
+        runCatching { projection?.stop() }.let { }
         projection = null
         liveVideoPipe = null
         liveAudioPipe = null
         LiveScreenCaptureBus.closePipes()
         LiveScreenCaptureBus.emit("stopped")
-        runCatching { stopForeground(true) }
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
     }
 
     @Volatile private var liveVideoPipe: LiveScreenPipe? = null

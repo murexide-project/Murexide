@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,6 +27,7 @@ import com.juhao.murexide.datastore.AccountStorage
 import com.juhao.murexide.ui.components.AppLoadingIndicator
 import com.juhao.murexide.ui.components.AppSearchBar
 import com.juhao.murexide.ui.components.Avatar
+import com.juhao.murexide.ui.components.rememberSyncedTextFieldState
 import com.juhao.murexide.ui.icons.AppIcons
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -38,13 +40,17 @@ fun BaManageSheet(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
+    )
 
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var visibleRange by remember { mutableIntStateOf(0) }
     var publishAuthority by remember { mutableIntStateOf(0) }
     var editName by remember { mutableStateOf(uiState.ba?.name.orEmpty()) }
     var followerKeyword by remember { mutableStateOf("") }
+    val editNameState = rememberSyncedTextFieldState(editName) { editName = it }
 
     val imagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
@@ -163,11 +169,13 @@ fun BaManageSheet(
                             Spacer(Modifier.width(16.dp))
 
                             OutlinedTextField(
-                                value = editName,
-                                onValueChange = { if (it.length <= 10) editName = it },
+                                state = editNameState,
+                                inputTransformation = {
+                                    if (length > 10) revertAllChanges()
+                                },
                                 label = { Text("分区名称") },
                                 supportingText = { Text("${editName.length}/10") },
-                                singleLine = true,
+                                lineLimits = TextFieldLineLimits.SingleLine,
                                 enabled = !busy,
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.weight(1f)

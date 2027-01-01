@@ -403,6 +403,6 @@ object PluginFloatingViews {
 
     private fun log(context: Context?, pluginId: String, error: Throwable) {
         val target = context ?: hosts.values.firstOrNull()?.context ?: return
-        runCatching { PluginLogger.error(target, pluginId, "浮窗: ${error.message ?: error.javaClass.simpleName}") }
+        runCatching { PluginLogger.error(target, pluginId, "浮窗: ${error.message ?: error.javaClass.simpleName}") }.let { }
     }
 }

@@ -55,7 +55,7 @@ class VoiceRecorder(private val context: Context) {
                 true
             } catch (e: Exception) {
                 Log.w(TAG, "启动录音失败", e)
-                runCatching { recorder?.release() }
+                runCatching { recorder?.release() }.let { }
                 recorder = null
                 file?.delete()
                 file = null
@@ -83,7 +83,7 @@ class VoiceRecorder(private val context: Context) {
             } catch (e: Exception) {
                 Log.w(TAG, "停止录音失败", e)
             } finally {
-                runCatching { r?.release() }
+                runCatching { r?.release() }.let { }
                 recorder = null
                 recording = false
             }
@@ -102,8 +102,8 @@ class VoiceRecorder(private val context: Context) {
     /** 放弃录音并删除文件。 */
     fun cancel() {
         executor.submit {
-            runCatching { recorder?.stop() }
-            runCatching { recorder?.release() }
+            runCatching { recorder?.stop() }.let { }
+            runCatching { recorder?.release() }.let { }
             recorder = null
             recording = false
             file?.delete()
@@ -121,8 +121,8 @@ class VoiceRecorder(private val context: Context) {
     fun release() {
         try {
             executor.submit {
-                runCatching { recorder?.stop() }
-                runCatching { recorder?.release() }
+                runCatching { recorder?.stop() }.let { }
+                runCatching { recorder?.release() }.let { }
                 recorder = null
                 recording = false
                 file?.delete()

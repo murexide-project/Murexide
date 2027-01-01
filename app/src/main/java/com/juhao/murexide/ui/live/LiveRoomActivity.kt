@@ -104,7 +104,7 @@ class LiveRoomActivity : ComponentActivity() {
                             Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP
                         )
                     )
-                }
+                }.let { }
             }
         }
         override fun onActivityPaused(activity: Activity) = Unit
@@ -870,17 +870,17 @@ class LiveRoomActivity : ComponentActivity() {
             it == PermissionRequest.RESOURCE_AUDIO_CAPTURE || it == PermissionRequest.RESOURCE_VIDEO_CAPTURE
         }.orEmpty()
         if (supported.isEmpty()) {
-            runCatching { request.deny() }
+            runCatching { request.deny() }.let { }
             return
         }
         val missing = supported.mapNotNull { permissionForResource(it) }
             .filterNot { hasRuntimePermission(it) }
             .distinct()
         if (missing.isEmpty()) {
-            runCatching { request.grant(supported.toTypedArray()) }
+            runCatching { request.grant(supported.toTypedArray()) }.let { }
             return
         }
-        pendingWebPermission?.let { runCatching { it.deny() } }
+        pendingWebPermission?.let { runCatching { it.deny() }.let { } }
         pendingWebPermission = request
         permissionLauncher.launch(missing.toTypedArray())
     }
@@ -903,7 +903,7 @@ class LiveRoomActivity : ComponentActivity() {
         }.orEmpty()
         runCatching {
             if (grantedResources.isEmpty()) pending.deny() else pending.grant(grantedResources.toTypedArray())
-        }
+        }.let { }
     }
 
     private fun requestLeave() {
@@ -973,7 +973,7 @@ class LiveRoomActivity : ComponentActivity() {
         LiveScreenCaptureBus.listener = null
         LiveScreenCaptureService.stop(this)
         LiveScreenCaptureBus.closePipes()
-        pendingWebPermission?.let { runCatching { it.deny() } }
+        pendingWebPermission?.let { runCatching { it.deny() }.let { } }
         pendingWebPermission = null
         roomWebView?.let { webView ->
             webView.stopLoading()

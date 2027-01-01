@@ -150,7 +150,7 @@ private fun saveMediaFileWithMediaStore(
         }
         return uri.toString()
     } catch (error: Throwable) {
-        runCatching { resolver.delete(uri, null, null) }
+        runCatching { resolver.delete(uri, null, null) }.let { }
         throw error
     }
 }
@@ -240,7 +240,7 @@ private fun saveMediaFileLegacy(
         )
         return target.absolutePath
     } catch (error: Throwable) {
-        runCatching { target.delete() }
+        runCatching { target.delete() }.let { }
         throw error
     }
 }

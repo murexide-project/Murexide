@@ -17,7 +17,7 @@ object PluginLogger {
             if (file.exists() && file.length() > MAX_LOG_SIZE) file.writeText("")
             val time = SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
             file.appendText("[$time][$level] $message\n")
-        }
+        }.let { }
     }
 
     fun info(context: Context, pluginId: String, message: String) = log(context, pluginId, "I", message)

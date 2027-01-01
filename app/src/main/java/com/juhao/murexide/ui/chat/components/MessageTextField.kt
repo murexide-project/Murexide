@@ -2,8 +2,10 @@ package com.juhao.murexide.ui.chat.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,7 +24,6 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
@@ -59,6 +60,12 @@ internal fun MessageTextField(
     var displayValue by remember { mutableStateOf(value) }
     var committedValue by remember { mutableStateOf(value) }
     var committedMentions by remember { mutableStateOf(mentions) }
+    val textFieldState = rememberTextFieldState(
+        initialText = displayValue.text,
+        initialSelection = displayValue.selection
+    )
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    val currentOnSendKey by rememberUpdatedState(onSendKey)
 
     LaunchedEffect(value) {
         if (displayValue != value) {
@@ -72,13 +79,31 @@ internal fun MessageTextField(
         }
     }
 
-    BasicTextField(
-        value = displayValue,
-        onValueChange = { newValue ->
+    LaunchedEffect(displayValue) {
+        if (
+            textFieldState.text.toString() != displayValue.text ||
+            textFieldState.selection != displayValue.selection
+        ) {
+            textFieldState.edit {
+                replace(0, length, displayValue.text)
+                selection = displayValue.selection
+            }
+        }
+    }
+
+    LaunchedEffect(textFieldState) {
+        snapshotFlow {
+            TextFieldValue(
+                text = textFieldState.text.toString(),
+                selection = textFieldState.selection,
+                composition = textFieldState.composition
+            )
+        }.collect { newValue ->
+            if (newValue == displayValue) return@collect
             val composing = newValue.composition != null
             if (composing) {
                 displayValue = newValue
-                onValueChange(newValue, committedMentions, "", newValue.selection.start)
+                currentOnValueChange(newValue, committedMentions, "", newValue.selection.start)
             } else {
                 val textEdit = computeTextEdit(committedValue, newValue)
                 val newlineSend = sendOnEnter &&
@@ -88,7 +113,11 @@ internal fun MessageTextField(
                     newValue.text.substring(textEdit.start, textEdit.start + 1) == "\n"
                 if (newlineSend) {
                     displayValue = committedValue
-                    onSendKey()
+                    textFieldState.edit {
+                        replace(0, length, committedValue.text)
+                        selection = committedValue.selection
+                    }
+                    currentOnSendKey()
                 } else {
                     val result = if (textEdit != null) {
                         MentionUtils.processEdit(
@@ -104,11 +133,19 @@ internal fun MessageTextField(
                             mentions = committedMentions
                         )
                     }
-
                     displayValue = result.value
                     committedValue = result.value
                     committedMentions = result.mentions
-                    onValueChange(
+                    if (
+                        textFieldState.text.toString() != result.value.text ||
+                        textFieldState.selection != result.value.selection
+                    ) {
+                        textFieldState.edit {
+                            replace(0, length, result.value.text)
+                            selection = result.value.selection
+                        }
+                    }
+                    currentOnValueChange(
                         result.value,
                         result.mentions,
                         result.insertedText,
@@ -116,7 +153,11 @@ internal fun MessageTextField(
                     )
                 }
             }
-        },
+        }
+    }
+
+    BasicTextField(
+        state = textFieldState,
         modifier = modifier
             .fillMaxWidth()
             .focusRequester(focusRequester)
@@ -151,16 +192,13 @@ internal fun MessageTextField(
             keyboardType = KeyboardType.Text,
             capitalization = KeyboardCapitalization.Sentences
         ),
-        keyboardActions = KeyboardActions.Default,
-        singleLine = false,
-        minLines = 1,
-        maxLines = 5,
-        decorationBox = { innerTextField ->
+        lineLimits = TextFieldLineLimits.MultiLine(1, 5),
+        decorator = TextFieldDecorator { innerTextField ->
             Box(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.CenterStart
             ) {
-                if (displayValue.text.isEmpty()) {
+                if (textFieldState.text.isEmpty()) {
                     Text(
                         text = hintText,
                         color = hintColor,

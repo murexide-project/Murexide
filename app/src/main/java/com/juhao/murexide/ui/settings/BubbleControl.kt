@@ -42,6 +42,10 @@ fun BubbleControl(
         bubbleCornerRadius = settingsStorage.getBubbleCornerRadius()
         bubbleOpacity = settingsStorage.getBubbleOpacity()
     }
+    val cornerRadiusState = rememberSliderState(value = bubbleCornerRadius, steps = 23, trackRange = 0f..24f)
+    cornerRadiusState.value = bubbleCornerRadius
+    val opacityState = rememberSliderState(value = bubbleOpacity, trackRange = 0.4f..1f)
+    opacityState.value = bubbleOpacity
 
     val previewMessages = remember {
         listOf(
@@ -184,13 +188,11 @@ fun BubbleControl(
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Slider(
-                            value = bubbleCornerRadius,
+                            state = cornerRadiusState,
                             onValueChange = { bubbleCornerRadius = it },
                             onValueChangeFinished = {
                                 scope.launch { settingsStorage.setBubbleCornerRadius(bubbleCornerRadius) }
                             },
-                            valueRange = 0f..24f,
-                            steps = 23,
                             modifier = Modifier.fillMaxWidth()
                         )
                         Row(
@@ -246,12 +248,11 @@ fun BubbleControl(
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Slider(
-                            value = bubbleOpacity,
+                            state = opacityState,
                             onValueChange = { bubbleOpacity = it },
                             onValueChangeFinished = {
                                 scope.launch { settingsStorage.setBubbleOpacity(bubbleOpacity) }
                             },
-                            valueRange = 0.4f..1f,
                             modifier = Modifier.fillMaxWidth()
                         )
                         Row(

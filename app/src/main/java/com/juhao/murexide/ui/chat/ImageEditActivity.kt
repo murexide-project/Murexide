@@ -8,6 +8,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.IntentCompat
 import com.juhao.murexide.ui.theme.MurexideTheme
 
 class ImageEditActivity : ComponentActivity() {
@@ -33,7 +34,7 @@ class ImageEditActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val uris = intent.getParcelableArrayListExtra<Uri>(EXTRA_URIS).orEmpty()
+        val uris = IntentCompat.getParcelableArrayListExtra(intent, EXTRA_URIS, Uri::class.java).orEmpty()
         if (uris.isEmpty()) {
             finish()
             return

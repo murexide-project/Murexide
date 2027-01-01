@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.juhao.murexide.datastore.SettingsStorage
@@ -83,7 +84,8 @@ private fun GateContent(
 ) {
     val scope = rememberCoroutineScope()
     var enabled by remember { mutableStateOf<Boolean?>(null) }
-    var pin by remember { mutableStateOf("") }
+    val pinState = rememberTextFieldState()
+    val pin = pinState.text.toString()
     var error by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }
 
@@ -158,17 +160,16 @@ private fun GateContent(
 
                 Spacer(modifier = Modifier.height(32.dp))
 
-                OutlinedTextField(
-                    value = pin,
-                    onValueChange = {
-                        pin = it.filter { c -> c.isDigit() }.take(12)
+                OutlinedSecureTextField(
+                    state = pinState,
+                    inputTransformation = {
+                        val filtered = asCharSequence().filter { it.isDigit() }.take(12)
+                        if (asCharSequence().toString() != filtered) replace(0, length, filtered)
                         error = null
                     },
                     label = { Text("密码") },
-                    singleLine = true,
                     isError = error != null,
                     supportingText = error?.let { { Text(it) } },
-                    visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -186,7 +187,7 @@ private fun GateContent(
                                 onPass()
                             } else {
                                 error = "密码错误"
-                                pin = ""
+                                pinState.clearText()
                             }
                         }
                     },

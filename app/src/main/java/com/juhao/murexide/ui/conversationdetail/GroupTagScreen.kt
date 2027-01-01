@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -423,6 +424,9 @@ private fun TagEditorDialog(
     state: GroupTagUiState,
     viewModel: GroupTagViewModel
 ) {
+    val nameState = rememberSyncedTextFieldState(state.draftName, viewModel::updateDraftName)
+    val descState = rememberSyncedTextFieldState(state.draftDesc, viewModel::updateDraftDesc)
+    val sortState = rememberSyncedTextFieldState(state.draftSort, viewModel::updateDraftSort)
     AlertDialog(
         onDismissRequest = { if (!state.isSubmitting) viewModel.closeEditor() },
         title = { Text(if (state.draftIsNew) "新建标签" else "编辑标签") },
@@ -434,24 +438,21 @@ private fun TagEditorDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedTextField(
-                    value = state.draftName,
-                    onValueChange = viewModel::updateDraftName,
+                    state = nameState,
                     label = { Text("标签名称") },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
-                    value = state.draftDesc,
-                    onValueChange = viewModel::updateDraftDesc,
+                    state = descState,
                     label = { Text("标签描述") },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
-                    value = state.draftSort,
-                    onValueChange = viewModel::updateDraftSort,
+                    state = sortState,
                     label = { Text("排序") },
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )

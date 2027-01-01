@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -40,6 +41,10 @@ fun BotSettingsScreen(
     val scope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
+    val nameState = rememberSyncedTextFieldState(uiState.name, viewModel::updateName)
+    val introductionState = rememberSyncedTextFieldState(uiState.introduction, viewModel::updateIntroduction)
+    val linkState = rememberSyncedTextFieldState(uiState.link, viewModel::updateLink)
+    val settingJsonState = rememberSyncedTextFieldState(uiState.settingJson, viewModel::updateSettingJson)
 
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -154,10 +159,9 @@ fun BotSettingsScreen(
             SettingsGroupSurface(isTop = true, isBottom = false) {
                 CustomItemCell {
                     OutlinedTextField(
-                        value = uiState.name,
-                        onValueChange = viewModel::updateName,
+                        state = nameState,
                         label = { Text("机器人名称") },
-                        singleLine = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -165,11 +169,9 @@ fun BotSettingsScreen(
             SettingsGroupSurface(isTop = false, isBottom = false) {
                 CustomItemCell {
                     OutlinedTextField(
-                        value = uiState.introduction,
-                        onValueChange = viewModel::updateIntroduction,
+                        state = introductionState,
                         label = { Text("机器人简介") },
-                        minLines = 2,
-                        maxLines = 5,
+                        lineLimits = TextFieldLineLimits.MultiLine(2, 5),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -204,8 +206,7 @@ fun BotSettingsScreen(
             SettingsGroupSurface(isTop = false, isBottom = true) {
                 CustomItemCell {
                     OutlinedTextField(
-                        value = uiState.link,
-                        onValueChange = viewModel::updateLink,
+                        state = linkState,
                         label = { Text("订阅地址") },
                         placeholder = {
                             Text(if (uiState.subscribeType == 1) "wss://..." else "https://...")
@@ -213,7 +214,7 @@ fun BotSettingsScreen(
                         supportingText = if (uiState.original?.linkStop == true) {
                             { Text("当前订阅地址已被停用", color = MaterialTheme.colorScheme.error) }
                         } else null,
-                        singleLine = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -223,14 +224,12 @@ fun BotSettingsScreen(
             SettingsGroupSurface(isTop = true, isBottom = true) {
                 CustomItemCell {
                     OutlinedTextField(
-                        value = uiState.settingJson,
-                        onValueChange = viewModel::updateSettingJson,
+                        state = settingJsonState,
                         label = { Text("settingJson") },
                         placeholder = { Text("[]") },
                         supportingText = { Text("群内机器人设置表单，需为 JSON 数组") },
                         textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace),
-                        minLines = 3,
-                        maxLines = 10,
+                        lineLimits = TextFieldLineLimits.MultiLine(3, 10),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
