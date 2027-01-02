@@ -427,7 +427,7 @@ private fun FormatSendButton(
         onClick = {
             if (isSending) onCancelSend() else onSendClick()
         },
-        modifier = Modifier.size(40.dp)
+        modifier = Modifier.size(36.dp)
     ) {
         if (isSending) {
             Box(contentAlignment = Alignment.Center) {
