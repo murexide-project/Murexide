@@ -51,15 +51,6 @@ data class BlacklistedUserItem(
 )
 
 @Serializable
-data class CoinRecordItem(
-    val id: Long = 0L,
-    val amount: Double = 0.0,
-    val reason: String = "",
-    val timeText: String = "",
-    val balance: Double? = null
-)
-
-@Serializable
 data class UserMedalDetail(
     val id: Long,
     val name: String,

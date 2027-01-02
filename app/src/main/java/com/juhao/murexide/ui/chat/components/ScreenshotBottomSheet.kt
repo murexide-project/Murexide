@@ -561,11 +561,16 @@ private suspend fun saveBitmapToMediaStore(
     }
 }
 
-suspend fun saveBitmapToGallery(context: Context, bitmap: Bitmap): Boolean {
-    val result = saveBitmapToMediaStore(context, bitmap, "chat_screenshot")
+suspend fun saveBitmapToGallery(
+    context: Context,
+    bitmap: Bitmap,
+    filenamePrefix: String = "chat_screenshot",
+    successMessage: String = "截图已保存到相册"
+): Boolean {
+    val result = saveBitmapToMediaStore(context, bitmap, filenamePrefix)
     return withContext(Dispatchers.Main) {
         if (result.isSuccess) {
-            Toast.makeText(context, "截图已保存到相册", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, successMessage, Toast.LENGTH_SHORT).show()
             true
         } else {
             showScreenshotFailure(context, "保存失败", result.exceptionOrNull())

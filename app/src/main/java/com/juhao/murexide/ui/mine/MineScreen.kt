@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.flow.collectLatest
-import java.text.NumberFormat
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,7 +52,6 @@ fun MineScreen(
     val scrollState = rememberScrollState()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val inviteCodeState by viewModel.inviteCodeState.collectAsStateWithLifecycle()
-    val coinRecordsState by viewModel.coinRecordsState.collectAsStateWithLifecycle()
     val medalState by viewModel.medalState.collectAsStateWithLifecycle()
     val blacklistState by viewModel.blacklistState.collectAsStateWithLifecycle()
 
@@ -135,7 +133,6 @@ fun MineScreen(
                         avatarLauncher.launch("image/*")
                     },
                     onInviteCodeClick = viewModel::openInviteCodeEditor,
-                    onCoinRecordsClick = viewModel::openCoinRecords,
                     onMedalsClick = viewModel::openMedalSheet,
                     onBlacklistClick = viewModel::openBlacklistSheet
                 )
@@ -152,17 +149,6 @@ fun MineScreen(
                         onCodeChange = viewModel::updateInviteCode,
                         onConfirm = viewModel::confirmInviteCode,
                         onDismiss = viewModel::dismissInviteCodeEditor
-                    )
-                }
-
-                if (coinRecordsState.isVisible) {
-                    CoinRecordsBottomSheet(
-                        currentCoin = state.userInfo.coin,
-                        records = coinRecordsState.records,
-                        isLoading = coinRecordsState.isLoading,
-                        error = coinRecordsState.error,
-                        onRetry = viewModel::loadCoinRecords,
-                        onDismiss = viewModel::dismissCoinRecords
                     )
                 }
 
@@ -254,7 +240,6 @@ private fun MineContent(
     onEditProfileClick: () -> Unit,
     onAvatarEditClick: () -> Unit,
     onInviteCodeClick: () -> Unit,
-    onCoinRecordsClick: () -> Unit,
     onMedalsClick: () -> Unit,
     onBlacklistClick: () -> Unit
 ) {
@@ -284,7 +269,6 @@ private fun MineContent(
             introduction = introduction,
             onEditProfileClick = onEditProfileClick,
             onAvatarEditClick = onAvatarEditClick,
-            onCoinClick = onCoinRecordsClick,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
 
@@ -327,20 +311,11 @@ private fun MineContent(
 
         SettingsGroupHeader("资产与隐私")
         InfoItem(
-            icon = AppIcons.MonetizationOn,
-            title = "金币收支记录",
-            value = "查看近期金币流水明细",
-            endIcon = AppIcons.ChevronRight,
-            isTop = true,
-            isBottom = false,
-            onClick = onCoinRecordsClick
-        )
-        InfoItem(
             icon = AppIcons.WorkspacePremium,
             title = "我的勋章",
             value = if (medalCount > 0) "已佩戴 $medalCount 枚勋章，点击管理与排序" else "管理勋章佩戴与展示顺序",
             endIcon = AppIcons.ChevronRight,
-            isTop = false,
+            isTop = true,
             isBottom = false,
             onClick = onMedalsClick
         )
@@ -453,16 +428,8 @@ private fun ProfileCard(
     introduction: String,
     onEditProfileClick: () -> Unit,
     onAvatarEditClick: () -> Unit,
-    onCoinClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val formattedCoin = remember(userInfo.coin) {
-        NumberFormat.getNumberInstance().apply {
-            minimumFractionDigits = 0
-            maximumFractionDigits = 2
-        }.format(userInfo.coin)
-    }
-
     Surface(
         onClick = onEditProfileClick,
         modifier = modifier.fillMaxWidth(),
@@ -558,8 +525,7 @@ private fun ProfileCard(
                 ProfileStat(
                     icon = AppIcons.MonetizationOn,
                     label = "金币",
-                    value = formattedCoin,
-                    onClick = onCoinClick,
+                    value = userInfo.coin.toString(),
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -572,11 +538,10 @@ private fun ProfileStat(
     icon: ImageVector,
     label: String,
     value: String,
-    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = if (onClick != null) modifier.clickable(onClick = onClick) else modifier,
+        modifier = modifier,
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {

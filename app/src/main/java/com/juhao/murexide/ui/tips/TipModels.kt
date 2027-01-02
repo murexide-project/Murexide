@@ -27,18 +27,6 @@ internal val featuredTips = listOf(
         ),
         icon = AppIcons.Person,
         illustration = { AvatarQuickActionTipIllustration() }
-    ),
-    Tip(
-        id = "send_format",
-        title = "长按发送键选格式",
-        summary = "长按并左右滑动，以文本、HTML 或 Markdown 发送",
-        content = listOf(
-            "长按发送按钮，会出现消息格式选择条。",
-            "保持按住并左右滑动，可以选择 Markdown、HTML 或文本；滑到最左侧的取消即可放弃发送。",
-            "松开手指后，消息会以你选中的格式发出。"
-        ),
-        icon = AppIcons.Send,
-        illustration = { SendFormatTipIllustration() }
     )
 )
 

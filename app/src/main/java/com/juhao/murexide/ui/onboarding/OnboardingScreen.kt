@@ -85,8 +85,8 @@ private val onboardingPages = listOf(
     OnboardingPage(
         eyebrow = "技巧中心",
         title = "技巧，藏在长按里",
-        description = "长按群聊头像或发送键都有惊喜。更多技巧可以在 设置 → 技巧中心 里随时查看。",
-        features = listOf("长按头像", "长按发送", "设置 → 技巧中心")
+        description = "长按群聊内发送者头像试试快捷功能。更多技巧可以在 设置 → 技巧中心 里随时查看。",
+        features = listOf("长按头像", "设置 → 技巧中心")
     ),
     OnboardingPage(
         eyebrow = "开源与声明",

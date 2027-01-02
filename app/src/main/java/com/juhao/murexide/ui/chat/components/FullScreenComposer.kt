@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -248,9 +247,7 @@ internal fun FullScreenComposerOverlay(
     )
 
     Surface(
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("fullscreen_composer_overlay"),
+        modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.surface
     ) {
         Column(
@@ -267,8 +264,7 @@ internal fun FullScreenComposerOverlay(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.testTag("fullscreen_composer_exit_button")
+                    onClick = onDismiss
                 ) {
                     Icon(
                         imageVector = AppIcons.FullscreenExit,
@@ -303,8 +299,7 @@ internal fun FullScreenComposerOverlay(
 
                 if (canPreview) {
                     IconButton(
-                        onClick = { isPreviewMode = !isPreviewMode },
-                        modifier = Modifier.testTag("fullscreen_composer_preview_toggle")
+                        onClick = { isPreviewMode = !isPreviewMode }
                     ) {
                         Icon(
                             imageVector = if (isPreviewMode) AppIcons.Edit else AppIcons.Visibility,
@@ -332,9 +327,7 @@ internal fun FullScreenComposerOverlay(
                     enabled = isSending || inputText.isNotBlank(),
                     shape = CircleShape,
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("fullscreen_composer_send_button")
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     if (isSending) {
                         AppLoadingIndicator(
@@ -403,8 +396,7 @@ internal fun FullScreenComposerOverlay(
                                 },
                                 modifier = Modifier.size(16.dp)
                             )
-                        },
-                        modifier = Modifier.testTag("fullscreen_format_chip_${meta.type}")
+                        }
                     )
                 }
             }
@@ -527,7 +519,6 @@ internal fun FullScreenComposerOverlay(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .defaultMinSize(minHeight = 260.dp)
-                                    .testTag("fullscreen_composer_text_field")
                             )
                         }
                     }
@@ -586,9 +577,7 @@ internal fun FullScreenComposerOverlay(
                                         width = 1.dp,
                                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                                     ),
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .testTag("fullscreen_floating_toolbar_expand")
+                                    modifier = Modifier.minimumInteractiveComponentSize()
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -612,7 +601,7 @@ internal fun FullScreenComposerOverlay(
                                 }
                             } else {
                                 Surface(
-                                    shape = RoundedCornerShape(26.dp),
+                                    shape = CircleShape,
                                     tonalElevation = 4.dp,
                                     shadowElevation = 10.dp,
                                     color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
@@ -620,20 +609,18 @@ internal fun FullScreenComposerOverlay(
                                         width = 1.dp,
                                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.48f)
                                     ),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("fullscreen_floating_toolbar")
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         IconButton(
                                             onClick = { performUndo() },
                                             enabled = undoStack.isNotEmpty(),
-                                            modifier = Modifier.testTag("fullscreen_toolbar_undo")
+                                            modifier = Modifier.size(36.dp)
                                         ) {
                                             Icon(
                                                 imageVector = AppIcons.Undo,
@@ -644,7 +631,7 @@ internal fun FullScreenComposerOverlay(
                                         IconButton(
                                             onClick = { performRedo() },
                                             enabled = redoStack.isNotEmpty(),
-                                            modifier = Modifier.testTag("fullscreen_toolbar_redo")
+                                            modifier = Modifier.size(36.dp)
                                         ) {
                                             Icon(
                                                 imageVector = AppIcons.Redo,
@@ -654,7 +641,7 @@ internal fun FullScreenComposerOverlay(
                                         }
                                         IconButton(
                                             onClick = launchOfficialVoiceToText,
-                                            modifier = Modifier.testTag("fullscreen_toolbar_voice_to_text")
+                                            modifier = Modifier.size(36.dp)
                                         ) {
                                             Icon(
                                                 imageVector = AppIcons.GraphicEq,
@@ -730,30 +717,9 @@ internal fun FullScreenComposerOverlay(
                                             }
                                         }
 
-                                        if (inputText.isNotEmpty()) {
-                                            IconButton(
-                                                onClick = {
-                                                    commitTextUpdate(
-                                                        newText = "",
-                                                        newMentions = emptyList(),
-                                                        newStart = 0,
-                                                        newEnd = 0
-                                                    )
-                                                },
-                                                modifier = Modifier.testTag("fullscreen_toolbar_clear")
-                                            ) {
-                                                Icon(
-                                                    imageVector = AppIcons.Delete,
-                                                    contentDescription = "清空内容",
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.size(19.dp)
-                                                )
-                                            }
-                                        }
-
                                         IconButton(
                                             onClick = { isToolbarCollapsed = true },
-                                            modifier = Modifier.testTag("fullscreen_floating_toolbar_collapse")
+                                            modifier = Modifier.size(36.dp)
                                         ) {
                                             Icon(
                                                 imageVector = AppIcons.KeyboardArrowDown,
@@ -780,15 +746,13 @@ private fun FormatToolChip(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
+        shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(
             width = 1.dp,
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
         ),
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .testTag("format_tool_${tool.id}")
+        modifier = Modifier.minimumInteractiveComponentSize()
     ) {
         Row(
             modifier = Modifier

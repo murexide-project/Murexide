@@ -225,7 +225,7 @@ fun MessageInput(
                     nextCursor
                 )
             },
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            modifier = Modifier.padding(4.dp)
         )
 
         Row(
@@ -312,10 +312,8 @@ fun MessageInput(
                         }
                         FormatSendButton(
                             isSending = isSending,
-                            limitedMsgType = limitedMsgType,
                             onSendClick = onSendClick,
-                            onCancelSend = onCancelSend,
-                            onSendWithType = onSendWithType
+                            onCancelSend = onCancelSend
                         )
                     }
                 } else {
@@ -419,244 +417,37 @@ private fun AccountQuickAvatarButton(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FormatSendButton(
     isSending: Boolean,
-    limitedMsgType: List<Int>,
     onSendClick: () -> Unit,
-    onCancelSend: () -> Unit,
-    onSendWithType: (String) -> Unit
+    onCancelSend: () -> Unit
 ) {
-    var isPressed by remember { mutableStateOf(false) }
-    var showFormatPicker by remember { mutableStateOf(false) }
-    var selectedType by remember { mutableStateOf<String?>(null) }
-    var dragOrigin by remember { mutableStateOf(Offset.Zero) }
-
-    val currentIsSending by rememberUpdatedState(isSending)
-    val currentOnSendClick by rememberUpdatedState(onSendClick)
-    val currentOnCancelSend by rememberUpdatedState(onCancelSend)
-    val currentOnSendWithType by rememberUpdatedState(onSendWithType)
-
-    LaunchedEffect(isSending) {
-        if (isSending) {
-            isPressed = false
-            showFormatPicker = false
-            selectedType = null
-        }
-    }
-    val hapticFeedback = LocalHapticFeedback.current
-    val density = LocalDensity.current
-    val optionWidthPx = with(density) { SendFormatOptionWidth.toPx() }
-    val pickerOffsetPx = with(density) {
-        (SendFormatPickerHeight + SendFormatPickerGap).roundToPx()
-    }
-
-    fun isFormatAllowed(type: String?): Boolean {
-        if (type == null) return true
-        val ct = sendTypeToContentType(type) ?: return true
-        return ct !in limitedMsgType
-    }
-
-    val selectableIndices = remember(limitedMsgType) {
-        SendFormatOptions.indices.filter { i ->
-            isFormatAllowed(SendFormatOptions[i].type)
-        }
-    }
-
-    val defaultType = remember(limitedMsgType) {
-        SendFormatOptions.firstOrNull {
-            it.type == "markdown" && isFormatAllowed(it.type)
-        }?.type ?: SendFormatOptions.firstOrNull {
-            it.type != null && isFormatAllowed(it.type)
-        }?.type
-    }
-
-    Box(
-        modifier = Modifier
-            .size(36.dp)
-            .focusProperties { canFocus = false },
-        contentAlignment = Alignment.Center
+    FilledTonalIconButton(
+        onClick = {
+            if (isSending) onCancelSend() else onSendClick()
+        },
+        modifier = Modifier.size(40.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(SendButtonVisualSize)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer)
-                .semantics {
-                    role = Role.Button
-                    contentDescription = if (isSending) "取消发送" else "发送"
-                    stateDescription = if (!isSending) {
-                        "长按并滑动可取消或选择消息格式"
-                    } else {
-                        "发送中，点击取消"
-                    }
-                    onClick(label = if (isSending) "取消发送" else "发送") {
-                        if (isSending) onCancelSend() else onSendClick()
-                        true
-                    }
-                    customActions = if (!isSending) {
-                        SendFormatOptions.mapNotNull { option ->
-                            val type = option.type ?: return@mapNotNull null
-                            if (!isFormatAllowed(type)) return@mapNotNull null
-                            CustomAccessibilityAction(
-                                label = "以${option.label}格式发送",
-                                action = {
-                                    onSendWithType(type)
-                                    true
-                                }
-                            )
-                        }
-                    } else {
-                        emptyList()
-                    }
-                }
-                .pointerInput(isSending) {
-                    detectTapGestures(
-                        onPress = {
-                            if (!currentIsSending) {
-                                isPressed = true
-                                val released = tryAwaitRelease()
-                                isPressed = false
-
-                                if (showFormatPicker) {
-                                    val formatToSend = selectedType
-                                    showFormatPicker = false
-                                    if (released && !currentIsSending && formatToSend != null) {
-                                        currentOnSendWithType(formatToSend)
-                                    }
-                                }
-                            }
-                        },
-                        onTap = {
-                            if (currentIsSending) currentOnCancelSend() else currentOnSendClick()
-                        },
-                        onLongPress = { pressPosition ->
-                            if (!currentIsSending) {
-                                selectedType = defaultType
-                                dragOrigin = pressPosition
-                                showFormatPicker = true
-                                hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                            }
-                        }
-                    )
-                }
-                .pointerInput(optionWidthPx, selectableIndices) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            if (currentIsSending || !showFormatPicker) continue
-
-                            val pointer = event.changes.firstOrNull { it.pressed } ?: continue
-                            val rawIndex = sendFormatOptionIndex(
-                                horizontalDrag = pointer.position.x - dragOrigin.x,
-                                initialIndex = SendFormatOptions.lastIndex,
-                                optionWidth = optionWidthPx,
-                                optionCount = SendFormatOptions.size
-                            )
-                            val optionIndex = selectableIndices.minByOrNull { abs(it - rawIndex) }
-                                ?: continue
-                            val nextType = SendFormatOptions[optionIndex].type
-                            if (nextType != selectedType) {
-                                selectedType = nextType
-                                hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                            }
-                        }
-                    }
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            if (isSending) {
+        if (isSending) {
+            Box(contentAlignment = Alignment.Center) {
                 AppLoadingIndicator(
-                    modifier = Modifier
-                        .size(SendButtonVisualSize - 6.dp)
-                        .clearAndSetSemantics { },
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(24.dp),
                     strokeWidth = 2.dp,
                     style = LoadingIndicatorStyle.CIRCULAR
                 )
                 Icon(
                     imageVector = AppIcons.Close,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(18.dp)
-                )
-            } else {
-                AutoMirroredIcon(
-                    AppIcons.Send,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(20.dp)
+                    contentDescription = "取消发送",
+                    modifier = Modifier.size(14.dp)
                 )
             }
-        }
-
-        if (showFormatPicker && !isSending) {
-            Popup(
-                alignment = Alignment.TopEnd,
-                offset = IntOffset(x = 0, y = -pickerOffsetPx),
-                onDismissRequest = {
-                    showFormatPicker = false
-                },
-                properties = PopupProperties(
-                    focusable = false,
-                    dismissOnBackPress = false,
-                    dismissOnClickOutside = false
-                )
-            ) {
-                Surface(
-                    modifier = Modifier
-                        .width(SendFormatOptionWidth * SendFormatOptions.size)
-                        .heightIn(min = SendFormatPickerHeight, max = SendFormatPickerHeight)
-                        .clearAndSetSemantics { },
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    tonalElevation = 3.dp,
-                    shadowElevation = 8.dp
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SendFormatOptions.forEach { option ->
-                            val allowed = isFormatAllowed(option.type)
-                            val selected = allowed && option.type == selectedType
-                            Box(
-                                modifier = Modifier
-                                    .width(SendFormatOptionWidth)
-                                    .fillMaxHeight()
-                                    .padding(4.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (selected) {
-                                            MaterialTheme.colorScheme.primaryContainer
-                                        } else {
-                                            Color.Transparent
-                                        }
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                val iconTint = if (allowed) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
-                                }
-                                if (option.type == null) {
-                                    Icon(
-                                        imageVector = AppIcons.Close,
-                                        contentDescription = null,
-                                        tint = iconTint,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                } else {
-                                    FormatOptionIcon(
-                                        type = option.type,
-                                        tint = iconTint,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+        } else {
+            AutoMirroredIcon(
+                AppIcons.Send,
+                contentDescription = "发送",
+                modifier = Modifier.size(22.dp)
+            )
         }
     }
 }

@@ -8,7 +8,6 @@ import com.juhao.murexide.repository.ConversationDetailRepository
 import com.juhao.murexide.repository.FriendRepository
 import com.juhao.murexide.repository.UserInfo
 import com.juhao.murexide.data.BlacklistedUserItem
-import com.juhao.murexide.data.CoinRecordItem
 import com.juhao.murexide.data.SaveUserDataRequest
 import com.juhao.murexide.data.UserMedal
 import com.juhao.murexide.data.UserMedalDetail
@@ -38,13 +37,6 @@ sealed class MineUiState {
     ) : MineUiState()
     data class Error(val message: String) : MineUiState()
 }
-
-data class CoinRecordsSheetState(
-    val isVisible: Boolean = false,
-    val isLoading: Boolean = false,
-    val records: List<CoinRecordItem> = emptyList(),
-    val error: String? = null
-)
 
 data class MedalSheetState(
     val isVisible: Boolean = false,
@@ -78,9 +70,6 @@ class MineViewModel(
 
     private val _inviteCodeState = MutableStateFlow(InviteCodeEditState())
     val inviteCodeState: StateFlow<InviteCodeEditState> = _inviteCodeState
-
-    private val _coinRecordsState = MutableStateFlow(CoinRecordsSheetState())
-    val coinRecordsState: StateFlow<CoinRecordsSheetState> = _coinRecordsState.asStateFlow()
 
     private val _medalState = MutableStateFlow(MedalSheetState())
     val medalState: StateFlow<MedalSheetState> = _medalState.asStateFlow()
@@ -368,28 +357,6 @@ class MineViewModel(
         }
         
         return null
-    }
-
-    fun openCoinRecords() {
-        _coinRecordsState.value = CoinRecordsSheetState(isVisible = true, isLoading = true)
-        loadCoinRecords()
-    }
-
-    fun loadCoinRecords() {
-        _coinRecordsState.update { it.copy(isLoading = true, error = null) }
-        viewModelScope.launch {
-            repository.getCoinRecords(token).onSuccess { list ->
-                _coinRecordsState.update { it.copy(isLoading = false, records = list, error = null) }
-            }.onFailure { error ->
-                _coinRecordsState.update {
-                    it.copy(isLoading = false, error = error.message ?: "获取金币记录失败")
-                }
-            }
-        }
-    }
-
-    fun dismissCoinRecords() {
-        _coinRecordsState.value = CoinRecordsSheetState()
     }
 
     fun openMedalSheet() {

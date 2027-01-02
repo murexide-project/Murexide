@@ -2,6 +2,13 @@ package com.juhao.murexide.ui.conversationdetail
 
 import android.content.ClipData
 import android.content.Intent
+import android.Manifest
+import android.app.Activity
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Build
+import android.view.View
 import android.widget.Toast
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -17,6 +24,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -34,6 +42,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -51,19 +60,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import coil.compose.LocalImageLoader
 import coil.request.ImageRequest
+import coil.Coil
 import com.juhao.murexide.data.BaItem
 import com.juhao.murexide.data.BotItem
 import com.juhao.murexide.data.BotSettingsFieldType
@@ -79,14 +94,22 @@ import com.juhao.murexide.ui.icons.AppIcons
 import com.juhao.murexide.ui.icons.AppFilledIcons
 import com.juhao.murexide.ui.icons.AutoMirroredIcon
 import com.juhao.murexide.ui.chat.components.formatVideoDuration
+import com.juhao.murexide.ui.chat.components.requiresLegacyWritePermission
+import com.juhao.murexide.ui.chat.components.saveBitmapToGallery
 import com.juhao.murexide.ui.chatsearch.ChatSearchActivity
 import com.juhao.murexide.ui.share.ShareReceiverActivity
 import com.juhao.murexide.ui.sticker.StickerDetailActivity
 import com.juhao.murexide.ui.theme.LocalLiquidGlassBackdrop
 import com.juhao.murexide.ui.theme.LocalLiquidGlassEnabled
+import com.juhao.murexide.ui.theme.MurexideTheme
 import com.juhao.murexide.ui.theme.resolvedLiquidGlassContentColor
 import com.juhao.murexide.utils.QiniuUploader
+import com.juhao.murexide.utils.QrCodeGenerator
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.createBitmap
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -553,6 +576,8 @@ fun ConversationDetailScreen(
 
     ShareLinkSheet(
         shareState = shareState,
+        chatId = detail?.chatId.orEmpty(),
+        chatAvatar = detail?.avatarUrl.orEmpty(),
         onDismiss = viewModel::closeShareDialog,
         onRetry = viewModel::openShareDialog,
         onShareCard = {
@@ -1581,20 +1606,112 @@ private fun DetailInfoCard(
 @Composable
 private fun ShareLinkSheet(
     shareState: ShareLinkDialogState,
+    chatId: String,
+    chatAvatar: String,
     onDismiss: () -> Unit,
     onRetry: () -> Unit,
     onShareCard: () -> Unit
 ) {
     if (!shareState.isOpen) return
     val context = LocalContext.current
+    val activity = context as? Activity ?: return
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
+    var qrBitmap by remember(shareState.url) { mutableStateOf<Bitmap?>(null) }
+    var pendingSaveQr by remember { mutableStateOf(false) }
+    var frameView by remember { mutableStateOf<View?>(null) }
+    val qrForegroundColor = MaterialTheme.colorScheme.onSurface.toArgb()
+    val qrBackgroundColor = MaterialTheme.colorScheme.surface.toArgb()
+    val shareImageLoader = remember(context) {
+        Coil.imageLoader(context).newBuilder()
+            .memoryCache(null)
+            .allowHardware(false)
+            .crossfade(false)
+            .build()
+    }
+    DisposableEffect(shareImageLoader) {
+        onDispose { shareImageLoader.shutdown() }
+    }
+
+    LaunchedEffect(shareState.url, qrForegroundColor, qrBackgroundColor) {
+        val url = shareState.url
+        qrBitmap = if (url.isBlank()) {
+            null
+        } else {
+            withContext(Dispatchers.Default) {
+                QrCodeGenerator.generate(
+                    content = url,
+                    foregroundColor = qrForegroundColor,
+                    backgroundColor = qrBackgroundColor
+                )
+            }
+        }
+    }
+
+    val saveQrBitmap: (Bitmap) -> Unit = { bitmap ->
+        scope.launch {
+            val frameBitmap = withContext(Dispatchers.Main) {
+                val view = frameView
+                if (view == null || view.width <= 0 || view.height <= 0) {
+                    null
+                } else {
+                    createBitmap(view.width, view.height).also { captured ->
+                        view.draw(Canvas(captured))
+                    }
+                }
+            }
+            if (frameBitmap == null) {
+                Toast.makeText(context, "分享图片尚未准备好", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            try {
+                saveBitmapToGallery(
+                    context = context,
+                    bitmap = frameBitmap,
+                    filenamePrefix = "share_qr",
+                    successMessage = "图片已保存到相册"
+                )
+            } finally {
+                frameBitmap.recycle()
+            }
+        }
+    }
+
+    val qrPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val bitmap = qrBitmap
+        if (granted && pendingSaveQr && bitmap != null) {
+            saveQrBitmap(bitmap)
+        } else if (pendingSaveQr) {
+            Toast.makeText(context, "需要存储权限才能保存图片", Toast.LENGTH_SHORT).show()
+        }
+        pendingSaveQr = false
+    }
+
+    val requestSaveQr: () -> Unit = {
+        val bitmap = qrBitmap
+        if (bitmap != null) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            ) == PackageManager.PERMISSION_GRANTED
+            if (requiresLegacyWritePermission(Build.VERSION.SDK_INT, granted)) {
+                pendingSaveQr = true
+                qrPermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            } else {
+                saveQrBitmap(bitmap)
+            }
+        }
+    }
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp),
+                .padding(bottom = 32.dp)
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -1649,25 +1766,45 @@ private fun ShareLinkSheet(
                     }
                 }
                 else -> {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = detailGlassColor(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    ) {
-                        SelectionContainer {
-                            Text(
-                                text = shareState.url,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(16.dp)
-                            )
-                        }
-                    }
+                    AndroidView(
+                        factory = {
+                            ComposeView(activity).apply {
+                                setContent {
+                                    CompositionLocalProvider(
+                                        LocalImageLoader provides shareImageLoader
+                                    ) {
+                                        MurexideTheme {
+                                            ShareQrFrame(
+                                                chatName = shareState.chatName,
+                                                chatId = chatId,
+                                                chatAvatar = chatAvatar,
+                                                qrBitmap = qrBitmap
+                                            )
+                                        }
+                                    }
+                                }
+                                frameView = this
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     Spacer(Modifier.height(20.dp))
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Button(
+                            onClick = requestSaveQr,
+                            enabled = qrBitmap != null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                        ) {
+                            Icon(AppIcons.SaveAlt, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("保存图片")
+                        }
+                        OutlinedButton(
                             onClick = {
                                 scope.launch {
                                     clipboard.setClipEntry(
@@ -1701,6 +1838,63 @@ private fun ShareLinkSheet(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShareQrFrame(
+    chatName: String,
+    chatId: String,
+    chatAvatar: String,
+    qrBitmap: Bitmap?
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Avatar(url = chatAvatar, size = 48.dp, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+            Text(
+                text = chatName,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            if (chatId.isNotBlank()) {
+                Text(
+                    text = "ID:$chatId",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                )
+            }
+            Box(
+                modifier = Modifier.padding(vertical = 12.dp, horizontal = 16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (qrBitmap != null) {
+                    Image(
+                        bitmap = qrBitmap.asImageBitmap(),
+                        contentDescription = "会话分享二维码",
+                        modifier = Modifier.size(200.dp)
+                    )
+                } else {
+                    AppLoadingIndicator(Modifier.size(40.dp), strokeWidth = 3.dp)
+                }
+            }
+            Row(
+                modifier = Modifier.padding(bottom = 16.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "由 Murexide 生成",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+                )
             }
         }
     }

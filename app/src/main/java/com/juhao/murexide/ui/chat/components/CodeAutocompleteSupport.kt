@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -707,7 +706,7 @@ internal fun CodeAutocompleteFloatingBar(
                     items(suggestions, key = { it.id }) { candidate ->
                         Surface(
                             onClick = { onSelectCandidate(candidate) },
-                            shape = RoundedCornerShape(14.dp),
+                            shape = CircleShape,
                             color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
