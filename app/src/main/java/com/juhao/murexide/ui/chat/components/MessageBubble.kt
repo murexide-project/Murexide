@@ -150,7 +150,8 @@ fun MessageBubble(
     roleLabel: String? = null,
     isHighlighted: Boolean = false,
     onCreateExpression: (String) -> Unit = {},
-    avatarThemeEnabled: Boolean = false
+    avatarThemeEnabled: Boolean = false,
+    senderRemarks: Map<String, String> = emptyMap()
 ) {
     val blockedUserIds by UiState.blockedUserIds
     if (message.senderId.isNotBlank() && message.senderId in blockedUserIds) {
@@ -272,7 +273,8 @@ fun MessageBubble(
                 hideImages = hideImages,
                 anonymousNameProvider = anonymousNameProvider,
                 roleLabel = roleLabel,
-                avatarThemeEnabled = avatarThemeEnabled
+                avatarThemeEnabled = avatarThemeEnabled,
+                senderRemarks = senderRemarks
             )
         }
     }
@@ -416,7 +418,8 @@ fun MessageBubble(
                         context = context,
                         onCreateExpression = onCreateExpression,
                         avatarThemeEnabled = avatarThemeEnabled,
-                        isDay = !usesDarkTheme(themeMode, isSystemDark)
+                        isDay = !usesDarkTheme(themeMode, isSystemDark),
+                        senderRemarks = senderRemarks
                     )
                 }
             }
@@ -516,7 +519,8 @@ private fun MessageBubbleBody(
     context: android.content.Context,
     onCreateExpression: (String) -> Unit = {},
     avatarThemeEnabled: Boolean = false,
-    isDay: Boolean = false
+    isDay: Boolean = false,
+    senderRemarks: Map<String, String> = emptyMap()
 ) {
     Row(
         modifier = Modifier
@@ -611,7 +615,9 @@ private fun MessageBubbleBody(
                                     val displayName = if (hideSenderInfo && anonymousNameProvider != null) {
                                         anonymousNameProvider(message.senderId)
                                     } else {
-                                        message.senderName
+                                        senderRemarks[message.senderId]
+                                            ?: senderRemarks[message.senderName]
+                                            ?: message.senderName
                                     }
     
                                     if (!hideCard && !isMine && isLastFromSender) {
@@ -637,7 +643,8 @@ private fun MessageBubbleBody(
                                             message = message,
                                             hideSenderInfo = hideSenderInfo,
                                             hideImages = hideImages,
-                                            onQuoteClick = onQuoteClick
+                                            onQuoteClick = onQuoteClick,
+                                            senderRemarks = senderRemarks
                                         )
                                     }
     
@@ -723,7 +730,8 @@ private fun MessageBubbleBody(
                             hideSenderInfo = hideSenderInfo,
                             hideImages = hideImages,
                             onQuoteClick = onQuoteClick,
-                            modifier = Modifier.weight(1f, fill = false)
+                            modifier = Modifier.weight(1f, fill = false),
+                            senderRemarks = senderRemarks
                         )
                     }
                 }
@@ -1832,9 +1840,18 @@ private fun QuoteCard(
     hideSenderInfo: Boolean,
     hideImages: Boolean,
     onQuoteClick: ((MessageItem) -> Unit)?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    senderRemarks: Map<String, String> = emptyMap()
 ) {
     val quoteText = message.quoteMsgText ?: return
+    val leadingName = quoteText.substringBefore(":", "").takeIf { it.isNotBlank() && (quoteText.contains(":") || quoteText.contains("：")) }
+    val resolvedQuoteText = leadingName?.let { name ->
+        senderRemarks[name]?.takeIf { it.isNotBlank() }?.let { remark ->
+            val rest = quoteText.substringAfter(":")
+                .let { if (it == quoteText) quoteText.substringAfter("：") else it }
+            "$remark: $rest"
+        }
+    } ?: quoteText
     val context = LocalContext.current
     val shape = RoundedCornerShape(6.dp)
     val clickable = !message.quoteMsgId.isNullOrBlank() &&
@@ -1880,7 +1897,7 @@ private fun QuoteCard(
                     Spacer(modifier = Modifier.width(8.dp))
                 }
                 Text(
-                    text = if (hideSenderInfo) processQuoteText(quoteText) else quoteText,
+                    text = if (hideSenderInfo) processQuoteText(resolvedQuoteText) else resolvedQuoteText,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

@@ -363,5 +363,6 @@ data class ChatUiState(
     val usageCount: Long? = null,
 
     // -----私信专属-----
-    val continuousOnlineDay: Int? = null
+    val continuousOnlineDay: Int? = null,
+    val senderRemarks: Map<String, String> = emptyMap()
 )

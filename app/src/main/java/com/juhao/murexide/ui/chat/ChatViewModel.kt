@@ -63,6 +63,8 @@ import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 import kotlin.time.Duration.Companion.milliseconds
 
 @Immutable
@@ -258,6 +260,7 @@ class ChatViewModel(
         ActiveConversationRegistry.activate(this, conversationKey)
         setupWebSocket()
         loadMessages()
+        refreshSenderRemarks()
 
         viewModelScope.launch {
             val draft = accountStorage.getDraft(chatId, chatType)
@@ -290,6 +293,36 @@ class ChatViewModel(
                 loadBoard()
                 loadInstructionData()
             }
+        }
+    }
+
+    fun refreshSenderRemarks() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val accountId = LocalCache.currentAccountId() ?: return@launch
+            val remarks = buildMap {
+                LocalCache.getCachedConversations(accountId).forEach { conversation ->
+                    if (conversation.chatType == 1 && conversation.chatId != currentUserId) {
+                        conversation.remark?.takeIf { it.isNotBlank() }?.let { remark ->
+                            put(conversation.chatId, remark)
+                            conversation.name.takeIf { it.isNotBlank() }?.let { put(it, remark) }
+                        }
+                    }
+                }
+                runCatching {
+                    val json = Json { ignoreUnknownKeys = true }
+                    LocalCache.getPayload(accountId, LocalCache.KIND_CONTACTS)?.payload?.let { payload ->
+                        json.decodeFromString(ListSerializer(ContactGroup.serializer()), payload)
+                    }.orEmpty()
+                }.getOrNull()?.forEach { group ->
+                    group.contacts.forEach { contact ->
+                        contact.remark?.takeIf { it.isNotBlank() }?.let { remark ->
+                            put(contact.chatId, remark)
+                            contact.name.takeIf { it.isNotBlank() }?.let { put(it, remark) }
+                        }
+                    }
+                }
+            }
+            _uiState.update { it.copy(senderRemarks = remarks) }
         }
     }
 

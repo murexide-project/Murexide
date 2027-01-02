@@ -91,6 +91,7 @@ fun ScreenshotBottomSheet(
     chatId: String,
     chatAvatar: String,
     chatBackgroundUrl: String? = null,
+    senderRemarks: Map<String, String> = emptyMap(),
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -226,6 +227,7 @@ fun ScreenshotBottomSheet(
                                         hideSessionInfo = hideSessionInfo,
                                         hideImages = hideImages,
                                         chatBackgroundUrl = currentChatBackgroundUrl,
+                                        senderRemarks = senderRemarks,
                                         backgroundReady = backgroundReady
                                     )
                                 }
@@ -282,6 +284,7 @@ private fun ScreenshotContent(
     hideSessionInfo: Boolean = false,
     hideImages: Boolean = false,
     chatBackgroundUrl: String? = null,
+    senderRemarks: Map<String, String> = emptyMap(),
     backgroundReady: MutableState<Boolean>
 ) {
     val context = LocalContext.current
@@ -449,6 +452,7 @@ private fun ScreenshotContent(
                                 hideSenderInfo = hideSenderInfo,
                                 hideMyInfo = hideMyInfo,
                                 hideImages = hideImages,
+                                senderRemarks = senderRemarks,
                                 anonymousNameProvider = { senderId ->
                                     anonymousCache.getOrPut(senderId) {
                                         counter++

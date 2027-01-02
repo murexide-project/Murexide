@@ -1,5 +1,6 @@
 package com.juhao.murexide.ui.chat
 
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import com.juhao.murexide.ui.icons.AppIcons
@@ -287,6 +288,10 @@ fun ChatScreen(
     val scope = rememberCoroutineScope()
     val clipboardManager = LocalClipboard.current
     val uiState by viewModel.screenState.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refreshSenderRemarks()
+        onPauseOrDispose { }
+    }
     val avatarMenuState by viewModel.avatarMenuState.collectAsStateWithLifecycle()
     val memberActionState by viewModel.memberActionState.collectAsStateWithLifecycle()
     val themeColor by UiState.themeColor
@@ -963,6 +968,7 @@ fun ChatScreen(
             chatId = chatId,
             chatAvatar = chatAvatar,
             chatBackgroundUrl = uiState.backgroundUrl,
+            senderRemarks = uiState.senderRemarks,
             onDismiss = { showScreenshotSheet = false }
         )
     }
@@ -2002,6 +2008,7 @@ fun ChatScreen(
                             animateEnter = animateEnter,
                             message = message,
                             roleLabel = item.roleLabel,
+                            senderRemarks = uiState.senderRemarks,
                             onRecall = { viewModel.showRecallDialog(message.msgId) },
                             onEdit = { viewModel.startEditMessage(message) },
                             onReply = { viewModel.setReplyTo(message) },

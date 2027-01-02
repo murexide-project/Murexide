@@ -15,6 +15,7 @@ import com.juhao.murexide.proto.friend.request_list
 import com.juhao.murexide.proto.friend.request_list_send
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -24,7 +25,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
-import kotlinx.serialization.builtins.ListSerializer
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -60,7 +60,7 @@ class FriendRepository(
         return withContext(Dispatchers.IO) {
             try {
                 val requestProto = address_book_list_send(md5 = md5)
-                val requestBody = requestProto.encode().toRequestBody("application/octet-stream".toMediaType())
+                val requestBody = requestProto.encode().toRequestBody(protobufMediaType)
 
                 val httpRequest = Request.Builder()
                     .url("$baseUrl/v1/friend/address-book-list")
@@ -398,34 +398,46 @@ class FriendRepository(
         val cleanedExtras = extraRemarks
             .map { ExtraRemarkItem(it.key.trim(), it.value.trim()) }
             .filter { it.key.isNotEmpty() || it.value.isNotEmpty() }
-        val extraJson = if (cleanedExtras.isEmpty()) {
+        val othersJson = if (cleanedExtras.isEmpty()) {
             ""
         } else {
             json.encodeToString(ListSerializer(ExtraRemarkItem.serializer()), cleanedExtras)
         }
         val payload = json.encodeToString(
             buildJsonObject {
-                put("chatId", chatId)
-                put("userId", chatId)
-                put("remark", remarkName.trim())
-                put("remarkName", remarkName.trim())
+                put("friendId", chatId)
+                put("name", remarkName.trim())
                 put("phone", phoneNumber.trim())
-                put("phoneNumber", phoneNumber.trim())
-                put("extraRemark", extraJson)
+                put("others", othersJson)
             }
         )
-        val primary = postActionWithFallback(
-            token = token,
-            payload = payload,
-            paths = listOf("/v1/friend/edit-remark", "/v1/user/edit-remark"),
-            fallbackError = "保存备注失败"
-        )
-        primary.onSuccess {
+        val result = try {
+            val request = Request.Builder()
+                .url("$baseUrl/v1/user/save-user-remarks")
+                .post(payload.toRequestBody("application/json".toMediaType()))
+                .header("token", token)
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    Result.failure(Exception("HTTP error: ${response.code}"))
+                } else {
+                    val body = json.decodeFromString<DeleteFriendResponse>(response.body.string())
+                    if (body.code == 1) {
+                        Result.success(true)
+                    } else {
+                        Result.failure(Exception(body.msg.ifBlank { "保存备注失败" }))
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+        if (result.isSuccess) {
             LocalCache.currentAccountId()?.let { accountId ->
                 LocalCache.setConversationRemark(accountId, chatId, 1, remarkName.trim())
             }
         }
-        primary
+        result
     }
 
     private fun blacklistAccountKey(token: String): String =
@@ -630,43 +642,6 @@ class FriendRepository(
         } else {
             Result.failure(lastError ?: Exception(fallbackError))
         }
-    }
-
-    private fun postActionWithFallback(
-        token: String,
-        payload: String,
-        paths: List<String>,
-        fallbackError: String
-    ): Result<Boolean> {
-        var lastError: Exception? = null
-        for (path in paths) {
-            try {
-                val request = Request.Builder()
-                    .url("$baseUrl$path")
-                    .post(payload.toRequestBody("application/json".toMediaType()))
-                    .header("token", token)
-                    .build()
-                client.newCall(request).execute().use { response ->
-                    if (response.code == 404 || response.code == 405) {
-                        lastError = Exception("HTTP ${response.code}")
-                        return@use
-                    }
-                    if (!response.isSuccessful) {
-                        lastError = Exception("HTTP error: ${response.code}")
-                        return@use
-                    }
-                    val result = json.decodeFromString<DeleteFriendResponse>(response.body.string())
-                    if (result.code == 1) {
-                        return Result.success(true)
-                    } else {
-                        lastError = Exception(result.msg.ifBlank { fallbackError })
-                    }
-                }
-            } catch (e: Exception) {
-                lastError = e
-            }
-        }
-        return Result.failure(lastError ?: Exception(fallbackError))
     }
 
     private fun extractJsonArray(dataElement: JsonElement?): JsonArray {
